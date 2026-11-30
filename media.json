@@ -23,6 +23,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "VeWGAXG2-lc",
+          "title": "قبل ما تهاجر! التصاريح والشروط ومكافآت النقل | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-11-30",
+          "duration": 264,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "0Y4rdVHxrb0",
           "title": "العتاد الأسطوري: قطعة حمراء أو 12 قطعة +2؟ | Last Z: Survival Shooter",
           "format": "video",
