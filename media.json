@@ -346,6 +346,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "3zfKlkjGcRE",
+          "title": "Tbag Gettin Smashed | Canyon | Last Z",
+          "format": "video",
+          "published": "2026-12-01",
+          "duration": 125,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "3YTmLLWTMKY",
           "title": "705 👀 | Last Z | Be Ready",
           "format": "video",
