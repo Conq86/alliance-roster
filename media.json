@@ -23,6 +23,24 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "TPL61Xtn10I",
+          "title": "اللاجئين… أشياء تمنّيت أعرفها من البداية! | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-04",
+          "duration": 315,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
+          "youtubeId": "f38EHSMHJOg",
+          "title": "12 Minutes to Deliver the Core… Only an 11K Win | Last Z Canyon Clash",
+          "format": "video",
+          "published": "2026-12-04",
+          "duration": 671,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "wcnrHMReVRM",
           "title": "Elite Migration CHAOS!  | States 705–720 | Last Z: Survival Shooter",
           "format": "video",
@@ -362,6 +380,15 @@
       "channel": "POW Ruthless",
       "channelUrl": "https://www.youtube.com/@powruthless",
       "items": [
+        {
+          "type": "youtube",
+          "youtubeId": "kObBxpwrKW4",
+          "title": "POW vs CLIK | Last Z | Canyon Clash",
+          "format": "video",
+          "published": "2026-12-05",
+          "duration": 173,
+          "channelSync": true
+        },
         {
           "type": "youtube",
           "youtubeId": "3zfKlkjGcRE",
