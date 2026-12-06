@@ -23,6 +23,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "wP4RFhw88RA",
+          "title": "713 vs 719 — SVS  | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-06",
+          "duration": 275,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "TPL61Xtn10I",
           "title": "اللاجئين… أشياء تمنّيت أعرفها من البداية! | Last Z: Survival Shooter",
           "format": "video",
@@ -380,6 +389,15 @@
       "channel": "POW Ruthless",
       "channelUrl": "https://www.youtube.com/@powruthless",
       "items": [
+        {
+          "type": "youtube",
+          "youtubeId": "WzNXlJLJadU",
+          "title": "Did the nerf help 719 in SVS? | 713 vs 719 | Last Z",
+          "format": "video",
+          "published": "2026-12-06",
+          "duration": 148,
+          "channelSync": true
+        },
         {
           "type": "youtube",
           "youtubeId": "kObBxpwrKW4",
