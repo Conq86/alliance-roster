@@ -23,6 +23,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "uJX6BOWoV2s",
+          "title": "705 vs 720 — Pre SVS  | Last Z Pre-SVS",
+          "format": "video",
+          "published": "2026-12-06",
+          "duration": 169,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "wP4RFhw88RA",
           "title": "713 vs 719 — SVS  | Last Z: Survival Shooter",
           "format": "video",
