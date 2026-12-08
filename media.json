@@ -23,6 +23,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "wk42oV8M_pI",
+          "title": "أول تيزر للسيزون السادس Lost Divine Realm  متى يبدأ؟ | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-07",
+          "duration": 49,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "uJX6BOWoV2s",
           "title": "705 vs 720 — Pre SVS  | Last Z Pre-SVS",
           "format": "video",
