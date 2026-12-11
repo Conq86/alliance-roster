@@ -165,20 +165,20 @@ header p::after {
 }
 
 /* ---- Directory panel ---- */
-.directory, .media-hub, .submit-hub, .fanart-hub, .guides-hub, .tools-hub {
+.directory, .media-hub, .submit-hub, .fanart-hub, .guides-hub, .members-hub, .tools-hub {
   width: min(1060px, 94vw); margin: 4px auto 14px; z-index: 2; padding: 20px 20px 22px;
   border: 1px solid transparent; border-radius: 16px;
   background: linear-gradient(155deg, #0c111b, var(--panel)) padding-box, var(--edge) border-box;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 1px 2px rgba(0, 0, 0, .4), 0 24px 48px -24px rgba(0, 0, 0, .9);
 }
-.directory h2, .media-hub h2, .submit-hub h2, .fanart-hub h2, .guides-hub h2, .tools-hub h2 {
+.directory h2, .media-hub h2, .submit-hub h2, .fanart-hub h2, .guides-hub h2, .members-hub h2, .tools-hub h2 {
   display: flex; align-items: center; gap: 14px; margin-bottom: 16px;
   font-family: var(--font-mono); font-size: 14px; letter-spacing: .18em; font-weight: 700; color: var(--accent);
 }
 .directory h2::before, .directory h2::after, .media-hub h2::before, .media-hub h2::after,
 .submit-hub h2::before, .submit-hub h2::after, .fanart-hub h2::before, .fanart-hub h2::after,
-.guides-hub h2::before, .guides-hub h2::after, .tools-hub h2::before, .tools-hub h2::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
-.directory h2::before, .media-hub h2::before, .submit-hub h2::before, .fanart-hub h2::before, .guides-hub h2::before, .tools-hub h2::before { transform: scaleX(-1); }
+.guides-hub h2::before, .guides-hub h2::after, .members-hub h2::before, .members-hub h2::after, .tools-hub h2::before, .tools-hub h2::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
+.directory h2::before, .media-hub h2::before, .submit-hub h2::before, .fanart-hub h2::before, .guides-hub h2::before, .members-hub h2::before, .tools-hub h2::before { transform: scaleX(-1); }
 .dir-controls { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
 .dir-controls input {
   min-height: 48px; min-width: min(300px, 78vw); padding: 0 18px;
@@ -197,8 +197,44 @@ header p::after {
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, .5);
 }
 
+/* ---- Live Roster hub (members.js) ---- */
+.roster-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.roster-stat {
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; text-align: center;
+  border: 1px solid rgba(148, 163, 184, .22); border-radius: 12px; background: var(--raised); box-shadow: var(--lift);
+}
+.roster-stat-value { font-family: var(--font-display); font-size: 22px; color: #fff; overflow-wrap: anywhere; }
+.roster-stat-label { font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.roster-status { max-width: 720px; margin: 0 auto 14px; text-align: center; font-size: 14px; line-height: 1.55; color: #cbd5e1; }
+.roster-changes {
+  max-width: 720px; margin: 0 auto 16px; padding: 12px 16px; font-size: 14px; line-height: 1.55; color: #cbd5e1;
+  border: 1px dashed rgba(163, 230, 53, .35); border-radius: 12px; background: var(--field);
+}
+.roster-changes-head { color: var(--muted); }
+.roster-change strong { color: var(--accent); }
+.roster-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.roster-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.roster-table th {
+  position: sticky; top: 0; padding: 10px 12px; text-align: left; white-space: nowrap;
+  font-family: var(--font-mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+  border-bottom: 1px solid rgba(163, 230, 53, .35); background: var(--panel);
+}
+.roster-table td { padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, .12); color: #e2e8f0; }
+.roster-table .num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.roster-table .roster-pos { width: 1%; color: var(--muted); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.roster-name { overflow-wrap: anywhere; }
+.roster-tag {
+  display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; vertical-align: 1px;
+  font-family: var(--font-mono); font-size: 11px; color: var(--on-accent); background: var(--accent);
+}
+@media (hover: hover) { .roster-table tbody tr:hover td { background: rgba(163, 230, 53, .06); } }
+@media (max-width: 560px) {
+  .roster-table { font-size: 14px; }
+  .roster-table th, .roster-table td { padding: 8px 6px; }
+}
+
 /* ---- Music & Videos hub (own class names; nothing here matches the wheel's .card) ---- */
-.media-hub, .submit-hub, .fanart-hub, .guides-hub, .tools-hub { margin-top: 18px; }
+.media-hub, .submit-hub, .fanart-hub, .guides-hub, .members-hub, .tools-hub { margin-top: 18px; }
 .media-subtabs {
   display: flex; gap: 6px; width: fit-content; max-width: 100%; margin: 0 auto 18px; padding: 5px;
   border: 1px solid rgba(148, 163, 184, .22); border-radius: 14px; background: var(--field);
@@ -556,7 +592,7 @@ footer {
 .hint-swipe { display: none; }
 
 @media (max-width: 900px) {
-  /* Seven top tabs: two rows (four + three); the sticky bar is taller, so offset what sticks below it. */
+  /* Eight top tabs: two rows of four; the sticky bar is taller, so offset what sticks below it. */
   .showcase-tabs button { flex: 1 1 calc(25% - 10px); max-width: none; }
   .wb-bar { top: 124px; }
   .wb-page { scroll-margin-top: 196px; }
@@ -570,7 +606,7 @@ footer {
   header { padding: 22px 14px 10px; }
   .directory { padding: 16px 12px 18px; border-radius: 14px; }
   footer { border-radius: 14px; }
-  .media-hub, .submit-hub, .fanart-hub, .guides-hub, .tools-hub { padding: 16px 12px 18px; border-radius: 14px; }
+  .media-hub, .submit-hub, .fanart-hub, .guides-hub, .members-hub, .tools-hub { padding: 16px 12px 18px; border-radius: 14px; }
   .tools-card { padding: 22px 14px 18px; }
   .guide-section { padding: 16px 12px; }
   .guide-jump { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin; }
@@ -583,7 +619,7 @@ footer {
   .media-panel { padding: 14px 12px; }
 }
 @media (max-width: 480px) {
-  /* Phones: three rows (three + three + one full-width) so every label fits its button. */
+  /* Phones: three rows (three + three + two) so every label fits its button. */
   .showcase-tabs { gap: 6px; padding: 8px; }
   .showcase-tabs button { flex: 1 1 calc(33.333% - 6px); font-size: 13px; }
   .wb-bar { top: 168px; }
@@ -602,7 +638,7 @@ footer {
   .showcase-tabs button, .member-list button, #viewArt, #resumeBtn,
   .media-hub, .media-panel, .media-tile, .media-empty, .media-subtabs button, .media-chip, .player-controls button, .media-link, .track,
   .submit-hub, .fanart-hub, .fanart-card, .submit-status, #submitBtn, #fanArtClose,
-  .guides-hub, .tools-hub, .tools-card, .tools-list li, .tools-open, .guide-section, .guide-stat, .guide-card, .guide-step, .guide-note, .guide-table th, .guide-table td,
+  .guides-hub, .members-hub, .roster-stat, .roster-table th, .roster-table td, .tools-hub, .tools-card, .tools-list li, .tools-open, .guide-section, .guide-stat, .guide-card, .guide-step, .guide-note, .guide-table th, .guide-table td,
   .wb-contents, .wb-thumb, .wb-bar, .wb-select, .wb-open { border-color: CanvasText; }
   .card.active, .member-list button.active, .showcase-tabs button[aria-pressed="true"],
   .media-subtabs button[aria-pressed="true"], .media-chip[aria-pressed="true"], .track[aria-current="true"] { border-color: Highlight; outline: 2px solid Highlight; }

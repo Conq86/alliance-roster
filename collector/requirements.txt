@@ -1,0 +1,2 @@
+# Runtime: the collector on the Windows PC that runs Last Z.
+frida>=16.5,<18

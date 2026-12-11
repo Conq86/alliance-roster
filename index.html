@@ -28,6 +28,7 @@
     <button id="mediaTab" type="button" aria-pressed="false">Music &amp; Videos</button>
     <button id="fanArtTab" type="button" aria-pressed="false">Fan Art</button>
     <button id="guidesTab" type="button" aria-pressed="false">Guides</button>
+    <button id="membersTab" type="button" aria-pressed="false">Live Roster</button>
     <button id="toolsTab" type="button" aria-pressed="false">Tools &amp; Trackers</button>
     <button id="submitTab" type="button" aria-pressed="false">Submit</button>
   </nav>
@@ -358,6 +359,17 @@
     <p id="guidesStatus" class="media-empty" role="status" hidden></p>
     <div id="guideBody"></div>
   </section>
+  <section id="membersHub" class="members-hub" aria-labelledby="membersHeading" hidden>
+    <h2 id="membersHeading">LIVE ROSTER</h2>
+    <div id="rosterSummary" class="roster-summary"></div>
+    <p id="rosterStatus" class="roster-status" role="status" hidden></p>
+    <div id="rosterChanges" class="roster-changes" hidden></div>
+    <div class="dir-controls">
+      <input id="rosterSearch" type="search" placeholder="Search the roster..." aria-label="Search the roster" autocomplete="off" hidden>
+    </div>
+    <div id="rosterSort" class="media-chips" role="group" aria-label="Sort the roster" hidden></div>
+    <div id="rosterTableWrap" class="roster-table-wrap"></div>
+  </section>
   <section id="toolsHub" class="tools-hub" aria-labelledby="toolsHeading" hidden>
     <h2 id="toolsHeading">TOOLS &amp; TRACKERS</h2>
     <div class="tools-card">
@@ -426,6 +438,7 @@
 <script src="media.js"></script>
 <script src="fanart.js"></script>
 <script src="guides.js"></script>
+<script src="members.js"></script>
 <script src="tools.js"></script>
 <script src="submit.js"></script>
 <script src="gallery.js"></script>

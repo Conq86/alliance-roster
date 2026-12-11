@@ -1,0 +1,306 @@
+"""Turn raw game replies into the roster snapshot the site reads.
+
+The field names below are the ones the game is known to use (seen in other client tools for
+Last Z and Last War). Each field lists every known spelling. Fields the game sends that are
+not listed are kept per member under "extra" when they are plain values, so nothing is lost
+while the real names are confirmed by the first discovery run.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+from .timeutil import epoch_to_iso, iso
+
+ALLIANCE_ID_KEYS = ("allianceId", "alliance_id", "aid", "allianceUid", "alId")
+MEMBER_LIST_KEYS = ("list", "members", "memberList", "userList", "data")
+ENTRY_ID_KEYS = ("uid", "allianceId", "aid", "id", "alId")
+
+MEMBER_FIELDS = {
+    "uid": ("uid", "userId", "playerId", "user_id"),
+    "name": ("name", "userName", "nickName", "nickname"),
+    "allianceRank": ("rank", "allianceRank", "alRank", "title"),
+    "power": ("power", "fightpower", "fightPower", "totalPower"),
+    "kills": ("armyKill", "kills", "killNum"),
+    "hq": ("mainCityLv", "baseLevel", "cityLevel", "level"),
+    "online": ("online", "isOnline"),
+    "offline": ("offLineTime", "offlineTime", "lastOnlineTime", "lastLoginOutTime"),
+    "joined": ("joinTime", "joinAllianceTime"),
+    "homeServer": ("serverId", "homeServerId", "originalServerId"),
+    "currentServer": ("curServerId", "currentServerId"),
+}
+
+PROFILE_FIELDS = {
+    "uid": ("uid",),
+    "name": ("name",),
+    "allianceId": ALLIANCE_ID_KEYS,
+    "power": ("power",),
+    "maxPower": ("playerMaxPower", "maxPower"),
+    "buildingPower": ("buildingPower",),
+    "researchPower": ("sciencePower", "researchPower"),
+    "armyPower": ("armyPower",),
+    "heroPower": ("heroPower",),
+    "vehiclePower": ("tankPower", "vehiclePower"),
+    "kills": ("armyKill", "kills"),
+    "hq": ("baseLevel", "mainCityLv"),
+    "vip": ("vipLevel", "vip"),
+    "homeServer": ("serverId",),
+    "created": ("createTime",),
+    "allianceRank": ("rank",),
+}
+
+_SCALARS = (str, int, float, bool)
+
+
+def pick(raw: Dict[str, Any], names: Iterable[str]) -> Any:
+    for name in names:
+        if name in raw and raw[name] is not None:
+            return raw[name]
+    return None
+
+
+def as_int(value: Any) -> Optional[int]:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
+        return int(value.strip())
+    return None
+
+
+def as_uid(value: Any) -> Optional[str]:
+    """Player IDs are long digit strings. Numbers are turned into the same digit text."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int) and value > 0:
+        return str(value)
+    if isinstance(value, float) and value.is_integer() and value > 0:
+        return str(int(value))
+    if isinstance(value, str):
+        text = value.strip()
+        return text or None
+    return None
+
+
+def as_bool(value: Any) -> Optional[bool]:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    return None
+
+
+def find_alliance_id(data: Any) -> Optional[str]:
+    if not isinstance(data, dict):
+        return None
+    value = pick(data, ALLIANCE_ID_KEYS)
+    return str(value).strip() if value is not None else None
+
+
+def find_member_list(data: Any) -> Tuple[Optional[List[dict]], Optional[str]]:
+    """Return the member list and the key it was under."""
+    if isinstance(data, list):
+        return [m for m in data if isinstance(m, dict)], "(top level)"
+    if not isinstance(data, dict):
+        return None, None
+    for key in MEMBER_LIST_KEYS:
+        value = data.get(key)
+        if isinstance(value, list) and value and all(isinstance(m, dict) for m in value):
+            return value, key
+        if isinstance(value, dict) and value and all(isinstance(m, dict) for m in value.values()):
+            return list(value.values()), key
+    for key in MEMBER_LIST_KEYS:
+        if isinstance(data.get(key), list):
+            return [], key
+    return None, None
+
+
+def find_count(data: Any, keys: Iterable[str]) -> Tuple[Optional[int], Optional[str]]:
+    if not isinstance(data, dict):
+        return None, None
+    for key in keys:
+        value = as_int(data.get(key))
+        if value is not None and value >= 0:
+            return value, key
+    return None, None
+
+
+def find_alliance_entry(data: Any, alliance_id: str, depth: int = 0) -> Optional[dict]:
+    """Search a reply (for example a server's alliance list) for the entry about one alliance."""
+    if depth > 8:
+        return None
+    if isinstance(data, dict):
+        for key in ENTRY_ID_KEYS:
+            if str(data.get(key, "")).strip() == alliance_id:
+                return data
+        children: Iterable[Any] = data.values()
+    elif isinstance(data, list):
+        children = data
+    else:
+        return None
+    for child in children:
+        found = find_alliance_entry(child, alliance_id, depth + 1)
+        if found is not None:
+            return found
+    return None
+
+
+def _extra(raw: Dict[str, Any], used: Iterable[str]) -> Dict[str, Any]:
+    skip = set(used)
+    return {k: v for k, v in sorted(raw.items()) if k not in skip and isinstance(v, _SCALARS)}
+
+
+def _used(fields: Dict[str, Tuple[str, ...]]) -> List[str]:
+    return [name for names in fields.values() for name in names]
+
+
+def normalize_member(raw: Dict[str, Any], server: int) -> Dict[str, Any]:
+    f = {key: pick(raw, names) for key, names in MEMBER_FIELDS.items()}
+    home = as_int(f["homeServer"])
+    current = as_int(f["currentServer"])
+    return {
+        "uid": as_uid(f["uid"]),
+        "name": f["name"] if isinstance(f["name"], str) else (str(f["name"]) if f["name"] is not None else None),
+        "allianceRank": as_int(f["allianceRank"]),
+        "power": as_int(f["power"]),
+        "kills": as_int(f["kills"]),
+        "hq": as_int(f["hq"]),
+        "vip": None,
+        "online": as_bool(f["online"]),
+        # The game's own "went offline at" time, when it sends one. This is NOT the time we saw them.
+        "lastOfflineAt": epoch_to_iso(f["offline"]),
+        "joinedAt": epoch_to_iso(f["joined"]),
+        "homeServer": home,
+        "currentServer": current,
+        "migrated": (home != server) if home else None,
+        "profile": None,
+        "extra": _extra(raw, _used(MEMBER_FIELDS)),
+    }
+
+
+def normalize_profile(raw: Dict[str, Any], received_at: str) -> Dict[str, Any]:
+    f = {key: pick(raw, names) for key, names in PROFILE_FIELDS.items()}
+    return {
+        "collectedAt": received_at,
+        "name": f["name"] if isinstance(f["name"], str) else None,
+        "allianceId": str(f["allianceId"]).strip() if f["allianceId"] is not None else None,
+        "power": as_int(f["power"]),
+        "maxPower": as_int(f["maxPower"]),
+        "powerBreakdown": {
+            "building": as_int(f["buildingPower"]),
+            "research": as_int(f["researchPower"]),
+            "army": as_int(f["armyPower"]),
+            "hero": as_int(f["heroPower"]),
+            "vehicle": as_int(f["vehiclePower"]),
+        },
+        "kills": as_int(f["kills"]),
+        "hq": as_int(f["hq"]),
+        "vip": as_int(f["vip"]),
+        "homeServer": as_int(f["homeServer"]),
+        "accountCreatedAt": epoch_to_iso(f["created"]),
+        "extra": _extra(raw, _used(PROFILE_FIELDS)),
+    }
+
+
+def merge_profile(member: Dict[str, Any], profile: Dict[str, Any], server: int) -> None:
+    member["profile"] = profile
+    for key in ("kills", "hq"):
+        if member[key] is None and profile[key] is not None:
+            member[key] = profile[key]
+    member["vip"] = profile["vip"]
+    if member["homeServer"] is None and profile["homeServer"] is not None:
+        member["homeServer"] = profile["homeServer"]
+        member["migrated"] = profile["homeServer"] != server
+
+
+def dedupe(members: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Keep one entry per player ID. Returns (members, duplicates) where duplicates lists IDs
+    that appeared more than once and the names they had."""
+    seen: Dict[str, Dict[str, Any]] = {}
+    names: Dict[str, List[str]] = {}
+    out: List[Dict[str, Any]] = []
+    for member in members:
+        uid = member["uid"]
+        if uid is None:
+            out.append(member)
+            continue
+        names.setdefault(uid, []).append(member["name"])
+        if uid not in seen:
+            seen[uid] = member
+            out.append(member)
+    duplicates = [
+        {"uid": uid, "names": sorted({str(n) for n in found}), "conflicting": len({n for n in found}) > 1}
+        for uid, found in names.items() if len(found) > 1
+    ]
+    return out, duplicates
+
+
+def sort_members(members: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return sorted(members, key=lambda m: (-(m["power"] or 0), str(m["name"] or "").lower(), m["uid"] or ""))
+
+
+def build_snapshot(collection: "Any", cfg: Dict[str, Any], version: str) -> Dict[str, Any]:
+    """collection is a collect.Collection. Returns the snapshot before validation."""
+    alliance = cfg["alliance"]
+    server = alliance["server"]
+    reply = collection.roster
+    data = reply.data if reply is not None else None
+    raw_members, list_key = find_member_list(data)
+    members = [normalize_member(m, server) for m in (raw_members or [])]
+    members, duplicates = dedupe(members)
+
+    profile_mismatch = []
+    for member in members:
+        prof = collection.profiles.get(member["uid"] or "")
+        if prof is None:
+            continue
+        profile = normalize_profile(prof.data if isinstance(prof.data, dict) else {}, iso(prof.received_at))
+        merge_profile(member, profile, server)
+        if profile["allianceId"] and profile["allianceId"] != alliance["id"]:
+            profile_mismatch.append(member["uid"])
+
+    reported, count_source = None, None
+    top_count, top_key = find_count(data, cfg["member_count"]["count_keys"])
+    if top_count is not None:
+        reported, count_source = top_count, f"roster reply field {top_key}"
+    entry = collection.alliance_entry
+    entry_count, entry_key = find_count(entry, cfg["member_count"]["count_keys"])
+    if entry_count is not None:
+        reported, count_source = entry_count, f"server alliance list field {entry_key}"
+
+    return {
+        "schema": 1,
+        "alliance": {
+            "id": alliance["id"],
+            "tag": (entry or {}).get("abbr") or alliance["tag"],
+            "name": (entry or {}).get("alliancename") or alliance["name"],
+            "server": server,
+            "power": as_int((entry or {}).get("fightpower")),
+            "serverRank": as_int((entry or {}).get("rank")),
+            "reportedMemberCount": reported,
+            "memberCountSource": count_source,
+        },
+        "collectedAt": iso(reply.received_at) if reply is not None else None,
+        "run": {
+            "collector": version,
+            "method": "Official Last Z PC client on a separate observer account",
+            "startedAt": iso(collection.started_at),
+            "finishedAt": iso(collection.finished_at) if collection.finished_at else None,
+            "replyAllianceId": find_alliance_id(data),
+            "memberListKey": list_key,
+            "rawMemberRows": len(raw_members or []),
+            "duplicateUids": duplicates,
+            "profilesRequested": collection.profiles_requested,
+            "profilesReceived": len(collection.profiles),
+            "profileAllianceMismatch": profile_mismatch,
+            "warnings": list(collection.warnings),
+        },
+        "members": sort_members(members),
+        "notes": [
+            "collectedAt is when the game server sent this member list.",
+            "It is not anyone's last login. lastOfflineAt is the game's own value, when it sends one.",
+        ],
+    }
