@@ -53,6 +53,8 @@ Run from the repo root with `PYTHONPATH=collector` (the Windows scripts set this
 | `python -m pow_collector collect --publish` | Same, then commits and pushes `data/roster/` to `main`. |
 | `python -m pow_collector validate FILE` | Runs the checks on a saved snapshot. |
 
+`-v` (debug logging) and `--config FILE` work before or after the command, for example `python -m pow_collector collect -v`.
+
 Extra `collect` flags: `--launch` (start the game first, needs `game.launch`), `--no-profiles`, `--no-rankings`, `--accept-drop`.
 
 Exit codes: `0` good, `1` setup or config error, `2` game not ready, `3` collection failed, `4` rejected by the checks.

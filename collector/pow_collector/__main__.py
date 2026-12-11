@@ -230,27 +230,42 @@ def cmd_validate(cfg: dict, args) -> int:
     return 0 if result["ok"] else 4
 
 
-def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="pow_collector", description=__doc__,
+def build_parser() -> argparse.ArgumentParser:
+    # The shared options work before or after the command ("-v collect" and "collect -v").
+    # On the subcommands they default to SUPPRESS, so an option given before the command
+    # is not overwritten by the subcommand's default.
+    def shared(defaults: bool) -> argparse.ArgumentParser:
+        p = argparse.ArgumentParser(add_help=False)
+        p.add_argument("--config", type=Path, default=None if defaults else argparse.SUPPRESS,
+                       help="config file (default collector/config.json)")
+        p.add_argument("-v", "--verbose", action="store_true", default=False if defaults else argparse.SUPPRESS,
+                       help="debug logging")
+        return p
+
+    parser = argparse.ArgumentParser(prog="pow_collector", description=__doc__, parents=[shared(True)],
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--config", type=Path, help="config file (default collector/config.json)")
-    parser.add_argument("-v", "--verbose", action="store_true")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("check", help="attach and confirm the game is ready; sends nothing to the server")
-    p = sub.add_parser("collect", help="collect, check and save the roster")
+    common = [shared(False)]
+    sub.add_parser("check", parents=common, help="attach and confirm the game is ready; sends nothing to the server")
+    p = sub.add_parser("collect", parents=common, help="collect, check and save the roster")
     p.add_argument("--publish", action="store_true", help="pull first, then commit and push data/ to GitHub")
     p.add_argument("--launch", action="store_true", help="start the game if it is not running (needs game.launch)")
     p.add_argument("--no-profiles", action="store_true", help="skip member profiles")
     p.add_argument("--no-rankings", action="store_true", help="skip leaderboards")
     p.add_argument("--accept-drop", action="store_true", help="accept a large member drop this once")
-    p = sub.add_parser("discover", help="record the game's own requests and replies")
+    p = sub.add_parser("discover", parents=common, help="record the game's own requests and replies")
     p.add_argument("--minutes", type=float, default=5)
     p.add_argument("--roster", action="store_true", help="also send one roster request at the start")
-    p = sub.add_parser("validate", help="check a saved snapshot")
+    p = sub.add_parser("validate", parents=common, help="check a saved snapshot")
     p.add_argument("file")
     p.add_argument("--previous")
     p.add_argument("--accept-drop", action="store_true")
     p.add_argument("--ignore-age", action="store_true", help="skip the collection-time freshness check")
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = build_parser()
     args = parser.parse_args(argv)
 
     try:
