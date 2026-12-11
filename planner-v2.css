@@ -236,3 +236,8 @@
   .pow-planner .p-vehicle{grid-template-columns:1fr}
 }
 @media(min-width:701px) and (max-width:1050px){.pow-planner .p-catalog{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}}
+.pow-planner .p-mode button[aria-pressed=true]{background:var(--p-gold);color:var(--p-gold-ink)}
+.pow-planner .p-mode button[aria-pressed=false]{color:var(--p-muted)}
+.pow-planner .p-plan-select span{white-space:nowrap}
+.pow-planner .p-tree-tile .p-gate{white-space:normal;max-width:100%;font-size:11px}
+.pow-planner .p-tree-tile.locked>img{filter:grayscale(.6) brightness(.8)}
