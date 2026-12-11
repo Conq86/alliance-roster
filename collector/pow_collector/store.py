@@ -76,7 +76,20 @@ class Store:
             "completeness": snapshot["validation"]["completeness"],
             "members": snapshot["validation"]["uniqueMembers"],
         })
-        return [history, self.latest, self.status]
+        # Compact daily series for the website; derived from saved data, no game requests.
+        series_path = self.roster_dir / "growth.json"
+        days = []
+        for path in sorted((self.roster_dir / "history").glob("*.json"))[-366:]:
+            doc = read_json(path)
+            if not doc or not doc.get("validation", {}).get("ok"):
+                continue
+            days.append({"collectedAt": doc["collectedAt"],
+                         "alliancePower": doc.get("alliance", {}).get("power"),
+                         "members": [{"uid": m["uid"], "power": m.get("power"),
+                                      "kills": m.get("kills"), "hq": m.get("hq")}
+                                     for m in doc.get("members", [])]})
+        write_json(series_path, {"schema": 1, "days": days})
+        return [history, self.latest, self.status, series_path]
 
     def save_failed(self, reason: str) -> List[Path]:
         previous = self.previous() or {}

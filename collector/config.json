@@ -15,7 +15,10 @@
     "close_if_launched": true
   },
   "roster": {
-    "request": { "define": "AlRank", "cmd": "al.rank" },
+    "request": {
+      "define": "AlRank",
+      "cmd": "al.rank"
+    },
     "timeout_s": 20,
     "attempts": 3,
     "retry_wait_s": 30,
@@ -25,22 +28,55 @@
   },
   "member_count": {
     "enabled": true,
-    "request": { "define": "AllianceRankLimit", "args": [713] },
+    "request": {
+      "define": "AllianceRankLimit",
+      "args": [
+        713
+      ]
+    },
     "timeout_s": 20,
-    "count_keys": ["curMember", "curMemberNum", "memberNum", "memberCount", "memberCnt", "curNum"]
+    "count_keys": [
+      "curMember",
+      "curMemberNum",
+      "memberNum",
+      "memberCount",
+      "memberCnt",
+      "curNum"
+    ]
   },
-  "pacing": { "gap_min_s": 4, "gap_max_s": 12 },
+  "pacing": {
+    "gap_min_s": 4,
+    "gap_max_s": 12
+  },
   "profiles": {
     "enabled": true,
-    "request": { "cmd": "get.new.user.info" },
-    "reply_cmds": ["get.new.user.info", "migrate.user.info"],
+    "request": {
+      "cmd": "get.new.user.info"
+    },
+    "reply_cmds": [
+      "get.new.user.info",
+      "migrate.user.info"
+    ],
     "max_per_run": 20,
     "refresh_after_hours": 120,
     "stop_after_misses": 5,
     "timeout_s": 8,
     "attempts": 2
   },
-  "rankings": [],
+  "rankings": [
+    {
+      "key": "server713-power",
+      "cmd": "server.rank",
+      "args": [
+        0,
+        713
+      ],
+      "reply_cmds": [
+        "server.rank"
+      ],
+      "timeout_s": 20
+    }
+  ],
   "paths": {
     "data_dir": "data",
     "runs_dir": "collector/runs",

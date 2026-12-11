@@ -186,17 +186,37 @@ def fetch_profiles(link: BaseLink, cfg: dict, collection: Collection, uids: List
         collection.warnings.append(f"profiles: {missing} of {collection.profiles_requested} did not reply")
 
 
+def public_power_board(data: dict, server: int) -> dict:
+    rows = data.get("serverRanking") if isinstance(data, dict) else None
+    if not isinstance(rows, list) or not rows or len(rows) > 150:
+        raise LinkError("power leaderboard has no valid bounded rows")
+    ids = set()
+    for row in rows:
+        if (not isinstance(row, dict) or row.get("serverId") != server
+                or not str(row.get("uid", "")).isdigit() or row["uid"] in ids
+                or not isinstance(row.get("power"), int) or row["power"] < 0
+                or not isinstance(row.get("rank"), int) or row["rank"] < 1):
+            raise LinkError("power leaderboard scope or row validation failed")
+        ids.add(row["uid"])
+    return {"server": server, "coverage": "top-150", "serverRanking": [
+        {k: row.get(k) for k in ("uid", "name", "rank", "power", "abbr", "serverId")}
+        for row in rows]}
+
+
 def fetch_rankings(link: BaseLink, cfg: dict, collection: Collection, sleep: Callable[[float], None] = time.sleep,
                    rng: Optional[random.Random] = None) -> None:
     rng = rng or random.Random()
     for board in cfg.get("rankings") or []:
         spec = {k: board[k] for k in ("define", "cmd", "args") if k in board}
+        sleep(pause(cfg, rng))
         try:
             reply = _request_and_wait(link, spec, board.get("reply_cmds"), None, float(board.get("timeout_s", 20)))
+            if board["key"] == "server713-power":
+                reply.data = public_power_board(reply.data, cfg["alliance"]["server"])
             collection.rankings[board["key"]] = reply
         except LinkError as exc:
             collection.ranking_errors[board["key"]] = str(exc)
-        sleep(pause(cfg, rng))
+            break  # No further leaderboard requests after a refusal or missing reply.
 
 
 def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[float], None] = time.sleep,

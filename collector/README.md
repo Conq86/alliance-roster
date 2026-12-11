@@ -13,7 +13,7 @@ Reads P0W's member list from the official Last Z PC client and publishes it to t
    - the alliance member list by alliance ID (`al.rank`),
    - each member's profile (`get.new.user.info`; moved-in players answer as `migrate.user.info`),
    - the server's alliance list, to read P0W's member count,
-   - leaderboards listed in `config.json` (empty until a discovery run, below).
+   - leaderboards listed in `config.json` (currently server 713 player power, top 150).
 3. It copies the replies as they arrive in the game's reply handler (`GameMain.Protocal`). It changes nothing in the game and sends nothing the game couldn't send itself.
 4. It checks the result, saves it, adds any new exact-name artwork links to `data/artwork/links.json`, and with `--publish` commits only those data files and pushes them to `main`. A problem with artwork links is logged and never blocks the roster.
 
@@ -111,3 +111,12 @@ cd collector && python -m pytest -q
 ```
 
 The site's player directory (live roster + artwork join) has its own dependency-free check: `node tests/directory.test.js` from the repo root.
+
+## Additional statistics (December 11)
+
+- Daily runs now refresh server 713 player power once, using the observed `server.rank` request with `[0, 713]`. A 4–12 second gap precedes the request. No retry is added; a failed leaderboard stops further boards and preserves the previous published board.
+- Rows must have server 713, distinct numeric player IDs, numeric power and rank, and at most 150 entries. Published rows allow only UID, display name, rank, power, alliance tag and server. This is not a full-server player list.
+- `data/roster/growth.json` is rebuilt from up to 366 successful daily history files. It uses stable IDs and records power, kills and HQ. Same-day reads replace that day's sample; growth needs at least two days. This costs no additional game requests.
+- Member details show dated profile power breakdown and recorded peak power. Profile refresh remains capped at 20 per daily run, after 120 hours, stopping at five misses.
+- VS daily/weekly scores are not enabled. Alliance Tracker's known duel request has alliance-session scope; no POW-targeted read has been verified from the observer account on server 864. Never publish that account's own alliance scores as POW scores.
+- Reference feature inventory: https://lastz.xd3v3lop3rx.dev/#dashboard — rankings, vehicle stats, power analysis, offices/events, trucks and Fury Lord. These are candidates, not proof our collector retrieves them. No background truck/map scanning enabled.
