@@ -241,3 +241,8 @@
 .pow-planner .p-plan-select span{white-space:nowrap}
 .pow-planner .p-tree-tile .p-gate{white-space:normal;max-width:100%;font-size:11px}
 .pow-planner .p-tree-tile.locked>img{filter:grayscale(.6) brightness(.8)}
+@media(max-width:700px){
+  .pow-planner .p-totals-ribbon>.p-plan-card{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:10px 12px}
+  .pow-planner .p-plan-card strong{font-size:15px}
+  .pow-planner .p-plan-card small{flex-basis:100%}
+}

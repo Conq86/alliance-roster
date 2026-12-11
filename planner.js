@@ -387,7 +387,7 @@
       ${preview?`<div class="p-table"><table><caption>Your next Super Upgrade from level ${lv}</caption><thead><tr><th></th><th>Reaches level</th><th>Blueprints</th></tr></thead><tbody><tr><th>With Super Upgrade</th><td>${preview.level}</td><td>${fmt(preview.blueprints)}</td></tr><tr><th>Same ${sup.upgrades} upgrades without it</th><td>${plain.level}</td><td>${fmt(plain.blueprints)}</td></tr></tbody></table></div>`:''}
       <p class="p-note">Each upgrade costs the current level's blueprints minus your rank's reduction, and adds ${up.addExp} EXP plus your rank, Mia and Super Upgrade bonuses. Leftover EXP carries into the next level. Advanced Mod License critical hits are random, so they are not counted.</p></div>`;
   }
-  function fitTree(){const st=root.querySelector('.p-stage'),g=root.querySelector('.p-graph');if(!st||!g||!st.clientWidth)return;const z=Math.max(.45,Math.min(1,(st.clientWidth-16)/Number(g.dataset.width)));if(z<.99){zoom=Math.round(z*100)/100;render();}}
+  function fitTree(){const st=root.querySelector('.p-stage'),g=root.querySelector('.p-graph');if(!st||!g||!st.clientWidth)return;const z=Math.max(.6,Math.min(1,(st.clientWidth-16)/Number(g.dataset.width)));if(z<.99){zoom=Math.round(z*100)/100;render();}}
   function closeDrawer() {root.querySelector('.p-drawer')?.close();}
   function drawer(html) {
     closeDrawer();const d=document.createElement('dialog');d.className='p-drawer';d.setAttribute('aria-label','Planner details');d.innerHTML=`<div class="p-drawer-top"><span>${mode==='progress'?'Editing progress':'Editing plan'}</span><button data-close aria-label="Close details">✕</button></div>${html}`;root.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
