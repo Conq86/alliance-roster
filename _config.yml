@@ -1,0 +1,7 @@
+# Jekyll normally excludes underscore-prefixed directories. These contain
+# planner artwork, not Jekyll collections or private files.
+include:
+  - data/planner/art/research/_trees
+  - data/planner/art/heroes/_equipment
+  - data/planner/art/heroes/_items
+  - data/planner/art/heroes/_ui
