@@ -28,3 +28,11 @@ REA Chrome scenarios captured the public research and simulator runtime through 
 Validation: 62 observed simulator fixtures matched integer hero stats, hero power and squad power, including every hero, outfits, gear, exclusive weapons, same/mixed faction squads, seasonal/account research, vehicle upgrades, plugins and cards. 24 functional checks passed for data completeness, costs, migrations, plan isolation, backups, timers and equipment changes. Browser checks at 1440px and 390px found no page overflow or broken research images; outfit/plugin changes updated power, timer settings updated totals, and season/mastery controls operated without console errors.
 
 REA evidence: simulator inspection `ev_d0e92ece536d3e276a8a16f9c23e4392e0877a0a422271b4a18de49757315164`; research-art capture `ev_951de16426ff256300d19d24769b7d692bb1acea012fa205fe1da887d0d79a10`.
+
+## 2026-12-12 — calculation fixes
+
+- Timers now read as years/days/hours; speed, free timers and cost reductions apply to each level, not once on the total.
+- Vehicle level budgets use the modifier rank's blueprint reduction and EXP bonus, Mia's Expert Modifier and Super Upgrade, with EXP carrying over between levels. This matches the reference Super Upgrade table exactly.
+- Research tree unlock gates come from the data (lab, HQ and tree-percent) and are checked against progress and plans.
+- Plan totals give research and construction work separately, with a calendar estimate for the number of queues.
+- Pure calculations live in `planner-core.js`, tested by `tests/planner-core.test.js`.
