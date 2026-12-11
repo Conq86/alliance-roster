@@ -23,12 +23,16 @@ MEMBER_FIELDS = {
     "power": ("power", "fightpower", "fightPower", "totalPower"),
     "kills": ("armyKill", "kills", "killNum"),
     "hq": ("mainCityLv", "baseLevel", "cityLevel", "level"),
-    "online": ("online", "isOnline"),
-    "offline": ("offLineTime", "offlineTime", "lastOnlineTime", "lastLoginOutTime"),
     "joined": ("joinTime", "joinAllianceTime"),
     "homeServer": ("serverId", "homeServerId", "originalServerId"),
     "currentServer": ("curServerId", "currentServerId"),
 }
+
+# Presence fields the member list carries. They are kept only as the raw values the game sent
+# ("presenceRaw"), never turned into an online/offline status: on 2026-12-11 the observer
+# account's list had online=true and offLineTime=0 for all 98 members, so these fields do not
+# show real activity for this feed. Every member's activity is "unknown".
+PRESENCE_FIELDS = ("online", "isOnline", "offLineTime", "offlineTime", "lastOnlineTime", "lastLoginOutTime")
 
 PROFILE_FIELDS = {
     "uid": ("uid",),
@@ -169,15 +173,15 @@ def normalize_member(raw: Dict[str, Any], server: int) -> Dict[str, Any]:
         "kills": as_int(f["kills"]),
         "hq": as_int(f["hq"]),
         "vip": None,
-        "online": as_bool(f["online"]),
-        # The game's own "went offline at" time, when it sends one. This is NOT the time we saw them.
-        "lastOfflineAt": epoch_to_iso(f["offline"]),
+        # Online status and last activity are not known from this feed (see PRESENCE_FIELDS).
+        "activity": "unknown",
+        "presenceRaw": {k: raw[k] for k in PRESENCE_FIELDS if k in raw and isinstance(raw[k], _SCALARS)},
         "joinedAt": epoch_to_iso(f["joined"]),
         "homeServer": home,
         "currentServer": current,
         "migrated": (home != server) if home else None,
         "profile": None,
-        "extra": _extra(raw, _used(MEMBER_FIELDS)),
+        "extra": _extra(raw, _used(MEMBER_FIELDS) + list(PRESENCE_FIELDS)),
     }
 
 
@@ -283,7 +287,7 @@ def build_snapshot(collection: "Any", cfg: Dict[str, Any], version: str,
         reported, count_source = entry_count, f"server alliance list field {entry_key}"
 
     return {
-        "schema": 1,
+        "schema": 2,
         "alliance": {
             "id": alliance["id"],
             "tag": (entry or {}).get("abbr") or alliance["tag"],
@@ -313,6 +317,8 @@ def build_snapshot(collection: "Any", cfg: Dict[str, Any], version: str,
         "members": sort_members(members),
         "notes": [
             "collectedAt is when the game server sent this member list.",
-            "It is not anyone's last login. lastOfflineAt is the game's own value, when it sends one.",
+            "It is not anyone's last login or last activity.",
+            "activity is \"unknown\" for every member: this feed does not reliably show who is online or when "
+            "they were last active. presenceRaw keeps the game's raw values as evidence only.",
         ],
     }

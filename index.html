@@ -247,14 +247,19 @@
         <figcaption>Queen Bee</figcaption>
       </figure>
     </div>
+    <p id="galleryEmpty" class="gallery-empty" role="status" hidden></p>
   </div>
   <section class="directory">
     <h2 id="directoryHeading">MEMBER DIRECTORY</h2>
+    <div id="artProgress" class="art-progress" aria-label="Artwork progress for current members" hidden></div>
+    <p id="artNote" class="art-note" role="status" hidden></p>
+    <div id="galleryFilters" class="media-chips art-filters" role="group" aria-label="Choose which members to show" hidden></div>
     <div class="dir-controls">
       <input id="memberSearch" type="search" placeholder="Search members..." aria-label="Search members" autocomplete="off">
       <button id="resumeBtn" type="button" hidden>Resume rotation</button>
       <a id="viewArt" target="_blank" rel="noopener" hidden>View full artwork</a>
     </div>
+    <div id="playerCard" class="player-card" aria-live="polite" hidden></div>
     <div id="memberList" class="member-list">
       <button type="button" data-i="39" data-search="ace ¥ ace yen aceyen">Ace ¥</button>
       <button type="button" data-i="46" data-search="ahmad mag ahmadmag">Ahmad mag</button>
@@ -364,6 +369,7 @@
     <div id="rosterSummary" class="roster-summary"></div>
     <p id="rosterStatus" class="roster-status" role="status" hidden></p>
     <div id="rosterChanges" class="roster-changes" hidden></div>
+    <p id="rosterActivity" class="roster-activity" hidden><strong>Online status: Unknown.</strong> This feed has not provided reliable online or last-active information.</p>
     <div class="dir-controls">
       <input id="rosterSearch" type="search" placeholder="Search the roster..." aria-label="Search the roster" autocomplete="off" hidden>
     </div>
@@ -435,6 +441,7 @@
   </dialog>
   <div class="glow"></div>
   <footer><span id="galleryHints"><span class="hint-hover">Hover to pause &middot; click a name below to jump to them</span><span class="hint-swipe">Auto-rotating &middot; tap a name below to jump to them</span> &middot; </span><span id="galleryArtNote">Art set in the alliance house style</span></footer>
+<script src="directory.js"></script>
 <script src="media.js"></script>
 <script src="fanart.js"></script>
 <script src="guides.js"></script>

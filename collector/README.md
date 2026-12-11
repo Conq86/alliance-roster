@@ -15,7 +15,7 @@ Reads P0W's member list from the official Last Z PC client and publishes it to t
    - the server's alliance list, to read P0W's member count,
    - leaderboards listed in `config.json` (empty until a discovery run, below).
 3. It copies the replies as they arrive in the game's reply handler (`GameMain.Protocal`). It changes nothing in the game and sends nothing the game couldn't send itself.
-4. It checks the result, saves it, and with `--publish` commits only `data/roster/` and pushes it to `main`.
+4. It checks the result, saves it, adds any new exact-name artwork links to `data/artwork/links.json`, and with `--publish` commits only those data files and pushes them to `main`. A problem with artwork links is logged and never blocks the roster.
 
 ### Rules it keeps
 
@@ -24,7 +24,8 @@ Reads P0W's member list from the official Last Z PC client and publishes it to t
 - **No getting around limits.** It stops asking for profiles after 5 members in a row get no reply, and it never touches logins, captchas or the game's anti-cheat. If the game refuses the member list, the run fails and says so.
 - **No AI model in the daily run.** It is a plain Python program run by Windows Task Scheduler. Nothing is sent to a local or paid model.
 - **No guessing.** A reply only counts if it arrived after its own request, carries P0W's alliance ID, and passes every check below.
-- **"Read from the game" is not "last login".** `collectedAt` is when the member list reply arrived. `lastOfflineAt`, where present, is the game's own field.
+- **"Read from the game" is not "last login".** `collectedAt` is when the member list reply arrived.
+- **Activity is unknown.** Every member has `"activity": "unknown"`. The member list's `online`/`offLineTime` fields are kept only as raw evidence in `presenceRaw`: on 2026-12-11 all 98 rows read `online: true, offLineTime: 0`, so they do not show real activity for this feed. Why the game sends them that way is not confirmed. Snapshots with this change are `"schema": 2`; older `online`/`lastOfflineAt` values are ignored by the site.
 
 ### Checks before anything is saved as good
 
@@ -54,6 +55,9 @@ Run from the repo root with `PYTHONPATH=collector` (the Windows scripts set this
 | `python -m pow_collector collect` | Collects and checks. Saves to `data/roster/` and keeps the raw replies in `collector/runs/<time>/`. |
 | `python -m pow_collector collect --publish` | Same, then commits and pushes `data/roster/` to `main`. |
 | `python -m pow_collector validate FILE` | Runs the checks on a saved snapshot. |
+| `python -m pow_collector link-art [--dry-run]` | Adds artwork links for exact, unique name matches between `ROSTER.md` and `data/roster/latest.json`. Files only; never touches the game. |
+| `python -m pow_collector link-art --manual SLUG PLAYER_ID` | Adds one hand-checked link (see the main README, Player directory). |
+| `python -m pow_collector link-art --alias SLUG SAME_AS` | Groups one person's files saved under two names (e.g. `honeybee` with `xhoneybeex`); files keep their paths. |
 
 `-v` (debug logging) and `--config FILE` work before or after the command, for example `python -m pow_collector collect -v`.
 
@@ -105,3 +109,5 @@ Run the tests on Linux or macOS with Lua 5.4 dev files and a C compiler:
 pip install -r collector/requirements.txt -r collector/requirements-dev.txt
 cd collector && python -m pytest -q
 ```
+
+The site's player directory (live roster + artwork join) has its own dependency-free check: `node tests/directory.test.js` from the repo root.

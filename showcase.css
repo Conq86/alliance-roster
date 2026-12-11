@@ -233,6 +233,86 @@ header p::after {
   .roster-table th, .roster-table td { padding: 8px 6px; }
 }
 
+/* Badge before each name: one fixed square slot, so names line up with or without a badge. */
+.roster-who { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.roster-badge {
+  flex: none; display: inline-block; width: 30px; height: 30px; border-radius: 8px; overflow: hidden;
+  border: 1px solid rgba(163, 230, 53, .35); background: #05070c;
+  box-shadow: 0 0 10px -4px rgba(132, 204, 22, .55);
+}
+.roster-badge img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.roster-badge.is-empty { border: 1px dashed rgba(148, 163, 184, .22); background: transparent; box-shadow: none; }
+a.roster-badge:focus-visible, .roster-art-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { a.roster-badge:hover { border-color: var(--accent); box-shadow: 0 0 14px -3px rgba(163, 230, 53, .8); } }
+.roster-table .roster-art { white-space: nowrap; }
+.roster-art-link, .roster-art-missing {
+  display: inline-block; margin-right: 6px; padding: 2px 9px; border-radius: 999px;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .04em; text-decoration: none;
+}
+.roster-art-link { color: var(--accent); border: 1px solid rgba(163, 230, 53, .4); background: rgba(132, 204, 22, .08); }
+@media (hover: hover) { .roster-art-link:hover { color: #fff; border-color: var(--accent); } }
+.roster-art-missing { color: rgba(148, 163, 184, .7); border: 1px dashed rgba(148, 163, 184, .25); }
+.roster-table tr.is-focus td { background: rgba(163, 230, 53, .12); }
+.roster-table tr.is-focus td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.roster-activity { max-width: 720px; margin: 0 auto 16px; text-align: center; font-size: 13px; line-height: 1.55; color: var(--muted); }
+@media (max-width: 560px) {
+  .roster-badge { width: 26px; height: 26px; }
+  .roster-who { gap: 8px; }
+}
+
+/* ---- Artwork progress, filters and selected player (Characters and Badges views) ---- */
+.art-progress { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.art-stat {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 10px; text-align: center;
+  font-family: inherit; color: inherit; border: 1px solid rgba(148, 163, 184, .22); border-radius: 12px;
+  background: var(--raised); box-shadow: var(--lift);
+}
+.art-stat.is-action { cursor: pointer; touch-action: manipulation; transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
+@media (hover: hover) { .art-stat.is-action:hover { border-color: rgba(163, 230, 53, .7); } }
+.art-stat.is-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.art-stat-value { font-family: var(--font-display); font-size: 24px; line-height: 1.1; color: #fff; }
+.art-stat-label { font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.art-stat-sub { font-size: 12px; color: var(--muted); }
+.art-bar { width: 100%; max-width: 140px; height: 4px; border-radius: 4px; background: rgba(148, 163, 184, .16); overflow: hidden; }
+.art-bar-fill { display: block; height: 100%; border-radius: 4px; background: var(--primary); }
+.art-note { max-width: 720px; margin: 0 auto 14px; text-align: center; font-size: 13px; line-height: 1.55; color: var(--muted); }
+.art-note.is-warn { color: #fcd9c4; }
+.art-filters { margin-bottom: 14px; }
+.player-card {
+  max-width: 620px; margin: -4px auto 16px; padding: 12px 16px; text-align: center;
+  border: 1px solid rgba(163, 230, 53, .3); border-radius: 12px; background: var(--field);
+}
+.player-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 12px; }
+.player-name { font-size: 17px; color: #fff; overflow-wrap: anywhere; }
+.player-status { font-family: var(--font-mono); font-size: 12px; letter-spacing: .04em; color: var(--muted); }
+.player-status.is-current { color: var(--accent); }
+.player-note { margin-top: 6px; font-size: 13px; color: #cbd5e1; }
+.player-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.player-link, .player-missing {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; text-decoration: none;
+}
+.player-link { color: var(--accent); font-weight: 600; border: 1px solid rgba(163, 230, 53, .45); background: var(--raised); }
+@media (hover: hover) { .player-link:hover { color: #fff; border-color: var(--accent); } }
+.player-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.player-missing { color: var(--muted); border: 1px dashed rgba(148, 163, 184, .3); }
+.member-list button.is-needed:not(.active) { color: #94a3b8; border-style: dashed; }
+/* Intentional "still needed" card: quiet dashed frame instead of a loading look. */
+.card.is-needed::before {
+  color: rgba(203, 213, 225, .75);
+  background: repeating-linear-gradient(135deg, rgba(148, 163, 184, .04) 0 10px, transparent 10px 20px), linear-gradient(180deg, #070a10, #0c111a);
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, .22), inset 0 2px 10px rgba(0, 0, 0, .6);
+  font-size: 13px;
+}
+.gallery-empty {
+  max-width: 420px; padding: 16px 20px; text-align: center; color: #cbd5e1; line-height: 1.5;
+  border: 1px dashed rgba(163, 230, 53, .35); border-radius: 12px; background: var(--field);
+}
+@media (max-width: 760px) {
+  .art-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .art-progress .art-stat:first-child { grid-column: 1 / -1; }
+  .art-stat-value { font-size: 20px; }
+}
+
 /* ---- Music & Videos hub (own class names; nothing here matches the wheel's .card) ---- */
 .media-hub, .submit-hub, .fanart-hub, .guides-hub, .members-hub, .tools-hub { margin-top: 18px; }
 .media-subtabs {
@@ -643,4 +723,5 @@ footer {
   .card.active, .member-list button.active, .showcase-tabs button[aria-pressed="true"],
   .media-subtabs button[aria-pressed="true"], .media-chip[aria-pressed="true"], .track[aria-current="true"] { border-color: Highlight; outline: 2px solid Highlight; }
   .card:not([data-state="ready"])::before { border: 1px dashed CanvasText; }
+  .art-stat, .player-card, .player-link, .player-missing, .roster-badge, .roster-art-link, .roster-art-missing, .gallery-empty { border-color: CanvasText; }
 }
