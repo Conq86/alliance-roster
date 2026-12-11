@@ -93,7 +93,7 @@
   function treeProgress(id,read=value){const list=entries.filter(e=>e.kind==='research'&&e.group===id);return Core.treePercent(list.reduce((s,e)=>s+read(e.key),0),list.reduce((s,e)=>s+e.max,0));}
   function gateCheck(t,read=value){return Core.gateStatus(treeGates(t),{building:id=>read('b:'+id),treePercent:id=>treeProgress(id,read)});}
   const gateText=g=>`<span class="p-gate ${g.met===false?'no':'yes'}">${g.met===false?'🔒':'✓'} ${esc(g.label)}</span>`;
-  function planCard(){const c=total();return `<button class="p-plan-card" data-section="plans"><small>${esc(plan().name)}</small><strong>${c.count?`${fmt(c.count)} upgrade${c.count===1?'':'s'}`:'No upgrades planned'}</strong><span>${c.count?`${duration(c.time)} work`:'Switch to Plan to add targets'} →</span></button>`;}
+  function planCard(){const c=total();return `<button class="p-plan-card" data-section="plans"><small>${esc(plan().name)}</small><strong>${c.count?`${fmt(c.count)} upgrade${c.count===1?'':'s'}`:'No upgrades planned'}</strong><span>${c.count?`${duration(c.time)} work`:mode==='plan'?'Raise levels to add them here':'Switch to Plan to add targets'} →</span></button>`;}
   function ribbon(){
     if(section==='plans')return '';
     const cell=(label,big,small)=>`<div><small>${label}</small><strong>${big}</strong><span>${small}</span></div>`;

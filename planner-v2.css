@@ -246,3 +246,7 @@
   .pow-planner .p-plan-card strong{font-size:15px}
   .pow-planner .p-plan-card small{flex-basis:100%}
 }
+.pow-planner .btn.primary,.pow-planner .p-timer-settings .btn.primary{background:var(--p-gold);color:var(--p-gold-ink);border-color:var(--p-gold)}
+.pow-planner .btn.primary:disabled{background:var(--p-panel2);color:var(--p-muted);border-color:var(--p-line)}
+.pow-planner .planner-summary details>summary,.pow-planner .p-timer-settings>summary{color:var(--p-text)}
+.pow-planner .planner-summary details,.pow-planner .p-footer{border-color:var(--p-line)}
