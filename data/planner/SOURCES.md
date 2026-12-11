@@ -1,0 +1,22 @@
+# Planner data sources
+
+The planner code and design are POW's own. The numbers and artwork come from these places:
+
+| File | What | Source |
+|---|---|---|
+| `reference.json` | Research trees, buildings, vehicle levels and modifications | Last Z Tools (Wild Hoggs / in-game sources) |
+| `combat.json`, `extras.json` | Hero, combat, season, mastery, plugin and vehicle-rank numbers | Public runtime data of the StressWar planner (lastz.stresswar.com), see `observations.md` |
+| `heroes.json` | Hero list for the roster | Same as above |
+| `art.json`, `art/` | Game artwork | Images shown by the StressWar planner, with source URLs and hashes in `art.json` |
+
+No StressWar code, layout text or WASM is shipped. Permission to reuse the StressWar numbers and artwork has not been confirmed.
+
+## Calculations checked against the reference planner (2026-12-12)
+
+`node tests/planner-core.test.js` checks these against figures shown on the reference planner:
+
+- Research catalogue total: 21 trees, 430 nodes, 21,861,224 badges. Hero Training: 213d 2h base time.
+- Vehicle Super Upgrade table (Expert Modifier, 100 upgrades): Lv 95 to 108 for 101,702 blueprints; 120 to 132 for 170,168; 150 to 157 for 267,247; 200 to 207 for 496,500.
+- Vehicle modification wrenches: 71,310.
+
+Not yet modelled: the modifier rank's wrench reduction on modifications, Mia's rank-step bonus, Advanced Mod License critical hits (random), and season-day opening dates for some research trees.
