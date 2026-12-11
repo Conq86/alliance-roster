@@ -1,8 +1,14 @@
 (function () {
   'use strict';
   // Live Roster hub (?view=members). Reads data/roster/latest.json and status.json, which the
-  // collector (collector/README.md) writes from the game once a day. Every value from the files is
-  // put on the page as text, never as HTML. Nothing is fetched until the tab is opened.
+  // collector (collector/README.md) writes from the game once a day, through the shared player
+  // directory (directory.js), which also links each member to their character and badge by player
+  // ID. Every value from the files is put on the page as text, never as HTML. Nothing is fetched
+  // until the tab is opened (or another view needs the directory).
+  //
+  // Online status is never shown: the game's member list marked every member "online" with no
+  // offline time, so it says nothing reliable about activity. Old files' online/lastOfflineAt
+  // values are ignored too.
   var $ = function (id) { return document.getElementById(id); };
   var hub = $('membersHub');
   var statusLine = $('rosterStatus');
@@ -11,8 +17,10 @@
   var search = $('rosterSearch');
   var sortBar = $('rosterSort');
   var tableWrap = $('rosterTableWrap');
+  var activityNote = $('rosterActivity');
+  var Dir = window.AllianceDirectory;
   var loaded = false, loading = false;
-  var snapshot = null, sortKey = 'power';
+  var snapshot = null, directory = null, sortKey = 'power', focusUid = null;
   var number = new Intl.NumberFormat('en-US');
   var compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
   var when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -45,9 +53,6 @@
     { key: 'power', label: 'Power', value: function (m) { return m.power; }, text: function (v) { return compact.format(v); }, title: function (v) { return number.format(v); }, num: true },
     { key: 'kills', label: 'Kills', value: function (m) { return m.kills; }, text: function (v) { return compact.format(v); }, title: function (v) { return number.format(v); }, num: true },
     { key: 'hq', label: 'HQ', value: function (m) { return m.hq; }, text: String, num: true },
-    { key: 'offline', label: 'Last offline', value: function (m) { return m.online ? 'online' : m.lastOfflineAt; },
-      text: function (v) { if (v === 'online') return 'Online'; var d = date(v); return d ? ago(d) : ''; },
-      title: function (v) { var d = date(v); return d ? when.format(d) : ''; } },
   ];
   var SORTS = [
     { key: 'power', label: 'Power', cmp: function (a, b) { return (b.power || 0) - (a.power || 0); } },
@@ -123,6 +128,38 @@
     });
   }
 
+  function person(m) { return directory && directory.libraryState === 'full' ? directory.byUid[m.uid] || null : null; }
+  function nav(text, view, p, cls, label) {
+    var a = el('a', cls, text);
+    a.href = Dir.href(view, p);
+    if (label) a.setAttribute('aria-label', label);
+    a.addEventListener('click', function (event) {
+      if (!window.AllianceNav || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      window.AllianceNav.open(view, { player: p.uid });
+    });
+    return a;
+  }
+  // Small badge before the name. Members without one get an empty slot of the same size, so
+  // names line up; a badge that fails to load is swapped for that slot (no broken image).
+  function badgeSlot(m, p) {
+    if (!p || !p.badge) return el('span', 'roster-badge is-empty');
+    var a = nav('', 'badges', p, 'roster-badge', 'Open ' + nameOf(m) + '\u2019s badge');
+    var img = el('img');
+    img.alt = ''; img.width = 28; img.height = 28; img.loading = 'lazy'; img.decoding = 'async';
+    img.addEventListener('error', function () { a.replaceWith(el('span', 'roster-badge is-empty')); });
+    img.src = p.badge.src;
+    a.append(img);
+    return a;
+  }
+  function artCell(p) {
+    var td = el('td', 'roster-art');
+    if (!p) return td;
+    td.append(p.character ? nav('Character', 'characters', p, 'roster-art-link') : el('span', 'roster-art-missing', 'No character'));
+    td.append(p.badge ? nav('Badge', 'badges', p, 'roster-art-link') : el('span', 'roster-art-missing', 'No badge'));
+    return td;
+  }
+
   function renderTable() {
     tableWrap.replaceChildren();
     var members = validMembers(snapshot) || [];
@@ -131,7 +168,13 @@
     });
     var q = search.value.trim().toLowerCase();
     var sort = SORTS.filter(function (s) { return s.key === sortKey; })[0] || SORTS[0];
-    var rows = members.slice().sort(sort.cmp).filter(function (m) { return !q || nameOf(m).toLowerCase().indexOf(q) >= 0; });
+    var nq = Dir.normalizeName(search.value);
+    var rows = members.slice().sort(sort.cmp).filter(function (m) {
+      if (!q) return true;
+      var p = person(m);
+      return nameOf(m).toLowerCase().indexOf(q) >= 0 || Dir.normalizeName(nameOf(m)).indexOf(nq) >= 0 || !!(p && p.search.indexOf(nq) >= 0);
+    });
+    var withArt = !!(directory && directory.libraryState === 'full');
     if (!rows.length) {
       tableWrap.append(el('p', 'no-match', q ? 'No member matches "' + search.value.trim() + '".' : 'The roster is empty.'));
       return;
@@ -140,12 +183,18 @@
     var head = el('tr');
     head.append(el('th', 'roster-pos', '#'), el('th', null, 'Member'));
     cols.forEach(function (c) { head.append(el('th', c.num ? 'num' : null, c.label)); });
+    if (withArt) head.append(el('th', 'roster-art', 'Artwork'));
     var thead = el('thead'); thead.append(head);
     var tbody = el('tbody');
     rows.forEach(function (m, i) {
       var tr = el('tr');
+      var p = person(m);
+      if (m.uid === focusUid) tr.className = 'is-focus';
       var nameCell = el('td', 'roster-name');
-      nameCell.append(el('span', null, nameOf(m)));
+      var who = el('span', 'roster-who');
+      if (withArt) who.append(badgeSlot(m, p));
+      who.append(el('span', null, nameOf(m)));
+      nameCell.append(who);
       if (m.migrated && isNum(m.homeServer)) nameCell.append(el('span', 'roster-tag', 'from ' + m.homeServer));
       tr.append(el('td', 'roster-pos', i + 1), nameCell);
       cols.forEach(function (c) {
@@ -155,28 +204,30 @@
         if (has && c.title) td.title = c.title(v);
         tr.append(td);
       });
+      if (withArt) tr.append(artCell(p));
       tbody.append(tr);
     });
     table.append(thead, tbody);
     tableWrap.append(table);
   }
 
+  function scrollToFocus() {
+    if (!focusUid || hub.hidden) return;
+    var row = tableWrap.querySelector('tr.is-focus');
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (row) row.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+  }
+
   function load() {
     if (loaded || loading) return;
     loading = true;
     showStatus('Loading the roster…', false);
-    var bust = '?t=' + Math.floor(Date.now() / 60000);
-    var latest = fetch('data/roster/latest.json' + bust, { cache: 'no-cache' }).then(function (r) {
-      if (r.status === 404) return null;
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    });
-    var status = fetch('data/roster/status.json' + bust, { cache: 'no-cache' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .catch(function () { return null; });
-    Promise.all([latest, status]).then(function (res) {
+    Promise.all([Dir.raw(), Dir.get()]).then(function (res) {
       loading = false;
-      var data = res[0];
+      var latest = res[0].roster;
+      directory = res[1];
+      if (latest.status !== 404 && !latest.data) throw new Error('roster unavailable (HTTP ' + latest.status + ')');
+      var data = latest.data;
       if (!data) {
         showStatus('The live roster has not been published yet. It appears here after the first daily read from the game.', false);
         loaded = true;
@@ -185,11 +236,13 @@
       if (!validMembers(data)) throw new Error('unreadable roster file');
       snapshot = data;
       loaded = true;
-      renderSummary(data, res[1]);
+      renderSummary(data, res[0].status.data);
       renderChanges(data);
       renderSort();
       renderTable();
       search.hidden = sortBar.hidden = false;
+      activityNote.hidden = false;
+      scrollToFocus();
     }).catch(function (err) {
       loading = false;
       console.warn('Live roster:', err);
@@ -200,6 +253,15 @@
   search.addEventListener('input', function () { if (snapshot) renderTable(); });
 
   window.AllianceMembers = {
+    // Highlight one member's row (by player ID) and scroll to it; used by links from the galleries.
+    focus: function (uid) {
+      focusUid = typeof uid === 'string' && /^\d+$/.test(uid) ? uid : null;
+      if (!snapshot) return;
+      search.value = '';
+      renderTable();
+      scrollToFocus();
+    },
+    focused: function () { return focusUid; },
     show: function () {
       hub.hidden = false;
       $('gallerySubtitle').textContent = 'LIVE ROSTER';
@@ -207,6 +269,6 @@
       document.title = 'Live Roster | POW 713';
       load();
     },
-    hide: function () { hub.hidden = true; }
+    hide: function () { hub.hidden = true; focusUid = null; }
   };
 })();

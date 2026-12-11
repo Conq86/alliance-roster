@@ -61,7 +61,12 @@ def test_full_run_with_verified_count():
     assert [m["name"] for m in snap["members"]] == ["RuthlessX", "Conq86", "Migrant"]
     top = snap["members"][0]
     assert top["uid"] == "1703227458000713" and top["allianceRank"] == 5 and top["kills"] == 12345
-    assert top["lastOfflineAt"] == epoch_to_iso(1765400000000)
+    # Presence values are kept as raw evidence only; activity is never inferred from them.
+    assert top["activity"] == "unknown" and "online" not in top and "lastOfflineAt" not in top
+    assert top["presenceRaw"] == {"offLineTime": 1765400000000}
+    conq = next(m for m in snap["members"] if m["name"] == "Conq86")
+    assert conq["activity"] == "unknown" and conq["presenceRaw"] == {"online": 1}
+    assert snap["schema"] == 2
     assert top["profile"]["powerBreakdown"] == {"building": 10, "research": 20, "army": 30, "hero": 40, "vehicle": 50}
     assert top["vip"] == 12 and top["hq"] == 30
     migrant = next(m for m in snap["members"] if m["name"] == "Migrant")
@@ -198,8 +203,18 @@ def test_first_snapshot_has_empty_changes():
 
 def test_normalize_handles_numbers_and_strings():
     m = normalize_member({"uid": 1703227458000713, "name": "A", "power": "123", "rank": 2.0, "online": 0}, 713)
-    assert m["uid"] == "1703227458000713" and m["power"] == 123 and m["allianceRank"] == 2 and m["online"] is False
+    assert m["uid"] == "1703227458000713" and m["power"] == 123 and m["allianceRank"] == 2
+    assert m["activity"] == "unknown" and m["presenceRaw"] == {"online": 0} and "online" not in m["extra"]
     assert m["migrated"] is None
+
+
+def test_all_true_presence_from_observer_feed_stays_unknown():
+    # The real 2026-12-11 reply: every row had online=true, offLineTime=0. Not a live status.
+    raw = {"uid": "1076190406000713", "name": "Hannibal Brc", "online": True, "offLineTime": 0, "alsign": True}
+    m = normalize_member(raw, 713)
+    assert m["activity"] == "unknown"
+    assert m["presenceRaw"] == {"online": True, "offLineTime": 0}
+    assert "online" not in m["extra"] and "offLineTime" not in m["extra"] and m["extra"]["alsign"] is True
 
 
 def test_epoch_to_iso():

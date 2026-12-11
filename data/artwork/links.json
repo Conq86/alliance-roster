@@ -1,0 +1,585 @@
+{
+ "schema": 1,
+ "about": "Artwork slug -> player ID. Saved links are permanent; see collector/README.md (Artwork links).",
+ "notMembers": [
+  "alliance-pow-713"
+ ],
+ "links": [
+  {
+   "slug": "-ninefingers-",
+   "uid": "2058812775000713",
+   "artName": "-Ninefingers-",
+   "nameAtLink": "-Ninefingers-",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "ace-yen",
+   "uid": "1474296931000713",
+   "artName": "Ace ¥",
+   "nameAtLink": "Ace ¥",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "ahmad-mag",
+   "uid": "1213325084000713",
+   "artName": "Ahmad mag",
+   "nameAtLink": "Ahmad mag",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "allfatherfalcon",
+   "uid": "1103580256000713",
+   "artName": "AllFatherFalcon",
+   "nameAtLink": "AllFatherFalcon",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "arkyngl",
+   "uid": "1601671101000713",
+   "artName": "Arkyngl",
+   "nameAtLink": "Arkyngl",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "biggjohn",
+   "uid": "1897871860000713",
+   "artName": "BiggJohn",
+   "nameAtLink": "BiggJohn",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "ceinna",
+   "uid": "1041891992000713",
+   "artName": "Ceinna",
+   "nameAtLink": "ceinna",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "conq86",
+   "uid": "1871970987000713",
+   "artName": "Conq86",
+   "nameAtLink": "Conq86",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "crazy-fewl",
+   "uid": "1152730933000713",
+   "artName": "Crazy Fewl",
+   "nameAtLink": "Crazy Fewl",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "creeping-death",
+   "uid": "1147543497000713",
+   "artName": "Creeping-Death",
+   "nameAtLink": "Creeping-Death",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "d-day01",
+   "uid": "1327060122000713",
+   "artName": "D-DAY01",
+   "nameAtLink": "D-DAY01",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "d3v3l0p3r",
+   "uid": "1703227458000713",
+   "artName": "D3V3L0P3R",
+   "nameAtLink": "xD3V3LOP3Rx",
+   "method": "owner-confirmed",
+   "linkedAt": "2026-12-11T10:12:11Z"
+  },
+  {
+   "slug": "dawg",
+   "uid": "1172409312000713",
+   "artName": "DaWG",
+   "nameAtLink": "DaWG",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "db66",
+   "uid": "2059058408000713",
+   "artName": "Db66",
+   "nameAtLink": "Db66",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "dontbotherme",
+   "uid": "1997554356000713",
+   "artName": "Dontbotherme",
+   "nameAtLink": "Dontbotherme",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "ezzzgii",
+   "uid": "1587836484000713",
+   "artName": "Ezzzgii",
+   "nameAtLink": "Ezzzgii",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "guardianx91",
+   "uid": "1604592962000713",
+   "artName": "guardianx91",
+   "nameAtLink": "guardianx91",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "hd4u",
+   "uid": "1119387746000713",
+   "artName": "HD4U",
+   "nameAtLink": "HD4U",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "hotchoclat",
+   "uid": "2059317760000713",
+   "artName": "Hotchoclat",
+   "nameAtLink": "Hotchoclat",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "jessiebug1986",
+   "uid": "1343719039000713",
+   "artName": "Jessiebug1986",
+   "nameAtLink": "Jessiebug1986",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "jessyivs",
+   "uid": "1397058078000713",
+   "artName": "JessyIvs",
+   "nameAtLink": "Jessylvs",
+   "method": "owner-confirmed",
+   "linkedAt": "2026-12-11T10:12:11Z"
+  },
+  {
+   "slug": "juana-de-arco",
+   "uid": "1883596784000713",
+   "artName": "Juana de Arco",
+   "nameAtLink": "Juana de Arco",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "jurassic69",
+   "uid": "1421746138000713",
+   "artName": "Jurassic69",
+   "nameAtLink": "Jurassic69",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "kelgris",
+   "uid": "1132105745000713",
+   "artName": "KelGris",
+   "nameAtLink": "KelGris",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "kickers7",
+   "uid": "1126185153000713",
+   "artName": "Kickers7",
+   "nameAtLink": "KICKERS7",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "kumud",
+   "uid": "1883099784000713",
+   "artName": "Kumud",
+   "nameAtLink": "Kumud",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "kunfayakun",
+   "uid": "1088076454000713",
+   "artName": "Kunfayakun",
+   "nameAtLink": "Kunfayakun",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "lion",
+   "uid": "1641192314000713",
+   "artName": "ŁIØN",
+   "nameAtLink": "ŁIØN",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "longoak",
+   "uid": "1719773606000713",
+   "artName": "Longoak",
+   "nameAtLink": "LongOak",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "m0rax",
+   "uid": "1188285064000713",
+   "artName": "M0rax",
+   "nameAtLink": "MØRAX LIMBUS",
+   "method": "owner-confirmed",
+   "linkedAt": "2026-12-11T10:12:11Z"
+  },
+  {
+   "slug": "mandelmasse",
+   "uid": "1534123880000713",
+   "artName": "Mandelmasse",
+   "nameAtLink": "Mandel 웃",
+   "method": "owner-confirmed",
+   "linkedAt": "2026-12-11T10:12:11Z"
+  },
+  {
+   "slug": "med",
+   "uid": "1224002376000713",
+   "artName": "MED",
+   "nameAtLink": "MED    ㅤ",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "mf-razor",
+   "uid": "1690563856000713",
+   "artName": "MF RaZoR",
+   "nameAtLink": "xMF•RaZoRx",
+   "method": "owner-confirmed",
+   "linkedAt": "2026-12-11T10:12:11Z"
+  },
+  {
+   "slug": "mosa",
+   "uid": "1673737265000713",
+   "artName": "MOSA",
+   "nameAtLink": "MØSA",
+   "method": "owner-confirmed",
+   "linkedAt": "2026-12-11T10:12:11Z"
+  },
+  {
+   "slug": "mrali",
+   "uid": "1837559841000713",
+   "artName": "MrAli",
+   "nameAtLink": "MrALi",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "mrstealyagrl",
+   "uid": "1748614667000716",
+   "artName": "MrStealYaGrl",
+   "nameAtLink": "MrStealYaGrl",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "mtk1928",
+   "uid": "1027487504000713",
+   "artName": "MTK1928",
+   "nameAtLink": "MTK1928",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "nez1234",
+   "uid": "1434192026000713",
+   "artName": "Nez1234",
+   "nameAtLink": "Nez1234",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "nily",
+   "uid": "1631704833000713",
+   "artName": "NILY",
+   "nameAtLink": "ʚ nily ɞ",
+   "method": "owner-confirmed",
+   "linkedAt": "2026-12-11T10:12:11Z"
+  },
+  {
+   "slug": "nin89",
+   "uid": "1155993824000713",
+   "artName": "NIN89",
+   "nameAtLink": "NIN89",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "nishxreign",
+   "uid": "1724450044000713",
+   "artName": "NishXReign",
+   "nameAtLink": "NishXReign",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "nite-nite",
+   "uid": "1267875660000713",
+   "artName": "Nite Nite",
+   "nameAtLink": "NITE NITE",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "nixiaa",
+   "uid": "1592718965000713",
+   "artName": "Nixiaa",
+   "nameAtLink": "Nixiaa",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "nuffel",
+   "uid": "1321927292000713",
+   "artName": "Nüffel",
+   "nameAtLink": "Nüffel",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "panda",
+   "uid": "1060290487000713",
+   "artName": "Panda",
+   "nameAtLink": "༺  Panda  シ",
+   "method": "owner-confirmed",
+   "linkedAt": "2026-12-11T10:12:11Z"
+  },
+  {
+   "slug": "pigroastking",
+   "uid": "1930358627000713",
+   "artName": "PigRoastKing",
+   "nameAtLink": "PigRoastKing",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "pixelwarlord",
+   "uid": "1270055129000713",
+   "artName": "PixelWarlord",
+   "nameAtLink": "PixelWarlord",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "pride9",
+   "uid": "1409607120000713",
+   "artName": "PRIDE9",
+   "nameAtLink": "PRIDE9",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "queen-bee",
+   "uid": "2026062915000713",
+   "artName": "Queen Bee",
+   "nameAtLink": "Queen  Bee",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "racheengel",
+   "uid": "1924880446000713",
+   "artName": "Racheengel",
+   "nameAtLink": "R4CH33NG3L",
+   "method": "owner-confirmed",
+   "linkedAt": "2026-12-11T10:12:11Z"
+  },
+  {
+   "slug": "rd5002",
+   "uid": "1165412357000713",
+   "artName": "RD5002",
+   "nameAtLink": "RD5002",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "rodxoxd",
+   "uid": "1328765560000713",
+   "artName": "RODxOxD",
+   "nameAtLink": "RODxOxD",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "rooks",
+   "uid": "1382139464000713",
+   "artName": "ROoKs",
+   "nameAtLink": "ROoKs",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "ruthlessx",
+   "uid": "1167476734000713",
+   "artName": "RuthlessX",
+   "nameAtLink": "RuthlessX",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "salem232",
+   "uid": "1386661369000713",
+   "artName": "salem232",
+   "nameAtLink": "salem232",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "sarah86",
+   "uid": "1317687292000713",
+   "artName": "Sarah86",
+   "nameAtLink": "Sarah86",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "scatcat",
+   "uid": "2059071679000713",
+   "artName": "ScatCat",
+   "nameAtLink": "ScatCat",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "sofakingfast",
+   "uid": "1523270269000713",
+   "artName": "SofaKingFast",
+   "nameAtLink": "SofaKingFast",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "soyi",
+   "uid": "1169195803000713",
+   "artName": "Soyi",
+   "nameAtLink": "Soyi",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "speedb",
+   "uid": "1954132817000713",
+   "artName": "SpeedB",
+   "nameAtLink": "SpeedB",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "staton",
+   "uid": "2030893170000713",
+   "artName": "Staton",
+   "nameAtLink": "Staton",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "stetsonsuave",
+   "uid": "1901249387000713",
+   "artName": "StetsonSuave",
+   "nameAtLink": "StetsonSuave",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "sugar-bugga",
+   "uid": "1525073951000718",
+   "artName": "Sugar Bugga",
+   "nameAtLink": "SugarBugga",
+   "method": "owner-confirmed",
+   "linkedAt": "2026-12-11T10:12:11Z"
+  },
+  {
+   "slug": "syd-smith-ii",
+   "uid": "1242436522000713",
+   "artName": "Syd Smith II",
+   "nameAtLink": "Syd Smith II",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "theduckch",
+   "uid": "1897369261000713",
+   "artName": "TheDuckCH",
+   "nameAtLink": "TheDuckCH",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "wildfg",
+   "uid": "1125302425000713",
+   "artName": "WildFG",
+   "nameAtLink": "WildFG",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "wot",
+   "uid": "1141304414000713",
+   "artName": "WoT",
+   "nameAtLink": "WoT",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "x-q-x",
+   "uid": "1541523012000713",
+   "artName": "x Q x",
+   "nameAtLink": "x  Q  x",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "xhoneybeex",
+   "uid": "2059303624000713",
+   "artName": "xHoneybeex",
+   "nameAtLink": "xHoneybeex",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "xnanox",
+   "uid": "1143903001000713",
+   "artName": "xNanoX",
+   "nameAtLink": "xNanox",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  },
+  {
+   "slug": "zombie-slayer1",
+   "uid": "1778271082000713",
+   "artName": "zombie slayer1",
+   "nameAtLink": "zombie slayer1",
+   "method": "exact-name",
+   "linkedAt": "2026-12-11T10:00:45Z"
+  }
+ ],
+ "assetAliases": [
+  {
+   "slug": "honeybee",
+   "sameAs": "xhoneybeex",
+   "method": "owner-confirmed",
+   "linkedAt": "2026-12-11T10:12:11Z"
+  }
+ ]
+}

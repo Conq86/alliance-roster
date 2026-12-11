@@ -1,4 +1,4 @@
-"""Command line: python -m pow_collector {check,collect,discover,validate}.
+"""Command line: python -m pow_collector {check,collect,discover,validate,link-art}.
 
   check     attach to the running game and load the helpers. Sends nothing to the game server.
   collect   read P0W's roster (plus member count, profiles and configured rankings), check it,
@@ -6,6 +6,9 @@
   discover  record which requests the game's own screens send and every reply they get, for a
             set number of minutes, into collector/runs/. Used to confirm field and request names.
   validate  run the checks on a saved snapshot file.
+  link-art  save new artwork links (exact unique names only), one hand-checked link with
+            --manual SLUG PLAYER_ID, or group two file names of one person with --alias SLUG SAME_AS.
+            Reads files only; never talks to the game.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from . import __version__
+from . import artlinks
 from .collect import CollectError, Options, run_collection, wait_until_ready
 from .config import REPO_ROOT, ConfigError, load_config, repo_path
 from .link import GameLink, LinkError
@@ -164,11 +168,77 @@ def cmd_collect(cfg: dict, args) -> int:
 
     changed = store.save_good(snapshot)
     changed += store.save_rankings(boards, collection.ranking_errors)
+    changed += update_art_links(cfg, snapshot)
     v = snapshot["validation"]
     log.info("saved %d members (%s), collected %s", v["uniqueMembers"], v["completeness"], snapshot["collectedAt"])
     if args.publish:
         message = f"Roster: {v['uniqueMembers']} P0W members ({v['completeness']}), {snapshot['collectedAt']}"
         publish(repo, changed, message, pub["remote"], pub["branch"], pub["attempts"])
+    return 0
+
+
+def links_path(cfg: dict) -> Path:
+    return repo_path(cfg, "data_dir") / "artwork" / "links.json"
+
+
+def update_art_links(cfg: dict, snapshot: dict) -> List[Path]:
+    """Save any new exact-name artwork links. A problem here is logged and never stops the
+    roster from being saved or published."""
+    try:
+        path = links_path(cfg)
+        doc, added, problems = artlinks.update_links(
+            read_json(path), snapshot, artlinks.read_roster_rows(REPO_ROOT / "ROSTER.md"),
+            artlinks.asset_slugs(REPO_ROOT), snapshot.get("collectedAt") or iso(utc_now()))
+        for problem in problems:
+            log.warning("artwork links: %s", problem)
+        if not added:
+            return []
+        write_json(path, doc)
+        log.info("artwork links: added %s", ", ".join(f"{a['slug']}={a['uid']}" for a in added))
+        return [path]
+    except Exception as exc:  # artwork links are a convenience; the roster comes first
+        log.warning("artwork links not updated: %s", exc)
+        return []
+
+
+def cmd_link_art(cfg: dict, args) -> int:
+    path = links_path(cfg)
+    rows = artlinks.read_roster_rows(REPO_ROOT / "ROSTER.md")
+    assets = artlinks.asset_slugs(REPO_ROOT)
+    now = iso(utc_now())
+    try:
+        if args.alias:
+            slug, same_as = args.alias
+            doc = artlinks.add_alias(read_json(path), slug, same_as, assets, now)
+            added = [{"slug": slug, "uid": f"same person as {same_as}"}]
+            problems = []
+        elif args.manual:
+            slug, uid = args.manual
+            known = artlinks.known_players(repo_path(cfg, "data_dir") / "roster")
+            doc = artlinks.add_manual(read_json(path), slug, uid, assets, known, rows, now)
+            added = [{"slug": slug, "uid": uid}]
+            problems: List[str] = []
+        else:
+            snapshot = read_json(repo_path(cfg, "data_dir") / "roster" / "latest.json")
+            if not snapshot:
+                print("no data/roster/latest.json yet; nothing to link")
+                return 1
+            doc, added, problems = artlinks.update_links(read_json(path), snapshot, rows, assets, now)
+    except ValueError as exc:
+        print(f"not changed: {exc}")
+        return 1
+    for problem in problems:
+        print(f"warning: {problem}")
+    for row in added:
+        print(f"link {row['slug']} -> {row['uid']}")
+    if not added:
+        print("no new links")
+        return 0
+    if args.dry_run:
+        print("dry run: file not written")
+        return 0
+    write_json(path, doc)
+    print(f"saved {path}")
     return 0
 
 
@@ -265,6 +335,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--previous")
     p.add_argument("--accept-drop", action="store_true")
     p.add_argument("--ignore-age", action="store_true", help="skip the collection-time freshness check")
+    p = sub.add_parser("link-art", parents=common, help="save artwork-to-player links (data/artwork/links.json)")
+    p.add_argument("--manual", nargs=2, metavar=("SLUG", "PLAYER_ID"),
+                   help="add one hand-checked link, e.g. --manual jessyivs 1234567890000713")
+    p.add_argument("--alias", nargs=2, metavar=("SLUG", "SAME_AS"),
+                   help="one person's files saved under two names: show and count SLUG's files as SAME_AS")
+    p.add_argument("--dry-run", action="store_true", help="show what would be linked without saving")
     return parser
 
 
@@ -278,7 +354,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"config problem: {exc}")
         return 1
     setup_logging(cfg, args.verbose)
-    handlers = {"check": cmd_check, "collect": cmd_collect, "discover": cmd_discover, "validate": cmd_validate}
+    handlers = {"check": cmd_check, "collect": cmd_collect, "discover": cmd_discover, "validate": cmd_validate,
+                "link-art": cmd_link_art}
     try:
         return handlers[args.command](cfg, args)
     except (LinkError, PublishError, RuntimeError) as exc:

@@ -9,6 +9,7 @@ Alliance character roster: full-body character art for all ~100 members, plus th
 - `media.json` and `media/`: the Music & Videos list and the approved member MP3/M4A/MP4 files it points to (see below). `media.js` renders it.
 - `fanart.json` and `fanart/`: the approved fan art list and files. `fanart.js` renders the gallery.
 - `guides.json`, `guides.js` and `guides/`: the Season Guides tab (tips and walkthroughs per season) and its downloadable decks.
+- `directory.js` and `data/artwork/links.json`: the shared player directory. It joins the live member list (who is in P0W now) with the artwork in `characters/` and `badges/` by stable player ID, for the Characters, Badges and Live Roster views (see Player directory and artwork progress).
 - `members.js` and `data/roster/`: the Live Roster tab and the member list it reads (see Live Roster). `collector/` holds the program that writes that data from the Last Z PC client.
 - `tools.js`: the Tools & Trackers tab, a static launch card for POW xD3V3LOP3Rx's tools site (see Tools & Trackers).
 - `submit.js`: the member submission form (posts to the Apps Script backend; see Submissions & approvals).
@@ -19,13 +20,39 @@ Alliance character roster: full-body character art for all ~100 members, plus th
 2. For someone without a completed character, add one row to **Badge-first members** in `ROSTER.md`: the exact game name and `badges/<confirmed-filename>.png`. Confirm unusual handles instead of guessing. Use lowercase ASCII letters, numbers, hyphens or underscores in filenames. The exact game name stays in the Member column.
 3. Commit the upload (and any new roster row) to `main`. After Pages succeeds, reload `?view=badges`. No webpage or JSON edits are needed. Select a member and use **View full badge** to open their original artwork.
 
-Missing badges display a dark **BADGE COMING SOON** placeholder. The first badge batch is complete: the source folder held 63 original PNGs, imported byte-for-byte as 62 member badges plus one general alliance badge. Registered members total 76 (48 character members and 28 badge-first members); 14 existing character members have no badge supplied yet and show the placeholder. The general POW 713 alliance badge is not a member and is not listed in the roster: [badges/alliance-pow-713.png](badges/alliance-pow-713.png). Characters only lists members with an uploaded character; Badges lists all registered members, including those whose character is unfinished.
+Badges may be `.png`, `.gif` or `.webp`. When a member has more than one format, the site shows the animated one first (`.gif`, then `.webp`, then `.png`); keep the PNG as well. There are no animated badges yet: the badge source folder in Drive (checked 2026-12-11) holds the same 63 static PNGs that are in this repo, with no GIFs, and none of the repo's PNGs are animated (APNG). Animated badges appear automatically once real `.gif`/`.webp` files are added under the same names. Current members without a badge show a clean **BADGE NEEDED** card; a badge file that fails to load shows **ARTWORK UNAVAILABLE**. The first badge batch is complete: the source folder held 63 original PNGs, imported byte-for-byte as 62 member badges plus one general alliance badge. Registered members total 76 (48 character members and 28 badge-first members); 14 existing character members have no badge supplied yet and show the placeholder. The general POW 713 alliance badge is not a member and is not listed in the roster: [badges/alliance-pow-713.png](badges/alliance-pow-713.png). Which members each tab lists now comes from the live member list (see Player directory and artwork progress).
 
-`ROSTER.md` is the single roster authority. `gallery-data.json` is a Jekyll template, generated automatically from its Member/File tables and the files in `characters/` and `badges/`. Do not maintain a separate member list in that template. `gallery.js` renders both views through the same wheel and directory. The existing static cards provide a fallback if the roster request fails.
+`ROSTER.md` is the single authority for artwork (who each file is, names, canon); current membership comes from the live roster. `gallery-data.json` is a Jekyll template, generated automatically from its Member/File tables and the files in `characters/` and `badges/`. Do not maintain a separate member list in that template. `gallery.js` renders both views through the same wheel and directory. The existing static cards provide a fallback if the artwork list request fails; the page then says it is showing the saved list.
 
 When a badge-first member's character is completed, upload `characters/<same-filename>.png` and move their row to the Committed table, preserving their game name. Keep the existing committed order; the filename identifies the same person across both galleries. Never reuse one filename for different members. Existing search aliases for unusual handles are preserved.
 
 Pages must continue to build with Jekyll from `main` at `/`; do not add `.nojekyll`. The roster JSON is generated at deployment, so uploads become available after the next successful Pages build.
+
+## Player directory and artwork progress
+The live member list decides **who is in P0W now**. `ROSTER.md` and the files in `characters/` and `badges/` stay the authority for **the artwork** (names, file names, canon). `data/artwork/links.json` connects the two: one row per artwork file name (the *slug*, e.g. `scatcat` for `characters/scatcat.png` and `badges/scatcat.png`) and the player ID it belongs to.
+
+- **Characters** and **Badges** keep the rotating wheel. Above the directory they show the shared totals for current members: characters done/needed with %, badges done/needed with %, members with both and members missing both. Tapping a total opens that list.
+- Filters: **Current members** (default; members without that artwork show a clean *needed* card), **Completed**, **Still needed**, **Missing both**, **Former members** (artwork linked to a player ID who is not in the latest list; kept, not deleted) and **Unmatched art** (artwork not linked to any player yet). Former and unmatched art are never counted as current.
+- Selecting someone shows their status and links to their other artwork and their Live Roster row. Links are ordinary URLs (`?view=badges&player=<id>`, `?view=characters&filter=needed`, `?view=members&player=<id>`, `&art=<slug>` for unlinked art) and work when copied.
+- **Live Roster** shows each member's badge (small, lazy-loaded) before their name; it opens their badge. An *Artwork* column links to their character and badge or says which is missing.
+- Renames: art stays with the player ID, so a renamed member keeps their character and badge (the site notes the name the art was registered under). Members who leave move to *Former members* with their art; if they return they are current again with the same art.
+- New members appear automatically as needing a character and badge. New artwork for a linked slug (e.g. a new `badges/<slug>.gif`) appears automatically.
+- If the live list cannot be loaded, the galleries show the whole artwork library, say so, and hide the totals instead of guessing. If it is older than 3 days or the newest check failed, totals are labelled with the list's date. If `gallery-data.json` cannot be loaded, the page shows its saved character list and says so.
+
+**How links are made.** When the daily collector saves a good roster it adds links for artwork whose `ROSTER.md` name is *exactly* the same as one live member's name (ignoring case, extra spaces and invisible characters) and unique on both sides. Saved links are never changed or removed automatically. There is no fuzzy matching: names like `JessyIvs` (capital i) vs `Jessylvs` (lower-case L), or `MOSA` vs `MØSA`, are never linked automatically. Those were linked by hand after Shawn confirmed them on 2026-12-11 (`"method": "owner-confirmed"`).
+
+**Linking unmatched artwork (owner/R4/R5).** Open **Characters** or **Badges**, choose **Unmatched art**, and confirm in game who each one belongs to. Then, on the collector PC from the repo root:
+```
+set PYTHONPATH=collector
+C:\POW713\venv\Scripts\python.exe -m pow_collector link-art --manual <slug> <player ID>
+```
+The player ID is the number in that member's `?view=members&player=` link (or `uid` in `data/roster/latest.json`). The command refuses unknown IDs, missing files and anything already linked. Commit `data/artwork/links.json`. To correct a wrong link, edit that row in the file by hand. Files that are not a member (the general `alliance-pow-713` badge) are listed under `notMembers`.
+
+**One person, two file names.** If someone's character and badge were saved under different file names (Honeybee's badge is `badges/honeybee.png`, their character is `characters/xhoneybeex.png`), do not copy or rename either file. Group them instead:
+```
+C:\POW713\venv\Scripts\python.exe -m pow_collector link-art --alias honeybee xhoneybeex
+```
+This adds `{"slug": "honeybee", "sameAs": "xhoneybeex"}` to `assetAliases` in `data/artwork/links.json`. Both files keep their paths; the site shows and counts them as one person (whoever `xhoneybeex` is linked to), `?art=honeybee` still finds them, and `honeybee` is never matched or linked on its own. It is refused if both names already have a file in the same folder, or if either is already grouped.
 
 ## Music & Videos
 The third tab (`?view=media`) has **Music** and **Videos** sections. Everything in it comes from `media.json`; adding a creator, track or video is a manifest edit only. No layout, HTML, CSS or JS changes.
@@ -103,16 +130,17 @@ The **Guides** tab (`?view=guides`) has one sub-tab per season, taken from `guid
 There are eight top tabs (Characters, Badges, Music & Videos, Fan Art, Guides, Live Roster, Tools & Trackers, Submit). Wide screens show one row. At 900px and below they show as two rows of four. At 480px and below (e.g. 320/375/390px phones) they show as three rows (three + three + two). Long labels wrap inside their button, and every tab is at least 46px tall. The Guides warbook's sticky bar and jump offsets follow the taller tab bar at each size.
 
 ## Live Roster
-The **Live Roster** tab (`?view=members`) shows P0W's current member list as read from the game: name, rank, power and, where the game gave them, kills, HQ level and when the member was last offline. It reads `data/roster/latest.json` and `data/roster/status.json`, which the collector in `collector/` writes and pushes once a day (see `collector/README.md`). Nothing here is typed by hand.
+The **Live Roster** tab (`?view=members`) shows P0W's current member list as read from the game: name (with the member's badge), rank, power and, where the game gave them, kills and HQ level. It reads `data/roster/latest.json` and `data/roster/status.json`, which the collector in `collector/` writes and pushes once a day (see `collector/README.md`). Nothing here is typed by hand.
 
 - **"Read from the game"** is when the collector got the list, not when anyone last logged in.
+- **No online status.** The game's member list marked all 98 members `online: true` with no offline time on 2026-12-11, read by a separate observer account. That says nothing reliable about who is online or last active, so the collector stores activity as `unknown` (keeping the raw values under `presenceRaw` as evidence) and the site shows a short note instead of an Online/Last offline column. Older files' `online`/`lastOfflineAt` values are ignored.
 - A run that fails its checks never replaces `latest.json`. The tab keeps showing the last good list and notes that the latest attempt failed.
 - **Changes since the last check** lists who joined, left or changed name between the last two good lists.
 - Members who moved from another server show a "from N" tag.
 - Until the first good run is published, the tab says the roster isn't published yet.
 - `data/roster/history/YYYY-MM-DD.json` keeps one good list per day.
 
-`ROSTER.md` is still the art roster authority. The live list is separate and does not change the Characters or Badges tabs.
+`ROSTER.md` is still the art roster authority. The live list decides current membership for the Characters and Badges tabs (see Player directory and artwork progress).
 
 ## Tools & Trackers
 The **Tools & Trackers** tab (`?view=tools`) is a landing card for POW xD3V3LOP3Rx's public tools site, https://lastztools.xd3v3lop3rx.dev/ (research, building, hero and vehicle planning, plus progress tracking). **Open Full Screen** is an ordinary HTTPS link (`rel="noreferrer"`, no `target`) that opens that exact address in the same tab; members use the browser's Back button to return to POW 713, and the hint under the button says so. It is same-tab on purpose: a plain link works in browsers and in-app browsers that block or mishandle new tabs. The card is static markup in `index.html` with no loading state. The page requests nothing from the tools site until a member clicks the link.
