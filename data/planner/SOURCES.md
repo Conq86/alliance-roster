@@ -9,7 +9,7 @@ The planner code and design are POW's own. The numbers and artwork come from the
 | `heroes.json` | Hero list for the roster | Same as above |
 | `art.json`, `art/` | Game artwork | Images shown by the StressWar planner, with source URLs and hashes in `art.json` |
 
-No StressWar code, layout text or WASM is shipped. Permission to reuse the StressWar numbers and artwork has not been confirmed.
+No StressWar code, layout text or WASM is shipped.
 
 ## Calculations checked against the reference planner (2026-12-12)
 
