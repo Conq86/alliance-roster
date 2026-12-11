@@ -23,6 +23,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "Nh1YIe74jzQ",
+          "title": "كيف تجمع نقاط أكثر في اليوم 4 من مواجهة التحالف VS؟ | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-10",
+          "duration": 299,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "NZ7obAUH6n0",
           "title": "متجر خصومات الحظ  وش يستاهل تشتري ووش تسحب عليه؟ | Last Z: Survival Shooter",
           "format": "video",
