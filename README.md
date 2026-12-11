@@ -5,10 +5,11 @@ Alliance character roster: full-body character art for all ~100 members, plus th
 ## Layout
 - `characters/` — one file per member, named after the member (e.g. `characters/scatcat.png`). Every edit is a new commit, so the full revision history of each character is kept here.
 - `badges/` — original member-created PNG badges. Use the same filename as the member's character: `badges/scatcat.png`, `badges/lion.png` for ŁIØN, `badges/baqian.png` for 仈仟, or `badges/ace-yen.png` for Ace ¥.
-- `index.html` — a shared 3D carousel with **Characters** and **Badges** tabs. Both use the same rotating wheel, member directory, search, hover pause, and name-jump controls. Direct-link to badges with `?view=badges`. A third **Music & Videos** tab (`?view=media`) replaces the wheel and directory while it is open; the wheel pauses and resumes where it left off. **Fan Art** (`?view=fanart`), **Guides** (`?view=guides`), **Tools & Trackers** (`?view=tools`) and **Submit** (`?view=submit`) tabs work the same way. Switching between these hub tabs hides the previous one (and stops any playing media).
+- `index.html` — a shared 3D carousel with **Characters** and **Badges** tabs. Both use the same rotating wheel, member directory, search, hover pause, and name-jump controls. Direct-link to badges with `?view=badges`. A third **Music & Videos** tab (`?view=media`) replaces the wheel and directory while it is open; the wheel pauses and resumes where it left off. **Fan Art** (`?view=fanart`), **Guides** (`?view=guides`), **Live Roster** (`?view=members`), **Tools & Trackers** (`?view=tools`) and **Submit** (`?view=submit`) tabs work the same way. Switching between these hub tabs hides the previous one (and stops any playing media).
 - `media.json` and `media/`: the Music & Videos list and the approved member MP3/M4A/MP4 files it points to (see below). `media.js` renders it.
 - `fanart.json` and `fanart/`: the approved fan art list and files. `fanart.js` renders the gallery.
 - `guides.json`, `guides.js` and `guides/`: the Season Guides tab (tips and walkthroughs per season) and its downloadable decks.
+- `members.js` and `data/roster/`: the Live Roster tab and the member list it reads (see Live Roster). `collector/` holds the program that writes that data from the Last Z PC client.
 - `tools.js`: the Tools & Trackers tab, a static launch card for POW xD3V3LOP3Rx's tools site (see Tools & Trackers).
 - `submit.js`: the member submission form (posts to the Apps Script backend; see Submissions & approvals).
 - `apps-script/`: the Google Apps Script backend — public submissions endpoint + private owner approval screen. See `apps-script/README.md` for deployment.
@@ -99,7 +100,19 @@ The **Guides** tab (`?view=guides`) has one sub-tab per season, taken from `guid
 - Season 3's warbook (`guides/season-3/warbook/`: 37 page images at 1280×1920, 37 thumbnails and the 6 MB PDF) is the owner's ChatGPT-made "Cinematic Warbook" pack, published unchanged. The PDF is byte-identical to the Drive original.
 
 ## Top tabs on small screens
-There are seven top tabs (Characters, Badges, Music & Videos, Fan Art, Guides, Tools & Trackers, Submit). Wide screens show one row. At 900px and below they show as two rows (four + three). At 480px and below (e.g. 320/375/390px phones) they show as three rows (three + three, with Submit full width). Long labels wrap inside their button, and every tab is at least 46px tall. The Guides warbook's sticky bar and jump offsets follow the taller tab bar at each size.
+There are eight top tabs (Characters, Badges, Music & Videos, Fan Art, Guides, Live Roster, Tools & Trackers, Submit). Wide screens show one row. At 900px and below they show as two rows of four. At 480px and below (e.g. 320/375/390px phones) they show as three rows (three + three + two). Long labels wrap inside their button, and every tab is at least 46px tall. The Guides warbook's sticky bar and jump offsets follow the taller tab bar at each size.
+
+## Live Roster
+The **Live Roster** tab (`?view=members`) shows P0W's current member list as read from the game: name, rank, power and, where the game gave them, kills, HQ level and when the member was last offline. It reads `data/roster/latest.json` and `data/roster/status.json`, which the collector in `collector/` writes and pushes once a day (see `collector/README.md`). Nothing here is typed by hand.
+
+- **"Read from the game"** is when the collector got the list, not when anyone last logged in.
+- A run that fails its checks never replaces `latest.json`. The tab keeps showing the last good list and notes that the latest attempt failed.
+- **Changes since the last check** lists who joined, left or changed name between the last two good lists.
+- Members who moved from another server show a "from N" tag.
+- Until the first good run is published, the tab says the roster isn't published yet.
+- `data/roster/history/YYYY-MM-DD.json` keeps one good list per day.
+
+`ROSTER.md` is still the art roster authority. The live list is separate and does not change the Characters or Badges tabs.
 
 ## Tools & Trackers
 The **Tools & Trackers** tab (`?view=tools`) is a landing card for POW xD3V3LOP3Rx's public tools site, https://lastztools.xd3v3lop3rx.dev/ (research, building, hero and vehicle planning, plus progress tracking). **Open Full Screen** is an ordinary HTTPS link (`rel="noreferrer"`, no `target`) that opens that exact address in the same tab; members use the browser's Back button to return to POW 713, and the hint under the button says so. It is same-tab on purpose: a plain link works in browsers and in-app browsers that block or mishandle new tabs. The card is static markup in `index.html` with no loading state. The page requests nothing from the tools site until a member clicks the link.

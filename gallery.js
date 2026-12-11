@@ -12,6 +12,7 @@
   var mediaTab = document.getElementById('mediaTab');
   var fanArtTab = document.getElementById('fanArtTab');
   var guidesTab = document.getElementById('guidesTab');
+  var membersTab = document.getElementById('membersTab');
   var toolsTab = document.getElementById('toolsTab');
   var submitTab = document.getElementById('submitTab');
   var directory = document.querySelector('.directory');
@@ -19,10 +20,11 @@
   var media = window.AllianceMedia;
   var fanart = window.AllianceFanArt;
   var guides = window.AllianceGuides;
+  var liveRoster = window.AllianceMembers;
   var tools = window.AllianceTools;
   var submit = window.AllianceSubmit;
   // Every non-wheel view is a hub module with show()/hide(). The wheel freezes while one is open.
-  var hubs = { media: media, fanart: fanart, guides: guides, tools: tools, submit: submit };
+  var hubs = { media: media, fanart: fanart, guides: guides, members: liveRoster, tools: tools, submit: submit };
   var aliases = {};
   list.querySelectorAll('button').forEach(function (button) {
     aliases[button.textContent.trim()] = button.getAttribute('data-search');
@@ -37,7 +39,7 @@
   var requested = new URLSearchParams(location.search).get('view');
   var gallery = requested === 'badges' ? 'badges' : 'characters';
   // view is the visible tab; gallery is the wheel's content, kept while a hub tab is open.
-  var view = (requested === 'media' || requested === 'fanart' || requested === 'guides' || requested === 'tools' || requested === 'submit') && hubs[requested] ? requested : gallery;
+  var view = (requested === 'media' || requested === 'fanart' || requested === 'guides' || requested === 'members' || requested === 'tools' || requested === 'submit') && hubs[requested] ? requested : gallery;
   var savedRoster = false;
   var mode = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'hold' : 'spin';
   var focusTarget = 0, activeFile = null, holdPause = false, resumeTimer;
@@ -183,6 +185,7 @@
     mediaTab.setAttribute('aria-pressed', String(view === 'media'));
     fanArtTab.setAttribute('aria-pressed', String(view === 'fanart'));
     guidesTab.setAttribute('aria-pressed', String(view === 'guides'));
+    membersTab.setAttribute('aria-pressed', String(view === 'members'));
     toolsTab.setAttribute('aria-pressed', String(view === 'tools'));
     submitTab.setAttribute('aria-pressed', String(view === 'submit'));
     stage.hidden = directory.hidden = hints.hidden = !!hubs[view];
@@ -268,6 +271,8 @@
   else fanArtTab.hidden = true;
   if (guides) guidesTab.addEventListener('click', function () { setView('guides'); });
   else guidesTab.hidden = true;
+  if (liveRoster) membersTab.addEventListener('click', function () { setView('members'); });
+  else membersTab.hidden = true;
   if (tools) toolsTab.addEventListener('click', function () { setView('tools'); });
   else toolsTab.hidden = true;
   if (submit) submitTab.addEventListener('click', function () { setView('submit'); });

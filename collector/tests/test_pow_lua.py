@@ -1,0 +1,128 @@
+"""Runs pow.lua in real Lua 5.3 and 5.4 (through lupa) against a stand-in for the game's globals."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+lupa = pytest.importorskip("lupa")
+
+from pow_collector.luaval import lua_literal
+
+POW = (Path(__file__).resolve().parent.parent / "agent" / "pow.lua").read_text(encoding="utf-8")
+VERSIONS = []
+for name in ("lua53", "lua54"):
+    try:
+        VERSIONS.append(__import__(f"lupa.{name}", fromlist=["LuaRuntime"]))
+    except ImportError:
+        pass
+
+GAME = """
+sent = {}
+SFSNetwork = { SendMessage = function(cmd, ...) sent[#sent + 1] = { cmd = cmd, args = { ... } } end }
+MsgDefines = { AlRank = "al.rank" }
+GameMain = { Protocal = function(cmd, data) end }
+"""
+
+
+@pytest.fixture(params=VERSIONS, ids=lambda m: m.__name__.split(".")[-1])
+def lua(request):
+    rt = request.param.LuaRuntime(unpack_returned_tuples=True)
+    rt.execute(GAME)
+    loaded = json.loads(rt.execute(POW))
+    assert loaded["ok"] is True
+    return rt
+
+
+def call(lua, expr):
+    return json.loads(lua.execute(f"return __pow.json({expr})"))
+
+
+def test_json_values(lua):
+    out = call(lua, '{ s = "a\\"b\\\\c\\n\\1", i = 1703227458000713, f = 1.5, t = true, arr = {1, 2, 3}, '
+                    'empty = {}, nested = { x = { y = "z" } }, fn = function() end }')
+    assert out == {"s": 'a"b\\c\n\x01', "i": 1703227458000713, "f": 1.5, "t": True, "arr": [1, 2, 3],
+                   "empty": {}, "nested": {"x": {"y": "z"}}, "fn": None}
+
+
+def test_json_sparse_and_numeric_keys_become_objects(lua):
+    assert call(lua, "{ [1] = 'a', [3] = 'c' }") == {"1": "a", "3": "c"}
+
+
+def test_json_unicode_and_bad_bytes(lua):
+    assert call(lua, lua_literal("仈仟 ŁIØN ¥")) == "仈仟 ŁIØN ¥"
+    if lua.eval("_VERSION") != "Lua 5.1":
+        assert call(lua, '"ok\\255"') == "ok?"
+
+
+def test_json_cycles_are_cut(lua):
+    lua.execute("loop = { name = 'x' }; loop.self = loop")
+    assert call(lua, "loop") == {"name": "x", "self": None}
+
+
+def test_json_nan_and_huge(lua):
+    assert call(lua, "{ a = 0/0, b = math.huge }") == {"a": None, "b": None}
+
+
+def test_request_uses_define_and_watches_reply(lua):
+    sent = call(lua, '__pow.request({ define = "AlRank", args = {"6e999ab705b6409b81d480b0b27c7718"} })')
+    assert sent == {"ok": True, "cmd": "al.rank"}
+    assert lua.eval("sent[1].cmd") == "al.rank"
+    assert lua.eval("sent[1].args[1]") == "6e999ab705b6409b81d480b0b27c7718"
+    body = lua.eval('__pow.capture("al.rank", { allianceId = "x", list = { { uid = "1", name = "A" } } })')
+    assert json.loads(body) == {"cmd": "al.rank", "data": {"allianceId": "x", "list": [{"uid": "1", "name": "A"}]}}
+    assert lua.eval('__pow.capture("other.cmd", {})') is None
+
+
+def test_request_falls_back_to_cmd_and_extra_replies(lua):
+    sent = call(lua, '__pow.request({ define = "Missing", cmd = "get.new.user.info", args = {"123"}, replies = {"migrate.user.info"} })')
+    assert sent["cmd"] == "get.new.user.info"
+    assert lua.eval('__pow.capture("migrate.user.info", {uid = "123"})') is not None
+
+
+def test_request_reports_missing_network(lua):
+    lua.execute("SFSNetwork = nil")
+    out = call(lua, '__pow.request({ cmd = "al.rank" })')
+    assert out["ok"] is False and "SFSNetwork" in out["error"]
+
+
+def test_request_reports_send_error(lua):
+    lua.execute("SFSNetwork.SendMessage = function() error('boom') end")
+    out = call(lua, '__pow.request({ cmd = "al.rank" })')
+    assert out["ok"] is False and "boom" in out["error"]
+
+
+def test_status(lua):
+    out = call(lua, "__pow.status()")
+    assert out["network"] and out["msgDefines"] and out["handler"]
+
+
+def test_outbound_logging_wraps_and_restores(lua):
+    lua.execute("original_send = SFSNetwork.SendMessage")
+    assert call(lua, "__pow.logOutbound(true)")["logging"] is True
+    lua.execute('SFSNetwork.SendMessage("alliance.rank", 0, "x")')
+    assert lua.eval("sent[#sent].cmd") == "alliance.rank"  # the game's call still goes through
+    log = call(lua, "__pow.drainOutbound()")
+    assert log[0]["cmd"] == "alliance.rank" and log[0]["args"] == [0, "x"] and log[0]["argc"] == 2
+    assert call(lua, "__pow.drainOutbound()") == {}
+    call(lua, "__pow.logOutbound(false)")
+    assert lua.eval("SFSNetwork.SendMessage == original_send") is True
+
+
+def test_watch_all(lua):
+    call(lua, "__pow.setWatch({}, true)")
+    assert lua.eval('__pow.capture("anything", 5)') == '{"cmd":"anything","data":5}'
+    call(lua, "__pow.setWatch({}, false)")
+    assert lua.eval('__pow.capture("anything", 5)') is None
+
+
+def test_reload_keeps_state(lua):
+    call(lua, '__pow.setWatch({"al.rank"}, false)')
+    lua.execute(POW)
+    assert lua.eval('__pow.capture("al.rank", 1)') is not None
+
+
+def test_lua_literal_round_trip(lua):
+    value = {"cmd": "x", "args": ["a\"b", 713, True, ["nested", "仈仟"]], "if": "keyword key"}
+    lua.execute(f"rt_value = {lua_literal(value)}")
+    assert call(lua, "rt_value") == value

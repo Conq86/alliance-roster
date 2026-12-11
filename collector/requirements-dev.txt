@@ -1,0 +1,4 @@
+# Tests (any OS). test_e2e_frida.py also needs Linux, a C compiler and liblua5.4.
+-r requirements.txt
+pytest>=8
+lupa>=2.0
