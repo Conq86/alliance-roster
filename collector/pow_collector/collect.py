@@ -4,14 +4,15 @@ any configured leaderboards, the same requests the game's own screens make."""
 from __future__ import annotations
 
 import logging
+import random
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional
 
 from .link import BaseLink, LinkError, Reply, ReplyTimeout
 from .normalize import as_uid, find_alliance_entry, find_alliance_id, find_member_list
-from .timeutil import utc_now
+from .timeutil import parse_iso, utc_now
 
 log = logging.getLogger("pow.collect")
 
@@ -38,6 +39,35 @@ class Options:
     profiles: bool = True
     rankings: bool = True
     extended_wait_s: float = 0.0  # extra time to keep retrying the roster while the game logs in
+    all_profiles: bool = False  # refresh every member's profile this run (still paced), e.g. the first fill
+    previous: Optional[dict] = None  # the last good snapshot, to see whose profile is due
+
+
+def pause(cfg: dict, rng: random.Random) -> float:
+    """A random gap between profile and leaderboard requests (pacing.gap_min_s to gap_max_s),
+    so they are spread out rather than sent in a burst or on an even beat."""
+    pacing = cfg["pacing"]
+    return rng.uniform(float(pacing["gap_min_s"]), float(pacing["gap_max_s"]))
+
+
+def profiles_due(uids: List[str], previous: Optional[dict], cfg: dict, now: datetime, everyone: bool) -> List[str]:
+    """Which members' profiles to ask for this run. Members with no stored profile come first
+    (new joiners), then the oldest stored profiles past refresh_after_hours. At most max_per_run,
+    unless everyone is set. Profiles not asked for are carried forward from the last good run."""
+    stored: Dict[str, datetime] = {}
+    for member in (previous or {}).get("members") or []:
+        try:
+            when = parse_iso((member.get("profile") or {}).get("collectedAt") or "")
+        except (TypeError, ValueError):
+            continue
+        if member.get("uid"):
+            stored[member["uid"]] = when
+    if everyone:
+        return list(uids)
+    refresh = timedelta(hours=float(cfg["refresh_after_hours"]))
+    missing = [u for u in uids if u not in stored]
+    stale = sorted((u for u in uids if u in stored and now - stored[u] >= refresh), key=lambda u: stored[u])
+    return (missing + stale)[: int(cfg["max_per_run"])]
 
 
 def wait_until_ready(link: BaseLink, timeout: float, sleep: Callable[[float], None] = time.sleep) -> dict:
@@ -122,11 +152,16 @@ def fetch_alliance_entry(link: BaseLink, cfg: dict, collection: Collection) -> N
 
 
 def fetch_profiles(link: BaseLink, cfg: dict, collection: Collection, uids: List[str],
-                   sleep: Callable[[float], None] = time.sleep) -> None:
+                   sleep: Callable[[float], None] = time.sleep, rng: Optional[random.Random] = None) -> None:
     pcfg = cfg["profiles"]
     reply_cmds = list(pcfg["reply_cmds"])
-    interval = float(pcfg["interval_s"])
+    rng = rng or random.Random()
+    misses = 0
     for uid in uids:
+        if misses >= int(pcfg["stop_after_misses"]):
+            collection.warnings.append(
+                f"profiles stopped after {misses} members in a row gave no reply; the rest wait for the next run")
+            break
         collection.profiles_requested += 1
         for attempt in range(1, int(pcfg["attempts"]) + 1):
             spec = dict(pcfg["request"], args=[uid])
@@ -144,13 +179,16 @@ def fetch_profiles(link: BaseLink, cfg: dict, collection: Collection, uids: List
                 collection.warnings.append(f"profiles stopped: {exc}")
                 return
             finally:
-                sleep(interval)
+                sleep(pause(cfg, rng))
+        misses = 0 if uid in collection.profiles else misses + 1
     missing = collection.profiles_requested - len(collection.profiles)
     if missing:
         collection.warnings.append(f"profiles: {missing} of {collection.profiles_requested} did not reply")
 
 
-def fetch_rankings(link: BaseLink, cfg: dict, collection: Collection, sleep: Callable[[float], None] = time.sleep) -> None:
+def fetch_rankings(link: BaseLink, cfg: dict, collection: Collection, sleep: Callable[[float], None] = time.sleep,
+                   rng: Optional[random.Random] = None) -> None:
+    rng = rng or random.Random()
     for board in cfg.get("rankings") or []:
         spec = {k: board[k] for k in ("define", "cmd", "args") if k in board}
         try:
@@ -158,12 +196,16 @@ def fetch_rankings(link: BaseLink, cfg: dict, collection: Collection, sleep: Cal
             collection.rankings[board["key"]] = reply
         except LinkError as exc:
             collection.ranking_errors[board["key"]] = str(exc)
-        sleep(float(board.get("interval_s", 2)))
+        sleep(pause(cfg, rng))
 
 
-def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[float], None] = time.sleep) -> Collection:
+def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[float], None] = time.sleep,
+                   rng: Optional[random.Random] = None) -> Collection:
     collection = Collection(started_at=utc_now())
+    rng = rng or random.Random()
     collection.roster = fetch_roster(link, cfg, opts, sleep)
+    if cfg["member_count"].get("enabled"):
+        sleep(pause(cfg, rng))
     fetch_alliance_entry(link, cfg, collection)
     if opts.profiles and cfg["profiles"].get("enabled"):
         members, _ = find_member_list(collection.roster.data)
@@ -172,8 +214,12 @@ def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[fl
             uid = as_uid(member.get("uid"))
             if uid and uid not in uids:
                 uids.append(uid)
-        fetch_profiles(link, cfg, collection, uids, sleep)
+        due = profiles_due(uids, opts.previous, cfg["profiles"], utc_now(), opts.all_profiles)
+        log.info("profiles: asking for %d of %d this run", len(due), len(uids))
+        if due:
+            sleep(pause(cfg, rng))
+        fetch_profiles(link, cfg, collection, due, sleep, rng)
     if opts.rankings:
-        fetch_rankings(link, cfg, collection, sleep)
+        fetch_rankings(link, cfg, collection, sleep, rng)
     collection.finished_at = utc_now()
     return collection

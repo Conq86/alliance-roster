@@ -127,12 +127,14 @@ def cmd_collect(cfg: dict, args) -> int:
             ready_timeout = float(cfg["game"]["ready_timeout_s"])
             link = connect(cfg, timeout=ready_timeout if launched else 60)
             wait_until_ready(link, ready_timeout if launched else 60)
+            previous = store.previous()
             opts = Options(profiles=not args.no_profiles, rankings=not args.no_rankings,
-                           extended_wait_s=ready_timeout if launched else 0)
+                           extended_wait_s=ready_timeout if launched else 0,
+                           all_profiles=args.all_profiles, previous=previous)
             collection = run_collection(link, cfg, opts)
             write_json(run_dir / "roster-reply.json", collection.roster.data)
-            snapshot = build_snapshot(collection, cfg, __version__)
-            snapshot["validation"] = validate(snapshot, store.previous(), cfg, accept_drop=args.accept_drop)
+            snapshot = build_snapshot(collection, cfg, __version__, previous)
+            snapshot["validation"] = validate(snapshot, previous, cfg, accept_drop=args.accept_drop)
             boards = {k: _board(r) for k, r in collection.rankings.items()}
             if collection.rankings or collection.ranking_errors:
                 write_json(run_dir / "rankings.json", {"boards": boards, "errors": collection.ranking_errors})
@@ -251,6 +253,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--publish", action="store_true", help="pull first, then commit and push data/ to GitHub")
     p.add_argument("--launch", action="store_true", help="start the game if it is not running (needs game.launch)")
     p.add_argument("--no-profiles", action="store_true", help="skip member profiles")
+    p.add_argument("--all-profiles", action="store_true",
+                   help="ask for every member's profile this run (still spaced out); for the first fill")
     p.add_argument("--no-rankings", action="store_true", help="skip leaderboards")
     p.add_argument("--accept-drop", action="store_true", help="accept a large member drop this once")
     p = sub.add_parser("discover", parents=common, help="record the game's own requests and replies")

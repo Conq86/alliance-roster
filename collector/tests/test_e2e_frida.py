@@ -43,7 +43,7 @@ def game(tmp_path):
 
 def test_collect_through_real_agent(game):
     c = cfg(game__process="fakegame", game__module="liblua5.4.so.0.0.0")
-    c["profiles"]["interval_s"] = 0.05
+    c["pacing"] = {"gap_min_s": 0.01, "gap_max_s": 0.05}
     link = GameLink(c["game"])
     try:
         info = link.attach()

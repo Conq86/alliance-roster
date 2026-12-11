@@ -20,7 +20,9 @@ Reads P0W's member list from the official Last Z PC client and publishes it to t
 ### Rules it keeps
 
 - **Observer account only.** Run it on a spare Last Z account, never on a main account.
-- **No getting around limits.** It sends requests at a slow pace (profiles 1.5 s apart), stops when the game stops answering, and never touches logins, captchas or the game's anti-cheat. If the game refuses a request, the run fails and says so.
+- **Spread out, not in bursts.** Each daily run sends one member-list request, one member-count request and at most 20 profile requests, with a random 4 to 12 second gap before each one after the first (`pacing` in `config.json`). Profiles rotate: new joiners first, then the oldest, so each member's profile is refreshed about every 5 days. The others keep their last profile, with its own date. The daily start time also moves by up to 3 hours.
+- **No getting around limits.** It stops asking for profiles after 5 members in a row get no reply, and it never touches logins, captchas or the game's anti-cheat. If the game refuses the member list, the run fails and says so.
+- **No AI model in the daily run.** It is a plain Python program run by Windows Task Scheduler. Nothing is sent to a local or paid model.
 - **No guessing.** A reply only counts if it arrived after its own request, carries P0W's alliance ID, and passes every check below.
 - **"Read from the game" is not "last login".** `collectedAt` is when the member list reply arrived. `lastOfflineAt`, where present, is the game's own field.
 
@@ -55,7 +57,7 @@ Run from the repo root with `PYTHONPATH=collector` (the Windows scripts set this
 
 `-v` (debug logging) and `--config FILE` work before or after the command, for example `python -m pow_collector collect -v`.
 
-Extra `collect` flags: `--launch` (start the game first, needs `game.launch`), `--no-profiles`, `--no-rankings`, `--accept-drop`.
+Extra `collect` flags: `--launch` (start the game first, needs `game.launch`), `--no-profiles`, `--all-profiles` (ask for every member's profile once, still spaced out; for the first fill, about 15 minutes for 98 members), `--no-rankings`, `--accept-drop`.
 
 Exit codes: `0` good, `1` setup or config error, `2` game not ready, `3` collection failed, `4` rejected by the checks.
 
@@ -78,11 +80,11 @@ Exit codes: `0` good, `1` setup or config error, `2` game not ready, `3` collect
 1. Log in to Last Z on the spare account and wait for the city view.
 2. `check` should report the network, message list and reply handler as found.
 3. `discover --roster --minutes 5`, then open the alliance member list and the leaderboards in the game. This confirms the real reply names and fields.
-4. `collect` without `--publish`. Read `data/roster/latest.json` and the run folder, and compare a few members with the game.
+4. `collect --all-profiles --no-rankings` without `--publish`. Read `data/roster/latest.json` and the run folder, and compare a few members with the game.
 5. If that looks right, `collect --publish`.
 6. Register the daily task:
    ```
-   powershell -ExecutionPolicy Bypass -File C:\POW713\alliance-roster\collector\windows\install-task.ps1 -Time 06:30
+   powershell -ExecutionPolicy Bypass -File C:\POW713\alliance-roster\collector\windows\install-task.ps1 -Time 06:00 -SpreadHours 3
    ```
    The task runs only while the Windows user is signed in, because the game needs a desktop.
 

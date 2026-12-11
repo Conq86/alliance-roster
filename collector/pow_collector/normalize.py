@@ -242,8 +242,12 @@ def sort_members(members: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return sorted(members, key=lambda m: (-(m["power"] or 0), str(m["name"] or "").lower(), m["uid"] or ""))
 
 
-def build_snapshot(collection: "Any", cfg: Dict[str, Any], version: str) -> Dict[str, Any]:
-    """collection is a collect.Collection. Returns the snapshot before validation."""
+def build_snapshot(collection: "Any", cfg: Dict[str, Any], version: str,
+                   previous: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """collection is a collect.Collection. Returns the snapshot before validation.
+
+    Profiles are refreshed a few members per run. A member whose profile was not asked for this
+    run keeps the one from the last good snapshot, with that profile's own collectedAt."""
     alliance = cfg["alliance"]
     server = alliance["server"]
     reply = collection.roster
@@ -252,10 +256,17 @@ def build_snapshot(collection: "Any", cfg: Dict[str, Any], version: str) -> Dict
     members = [normalize_member(m, server) for m in (raw_members or [])]
     members, duplicates = dedupe(members)
 
+    stored = {m.get("uid"): m.get("profile") for m in (previous or {}).get("members") or []
+              if m.get("uid") and isinstance(m.get("profile"), dict)}
     profile_mismatch = []
+    carried = 0
     for member in members:
         prof = collection.profiles.get(member["uid"] or "")
         if prof is None:
+            old = stored.get(member["uid"])
+            if old is not None:
+                merge_profile(member, old, server)
+                carried += 1
             continue
         profile = normalize_profile(prof.data if isinstance(prof.data, dict) else {}, iso(prof.received_at))
         merge_profile(member, profile, server)
@@ -295,6 +306,7 @@ def build_snapshot(collection: "Any", cfg: Dict[str, Any], version: str) -> Dict
             "duplicateUids": duplicates,
             "profilesRequested": collection.profiles_requested,
             "profilesReceived": len(collection.profiles),
+            "profilesCarriedForward": carried,
             "profileAllianceMismatch": profile_mismatch,
             "warnings": list(collection.warnings),
         },

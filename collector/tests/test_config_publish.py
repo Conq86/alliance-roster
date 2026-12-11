@@ -9,10 +9,10 @@ from pow_collector.publish import PublishError, publish
 
 def test_local_config_overlays(tmp_path):
     local = tmp_path / "local.json"
-    local.write_text(json.dumps({"game": {"launch": "C:/Games/LastZ/Survival.exe"}, "profiles": {"interval_s": 3}}))
+    local.write_text(json.dumps({"game": {"launch": "C:/Games/LastZ/Survival.exe"}, "pacing": {"gap_max_s": 30}}))
     c = load_config(DEFAULT_CONFIG, local)
     assert c["game"]["launch"] == "C:/Games/LastZ/Survival.exe"
-    assert c["game"]["process"] == "Survival.exe" and c["profiles"]["interval_s"] == 3
+    assert c["game"]["process"] == "Survival.exe" and c["pacing"] == {"gap_min_s": 4, "gap_max_s": 30}
 
 
 def test_bad_alliance_id_rejected(tmp_path):

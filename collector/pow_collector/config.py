@@ -51,7 +51,21 @@ def validate_config(cfg: Dict[str, Any]) -> None:
     if cfg["member_count"].get("enabled"):
         _check_request("member_count.request", cfg["member_count"]["request"])
     if cfg["profiles"].get("enabled"):
-        _check_request("profiles.request", cfg["profiles"]["request"])
+        prof = cfg["profiles"]
+        _check_request("profiles.request", prof["request"])
+        try:
+            per_run, refresh = int(prof["max_per_run"]), float(prof["refresh_after_hours"])
+            misses = int(prof["stop_after_misses"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ConfigError(f"profiles settings are missing or not numbers: {exc}") from None
+        if per_run < 1 or refresh <= 0 or misses < 1:
+            raise ConfigError("profiles.max_per_run, refresh_after_hours and stop_after_misses must be above 0")
+    try:
+        lo, hi = float(cfg["pacing"]["gap_min_s"]), float(cfg["pacing"]["gap_max_s"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ConfigError(f"pacing.gap_min_s and gap_max_s must be numbers: {exc}") from None
+    if not 0 <= lo <= hi:
+        raise ConfigError("pacing.gap_min_s must be 0 or more and not above gap_max_s")
     keys = set()
     for i, board in enumerate(cfg.get("rankings") or []):
         _check_request(f"rankings[{i}]", board)
