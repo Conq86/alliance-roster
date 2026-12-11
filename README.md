@@ -212,3 +212,14 @@ The shared wheel uses a flat projection of its circular rotation, hides rear car
 - Phone-sourced images get their location metadata stripped before upload.
 - Members appear under their game names.
 - Private while the roster is being built. Goes public when the showcase page launches, so every member can view and download their character.
+
+
+## POW Planner (first integrated version)
+
+Open Resources → POW Planner, the HQ shortcut, or `?view=planner`. Uses the existing headquarters shell and phone PWA; Resources stays selected in the five-item navigation. `planner.js`/`planner.css` own the UI; `data/planner/reference.json` loads only when opened. No new backend, login or subscription.
+
+Current progress and up to 30 named plans are stored in `pow713.planner.v1` on this device. Export/import JSON moves a backup between phone and desktop (replacement, not sync). One-step undo/redo covers edits/import/apply. Blank inventory is unknown, zero means none. Applying a plan updates Current but does not subtract inventory.
+
+Coverage: 19 research trees, 379 nodes, 32 building types, 300 vehicle modification nodes. One building of each type; no bonuses/extra copies/heroes/seasons/squad simulator. Building power uses cumulative-row subtraction. Research arrays are zero-indexed level costs. Research prerequisite budgeting uses parent MAX levels because exact thresholds are not in the dataset; tree unlock gates are shown separately and not included automatically. Vehicle blueprint cost is available only for the observed 0→1 upgrade (45); other ranges explicitly show incomplete cost. Source costPerLevel/cumulativeCost are not treated as full-level cost. Vehicle power is reference data, not squad power.
+
+Data snapshot 2026-12-11 includes provenance and limitations. Workflow reference StressWar; numeric tables Last Z Tools/Wild Hoggs/in-game sources. Original UI and code, no copied application code/art. Missing Army Expansion/Leader's Will, HQ table capped35, unresolved modification-wrench discrepancy70700 vs71310. Confirm with current game before spending. Desktop (1440px) and phone-sized (390px, 320px) browser checks cover research/building/vehicle costs, inventory deficits, plan create/rename/apply/undo, persistence, backup export/import and Resources navigation. Physical-device installation was not tested.
