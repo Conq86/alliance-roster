@@ -32,3 +32,14 @@ Checked against the in-game Promote screen of a D5 Submachine Gun at enhancement
 Equipment promotion is 5 stars of 6 pieces (30 steps). Hero stars are 5 stars of 5 pieces (rank 1 to 26), then awakening adds 5 red stars of 5 pieces. The star and hex shapes on the page are drawn by this site, not taken from the game.
 
 Hero power counts only what is entered in this planner (research, buildings, vehicle, Hall of Honor). Anything not entered makes the in-game number higher.
+
+## Vehicle screens checked against the game (2026-12-12)
+
+Checked against in-game screenshots of the vehicle screens (Master Modifier rank):
+
+- Upgrade at Lv.184: ATK and DEF 7,080, next level 7,200. One upgrade press costs about 4.4K blueprints (the planner works out 4,470) and adds 270 EXP, so level 185 takes 19 presses.
+- Modify, Destroyer node: needs vehicle Lv.145, 10 phases at 149 wrenches each, All Heroes' DEF 90 to 105 at phase 6 to 7, Troop HP rewards at phases 3, 5 and 8 (+0.4%) and 10 (+4%). The game still shows 149 wrenches at Master Modifier, so the rank's wrench reduction is not taken off the phase price.
+- Exterior Module EXP: the Lv.8 bar shows 14,475 / 21,870, which matches our module EXP table. One Lv.1 module is worth 5 EXP. Max level 15.
+- Exterior Module slot names (Tactical Radar, Solar Cell, Hubcap, Nitro Booster, Hybrid Armor, Mounted Cannon) are the names shown in the reference planner.
+
+Not available in our data, and labelled on the page: Exterior Module stats and power, and the Master Modifier rank progress percentage. Vehicle power on the page counts level and modifications only, so the game number is higher once modules and plugins are added. The tank, slot and plugin drawings are made by this site, not taken from the game.

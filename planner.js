@@ -43,6 +43,7 @@
     if(key.startsWith('cfg:card:')&&level>0){const side=mode==='plan'?plan().targets:store.current;for(const e of entries.filter(e=>e.key.startsWith('cfg:card:')))if(e.key!==key&&value(e.key)===level)side[e.key]=0;}
     const min=mode==='plan'&&!key.startsWith('cfg:')&&!(key.startsWith('plugin:')&&target('cfg:chip:'+key.slice(7))!==current('cfg:chip:'+key.slice(7)))?current(key):0;
     if(key.startsWith('cfg:chip:')&&level!==value(key))(mode==='plan'?plan().targets:store.current)['plugin:'+key.slice(9)]=0;
+    if(key.startsWith('part:')&&mode==='progress'&&level!==value(key))delete store.current['cfg:partexp:'+key.slice(5)];
     (mode==='progress'?store.current:plan().targets)[key]=Math.max(min,Math.min(capFor(e),level));
     if(key.startsWith('h:') && key.endsWith(':level')) {
       const id=key.split(':')[1],side=mode==='progress'?store.current:plan().targets;
@@ -117,7 +118,7 @@
       for(const e of list){const next=costs(e,value(e.key),e.max);c.amounts.badges=(c.amounts.badges||0)+(next.amounts.badges||0);c.time+=next.time;max+=e.max;done+=value(e.key);}
       const have=store.inventory.badges;
       cells=cell(`${tree?'This tree':'All research'} · badges left`,fmt(c.amounts.badges||0),have===undefined?'Add your badges in Plans to see the gap':`${fmt(Math.max(0,(c.amounts.badges||0)-have))} still to collect`)+cell('Research time left',duration(c.time),`${fmt(done)} / ${fmt(max)} levels · ${Math.round(done/max*100)}%`);
-    }else if(section==='vehicle'||section==='mods'){
+    }else if(section==='vehicle'){
       const lv=current('v:level'),run=Core.vehicleUpgrade(extras.vehicle.upgrade,{from:lv,...vehicleOptions()}),mods=entries.filter(e=>e.kind==='mods'),w=mods.reduce((s,e)=>s+(costs(e,current(e.key),e.max).amounts.wrenches||0),0);
       cells=cell('Blueprints to level 350',fmt(run.blueprints),`From level ${lv} · ${extras.vehicle.upgrade.ranks[setting('vehicleRank')]?.name||'Intern'}`)+cell('Wrenches left on mods',fmt(w),`${mods.filter(e=>current(e.key)>=e.max).length} / ${mods.length} mods complete`);
     }else if(section==='buildings'){
@@ -145,6 +146,7 @@
     for (const b of data.buildings) entries.push({key: `b:${b.id}`, kind: 'buildings', name: title(b.id), max: b.maxLevel, raw: b});
     entries.push({key: 'v:level', kind: 'vehicle', name: 'Vehicle level', max: data.vehicle_levels.maxLevel, raw: data.vehicle_levels});
     for (const n of data.vehicle_modifications.nodes) entries.push({key: `m:${n.node}`, kind: 'mods', name: `${n.order}. ${n.name}`, max: n.maxLevel, raw: n});
+    PARTS.forEach((p,i)=>entries.push({key:`part:${i}`,kind:'parts',name:`${p.name}`,max:extras.vehicle.upgrade.parts.pool.length+1,raw:p,slot:i},{key:`cfg:partexp:${i}`,kind:'settings',name:`${p.name} EXP`,max:Math.max(...extras.vehicle.upgrade.parts.pool),raw:{}}));
     const duplicates={formation:4,hospital:2,residence:6,farmhouse:4,lumberyard:4,'steel-plant':5,warehouse:3,'wind-turbine':4,'smelting-plant':4,'training-ground':4,watchtower:3};
     for(const [id,count] of Object.entries(duplicates)) {
       const b=data.buildings.find(b=>b.id===id);
@@ -165,7 +167,7 @@
     const seasonItems=new Set(combatData.sources.find(s=>s.key==='season').items.map(i=>i.id));for(const [id,rows] of Object.entries(combatData.buildingSteps))if(id.startsWith('season-')&&!seasonItems.has(id))entries.push({key:`a:season:${id}`,kind:'seasons',group:'season',name:title(id.split('/')[1]),max:rows.length,raw:{id,name:title(id.split('/')[1]),season:Number(id[7])+1}});
     for(const it of combatData.decor)entries.push({key:`d:${combatData.keys.decor[it.id]}`,kind:'account',group:'decor',name:it.name,max:it.max,raw:it});
     for(const [tree,t] of Object.entries(extras.mastery))for(const tier of t.tiers)for(const n of tier.nodes)entries.push({key:`mastery:${n.id}`,kind:'seasons',group:tree,name:n.name,max:n.maxPoints,raw:n,tier:tier.level});
-    resources['plugin-exp']='Tactical Plugin EXP';resources['common-plugin-material']='Common plugin materials';resources['advanced-plugin-material']='Advanced plugin materials';for(const c of combatData.chips)resources['plugin-copy-'+c.id]=c.name+' copies';
+    for(const p of PARTS)resources['part-'+p.id]=`Lv.1 ${p.name} modules`;resources['plugin-exp']='Tactical Plugin EXP';resources['common-plugin-material']='Common plugin materials';resources['advanced-plugin-material']='Advanced plugin materials';for(const c of combatData.chips)resources['plugin-copy-'+c.id]=c.name+' copies';
     byKey = new Map(entries.map(e => [e.key, e]));
   }
   function validate(raw) {
@@ -258,6 +260,7 @@
     } else if(e.kind==='account'||e.kind==='seasons') {
       if(e.group!=='support'&&e.group!=='combat')c.missing.add('acquisition price');
     } else if(e.kind==='plugins'){const chip=combatData.chips[value(`cfg:chip:${e.squad}:${e.slot}`)-1];if(chip)for(let i=from;i<to;i++){const row=extras.vehicle.plugins.steps[chip.quality-1]?.[i];if(!row){c.missing.add('plugin upgrade');continue;}add(c,'plugin-exp',row[0]);add(c,'plugin-copy-'+chip.id,row[1]);if(row[2])add(c,(extras.vehicle.plugins.material[chip.quality-1]||'common')+'-plugin-material',row[2]);}
+    } else if(e.kind==='parts'){const r=Core.partCost(extras.vehicle.upgrade.parts,from,to,from===current(e.key)?current('cfg:partexp:'+e.slot):0);add(c,'part-'+n.id,r.parts);
     } else if(e.kind==='vehicle') {
       const run=Core.vehicleUpgrade(extras.vehicle.upgrade,{from,to,...vehicleOptions()});add(c,'blueprints',run.blueprints);c.upgrades=run.upgrades;
       c.power=(n.levels[to]?.power||0)-(n.levels[from]?.power||0);
@@ -389,18 +392,142 @@
     if(section==='plans')return `<div class="planner-summary">${summary()}</div>`;
     return vehicleView();
   }
+  /* Vehicle: the game's four screens (Upgrade, Modify, Exterior Module, Tactical Plugin) with our own
+     drawings. Every number on these screens comes from the planner data; where the data has no value
+     (exterior module stats and power), the screen says so. */
+  const VTABS=[['upgrade','Upgrade','up'],['modify','Modify','gear'],['parts','Exterior Module','wrench'],['plugins','Tactical Plugin','chip']];
+  const PARTS=[{id:'tactical-radar',name:'Tactical Radar',icon:'radar'},{id:'solar-cell',name:'Solar Cell',icon:'solar'},{id:'hubcap',name:'Hubcap',icon:'hubcap'},{id:'nitro-booster',name:'Nitro Booster',icon:'nitro'},{id:'hybrid-armor',name:'Hybrid Armor',icon:'armor'},{id:'mounted-cannon',name:'Mounted Cannon',icon:'cannon'}];
+  const FORMS=['Cheetah Armored Vehicle','Hercules','Destroyer','Destroyer-EX'];
+  const FACTIONS={1:['blood-rose','Blood Rose'],2:['wings-of-dawn','Wings of Dawn'],3:['guard-of-order','Guard of Order']};
+  const ROMAN=['I','II','III','IV'];
+  const PLUGIN_ICON={1:'dome',2:'missile',3:'dish',4:'shield'};
+  let vtab='upgrade',selectedMod=null,selectedPart=0,formation=0;
+  const ICONS={
+    up:'<path d="M12 4l7 7h-4v8H9v-8H5z"/>',
+    gear:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/>',
+    wrench:'<path d="M14.5 3.5a5 5 0 0 0-4.8 6.6L3.5 16.3l4.2 4.2 6.2-6.2a5 5 0 0 0 6.6-4.8l-3 3-3.3-.9-.9-3.3z"/>',
+    chip:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5M10.5 9.5l-1 3h2.5l-1 3"/>',
+    weapon:'<path d="M2.5 9.5h13l2-1.5h4v3.5h-3l-1.5 1.5H12l-1 4H7.5l1-4H4.5z"/><path d="M5 9.5V8"/>',
+    bumper:'<path d="M2.5 9h19l-1.5 6.5h-16z"/><path d="M7 9v6.5M12 9v6.5M17 9v6.5"/>',
+    trunk:'<path d="M4 9h16v10H4zM4 9l2.5-4h11L20 9"/><path d="M10 13h4"/>',
+    tire:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21"/>',
+    special:'<path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.6l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>',
+    token:'<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8M12 8v8"/>',
+    radar:'<rect x="3.5" y="3.5" width="17" height="13" rx="2"/><circle cx="12" cy="10" r="4"/><path d="M12 10l3-2.5M8 20.5h8M12 16.5v4"/>',
+    solar:'<path d="M5 4h14l2 10H3z"/><path d="M4 9h16M9.5 4l-1 10M14.5 4l1 10M12 14v4M8 20h8"/>',
+    hubcap:'<circle cx="12" cy="12" r="9"/><path d="M12 7l4.3 2.5v5L12 17l-4.3-2.5v-5z"/><path d="M12 3v4M12 17v4M4.2 7.5l3.5 2M16.3 14.5l3.5 2M4.2 16.5l3.5-2M16.3 9.5l3.5-2"/>',
+    nitro:'<rect x="6.5" y="6" width="11" height="15" rx="3"/><path d="M9.5 6V3.5h5V6M12.5 9.5l-2.5 4h3l-2.5 4"/>',
+    armor:'<path d="M3 6.5l9-3.5 9 3.5v5c0 5-4 8.5-9 10-5-1.5-9-5-9-10z"/><path d="M3 11h18M12 3v18.5"/>',
+    cannon:'<path d="M5 20.5h14l-2-6H7z"/><rect x="8" y="9.5" width="8" height="5" rx="1.5"/><path d="M15.5 11h6M15.5 13h6"/>',
+    dome:'<path d="M3 17.5a9 9 0 0 1 18 0z"/><path d="M7.5 17.5l1.5-5 3-2.5 3 2.5 1.5 5M9 12.5H5.2M15 12.5h3.8M12 10V8.5"/><path d="M2 20.5h20"/>',
+    missile:'<path d="M18.5 3.5l2 2-11 11-3.5 1.5 1.5-3.5zM14.5 5.5l4 4M6 15l-3 1 2 2 1-3M17 3l4 4"/>',
+    dish:'<path d="M4.5 6.5a9 9 0 0 0 12.7 12.7z"/><path d="M11 13l5-5M16 8l1.8-1.8M9 21h8l-2-5"/>',
+    shield:'<rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M8.5 6.5h7v3h-7z"/>',
+    lock:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+    check:'<path d="M4.5 12.5l5 5 10-11"/>',
+    blueprint:'<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M8 4v16M11 13h7M11 16h5"/>',
+    rank:'<path d="M5 20.5h14M6.5 16.5h11M8 12.5h8M9.5 8.5h5M11 4.5h2"/>'
+  };
+  const vic=(name,cls='')=>`<svg class="p-vic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]||ICONS.special}</svg>`;
+  /* Our own side-view vehicle drawing. */
+  function tankArt(cls=''){
+    return `<svg class="p-tank ${cls}" viewBox="0 0 320 150" aria-hidden="true"><ellipse class="shadow" cx="160" cy="138" rx="140" ry="9"/><rect class="track" x="22" y="94" width="262" height="40" rx="20"/>${[50,92,134,176,218,258].map(x=>`<circle class="wheel" cx="${x}" cy="114" r="13"/><circle class="hub" cx="${x}" cy="114" r="4"/>`).join('')}<path class="hull" d="M14 96l22-28h238l30 28z"/><path class="plate" d="M60 74h190l12 14H48z"/><path class="turret" d="M104 68l10-26h92l14 26z"/><rect class="barrel" x="214" y="47" width="98" height="9" rx="3"/><rect class="barrel" x="214" y="59" width="84" height="7" rx="3"/><rect class="hatch" x="132" y="33" width="34" height="10" rx="3"/><path class="lamp" d="M268 80h18v8h-14z"/></svg>`;
+  }
+  const isSpecial=n=>n.currency!=='blueprint';
+  const modNodes=()=>data.vehicle_modifications.nodes;
+  const modIcon=n=>n.currency==='token'?'token':n.type===1?'special':({2:'weapon',3:'bumper',4:'trunk',5:'tire'}[n.type]||'special');
+  const modCombat=n=>{const i=modNodes().filter(isSpecial).indexOf(n);return i>=0?combatData.vehicle.mods[i]:null;};
+  const effLabel=(id,v)=>{const [name,pct]=combatData.effectNames[id]||['Effect',0];return `${esc(name)}`;};
+  const effValue=(id,v)=>{const pct=(combatData.effectNames[id]||[])[1];return `${Number(v||0).toLocaleString('en',{maximumFractionDigits:2})}${pct?'%':''}`;};
+  function vehicleForm(read=value){let name='';for(const n of modNodes())if(FORMS.includes(n.name)&&read('m:'+n.node)>=n.maxLevel)name=n.name;return name;}
+  function vehiclePower(read=value){const lv=read('v:level');let p=data.vehicle_levels.levels[lv]?.power||0;for(const n of modNodes())p+=read('m:'+n.node)*n.powerPerLevel;return p;}
+  function vehicleAdds(read=value){try{return engine.account(combatState(read)).vehicle||[0,0];}catch(_){return [0,0];}}
+  function vehHead(){
+    const up=extras.vehicle.upgrade,rank=setting('vehicleRank'),power=vehiclePower(),adds=vehicleAdds(),form=vehicleForm();
+    const diff=mode==='plan'?power-vehiclePower(current):0,addDiff=mode==='plan'?adds[0]-vehicleAdds(current)[0]:0;
+    return `<div class="p-veh-head"><label class="p-veh-rank"><span class="p-rank-badge" aria-hidden="true">${Array.from({length:up.ranks.length},(_,i)=>`<i class="${i<=rank?'on':''}"></i>`).reverse().join('')}</span><span><small>Modifier rank</small><select data-setting="vehicleRank" aria-label="Modifier rank">${up.ranks.map((x,i)=>`<option value="${i}" ${i===rank?'selected':''}>${esc(x.name)}</option>`).join('')}</select></span></label>
+      <div class="p-veh-power"><small>${form?esc(form):'Your vehicle'}</small><strong>${fmt(power)}</strong><span>Level and modification power${diff?` <b class="up">+${fmt(diff)}</b>`:''}</span></div>
+      <div class="p-veh-adds"><small>Adds to every hero</small><strong>ATK +${fmt(adds[0])}</strong><strong>DEF +${fmt(adds[1])}</strong>${addDiff?`<span class="up">+${fmt(addDiff)} from plan</span>`:''}</div></div>
+      <nav class="p-veh-tabs" aria-label="Vehicle screens">${VTABS.map(([k,label,icon])=>`<button data-vtab="${k}" aria-pressed="${vtab===k}">${vic(icon)}<span>${label}</span></button>`).join('')}</nav>`;
+  }
   function vehicleView(){
+    const body=vtab==='modify'?modifyView():vtab==='parts'?partsView():vtab==='plugins'?pluginsView():upgradeView();
+    return `<div class="p-veh">${vehHead()}${body}<p class="p-note p-veh-foot">Your game's vehicle power also counts exterior modules and Tactical Plugins. This planner has no power numbers for those yet, so the power above covers level and modifications only.</p></div>`;
+  }
+  function upgradeView(){
     const up=extras.vehicle.upgrade,rank=setting('vehicleRank'),r=up.ranks[rank]||up.ranks[0],mia=Core.miaBonus(up.expert,miaSkill()),superRank=up.ranks.findIndex(x=>x.super),sup=up.ranks[superRank]?.super;
-    const tabs=`<div class="p-subtabs"><button data-section="vehicle" aria-pressed="${section==='vehicle'}">Vehicle level</button><button data-section="mods" aria-pressed="${section==='mods'}">Modifications</button></div>`;
-    if(section==='mods')return tabs+`<p class="p-note">Modifications unlock in order. Details shows the vehicle level each one needs. Wrench totals are base costs; the modifier rank's wrench reduction is not applied yet.</p><div class="p-building-grid">${filtered().map(e=>`<article class="p-building ${current(e.key)>=e.max?'complete':''}">${picture(entryArt(e))}<div><h3>${esc(e.name)}</h3>${stepper(e)}<button class="p-text-button" data-detail="${esc(e.key)}">Details</button></div></article>`).join('')}</div>`;
-    const lv=current('v:level'),preview=rank>=superRank&&superRank>=0?Core.vehicleUpgrade(up,{from:lv,rank,mia,superUpgrades:sup.upgrades,maxUpgrades:sup.upgrades}):null,plain=preview?Core.vehicleUpgrade(up,{from:lv,rank,mia,maxUpgrades:sup.upgrades}):null;
-    const e=byKey.get('v:level');
-    return tabs+`<div class="p-vehicle"><article class="p-building p-vehicle-level">${picture(entryArt(e))}<div><h3>Vehicle level</h3>${stepper(e)}<button class="p-text-button" data-detail="v:level">Cost per level</button>${target('v:level')>current('v:level')?`<small class="p-plan-tag">${current('v:level')} → ${target('v:level')}</small>`:''}</div></article>
-      <div class="p-vehicle-settings"><label>Modifier rank<select data-setting="vehicleRank">${up.ranks.map((x,i)=>`<option value="${i}" ${i===rank?'selected':''}>${esc(x.name)}</option>`).join('')}</select><small>−${r.blueprint||0}% blueprints · +${r.expBonus||0}% EXP per upgrade</small></label>
-      <label>Super Upgrades in plan<input type="number" inputmode="numeric" min="0" max="52" data-setting="vehicleSuper" value="${setting('vehicleSuper')}" ${rank<superRank?'disabled':''}><small>${rank<superRank?`Unlocks at ${esc(up.ranks[superRank]?.name||'Expert')}`:`Each one: ${sup.upgrades} upgrades at +${sup.expBonus}% EXP`}</small></label>
-      <div class="p-mia"><span>Mia · Expert Modifier</span><strong>+${mia}% EXP</strong><small>${miaSkill()?`Skill level ${miaSkill()} from your Heroes progress`:'Set Mia and her third skill in Heroes to add this'}</small></div></div>
+    const e=byKey.get('v:level'),lv=value('v:level'),max=e.max,next=Core.vehicleNext(up,{level:lv,rank,mia}),stat=combatData.vehicle.levels;
+    const now=stat[lv]||[0,0],nxt=stat[lv+1],pw=data.vehicle_levels.levels;
+    const preview=rank>=superRank&&superRank>=0?Core.vehicleUpgrade(up,{from:lv,rank,mia,superUpgrades:sup.upgrades,maxUpgrades:sup.upgrades}):null,plain=preview?Core.vehicleUpgrade(up,{from:lv,rank,mia,maxUpgrades:sup.upgrades}):null;
+    const planned=mode==='plan'&&target('v:level')>current('v:level')?costs(e,current('v:level'),target('v:level')):null;
+    return `<div class="p-veh-stage">${tankArt()}<div class="p-veh-level"><span class="p-lv-tag">Lv.${lv}</span><div class="p-bar" role="img" aria-label="Level ${lv} of ${max}"><i style="width:${(lv/max*100).toFixed(1)}%"></i></div><small>${lv} / ${max}</small></div></div>
+      <div class="p-veh-cards">
+        <article class="p-veh-card"><h3>Vehicle level</h3>${stepper(e)}${planned?`<p class="p-plan-tag">${current('v:level')} → ${target('v:level')}: ${fmt(planned.amounts.blueprints||0)} blueprints · ${fmt(planned.upgrades||0)} upgrades</p>`:''}<button class="p-text-button" data-detail="v:level">Cost of every level</button></article>
+        <article class="p-veh-card"><h3>${next.max?'Max level':`Next level · Lv.${lv+1}`}</h3>${next.max?'<p>Your vehicle is at the top level.</p>':`<table class="p-now-next"><tbody><tr><th>${vic('weapon')} ATK</th><td>${fmt(now[0])}</td><td class="up">→ ${fmt(nxt[0])}</td></tr><tr><th>${vic('armor')} DEF</th><td>${fmt(now[1])}</td><td class="up">→ ${fmt(nxt[1])}</td></tr><tr><th>Power</th><td>${fmt(pw[lv]?.power||0)}</td><td class="up">+${fmt((pw[lv+1]?.power||0)-(pw[lv]?.power||0))}</td></tr></tbody></table>`}</article>
+        ${next.max?'':`<article class="p-veh-card p-veh-cost"><h3>Upgrade cost</h3><div class="p-cost-big">${vic('blueprint')}<strong>${fmt(next.perUpgrade)}</strong><span>blueprints a press</span></div><p>${fmt(next.upgrades)} presses reach Lv.${lv+1}: <strong>${fmt(next.blueprints)}</strong> blueprints.</p><small>Each press adds ${next.expPer.toLocaleString('en')} EXP (${fmt(next.levelExp)} EXP a level here). ${esc(r.name)}: −${r.blueprint||0}% blueprints, +${r.expBonus||0}% EXP.</small></article>`}
+        <article class="p-veh-card"><h3>EXP bonuses</h3><div class="p-mia"><span>Mia · Expert Modifier</span><strong>+${mia}% EXP</strong><small>${miaSkill()?`Skill level ${miaSkill()} from your Heroes progress`:'Set Mia and her third skill in Heroes to add this'}</small></div><label class="p-veh-field">Super Upgrades in plan<input type="number" inputmode="numeric" min="0" max="52" data-setting="vehicleSuper" value="${setting('vehicleSuper')}" ${rank<superRank?'disabled':''}><small>${rank<superRank?`Unlocks at ${esc(up.ranks[superRank]?.name||'Expert')}`:`Each one: ${sup.upgrades} upgrades at +${sup.expBonus}% EXP`}</small></label></article>
+      </div>
       ${preview?`<div class="p-table"><table><caption>Your next Super Upgrade from level ${lv}</caption><thead><tr><th></th><th>Reaches level</th><th>Blueprints</th></tr></thead><tbody><tr><th>With Super Upgrade</th><td>${preview.level}</td><td>${fmt(preview.blueprints)}</td></tr><tr><th>Same ${sup.upgrades} upgrades without it</th><td>${plain.level}</td><td>${fmt(plain.blueprints)}</td></tr></tbody></table></div>`:''}
-      <p class="p-note">Each upgrade costs the current level's blueprints minus your rank's reduction, and adds ${up.addExp} EXP plus your rank, Mia and Super Upgrade bonuses. Leftover EXP carries into the next level. Advanced Mod License critical hits are random, so they are not counted.</p></div>`;
+      <p class="p-note">Matches the game: at Lv.184 with Master Modifier, ATK and DEF go 7,080 → 7,200 and a press costs 4.4K blueprints. Leftover EXP carries into the next level. Advanced Mod License critical hits are random, so they are not counted.</p>`;
+  }
+  function modifyView(){
+    const nodes=modNodes(),chain=Core.modChain(nodes,n=>value('m:'+n.node),value('v:level'));
+    if(selectedMod===null||!nodes.some(n=>n.node===selectedMod))selectedMod=nodes[Math.max(0,chain.current<0?nodes.length-1:chain.current)].node;
+    const idx=nodes.findIndex(n=>n.node===selectedMod),n=nodes[idx],key='m:'+n.node,e=byKey.get(key),lv=value(key),mod=modCombat(n),vlv=value('v:level');
+    const done=nodes.filter(x=>value('m:'+x.node)>=x.maxLevel).length;
+    const jumps=nodes.filter(x=>FORMS.includes(x.name));
+    const chainHtml=nodes.map((x,i)=>{const st=chain.states[i],l=value('m:'+x.node);return `<button class="p-mod-node ${st}${x.node===selectedMod?' selected':''}${isSpecial(x)?' big':''}" data-vmod="${x.node}" aria-label="${esc(x.name)}, ${l} of ${x.maxLevel}${st==='locked'?', locked':''}" aria-current="${x.node===selectedMod}">${st==='done'?vic('check','tick'):''}${st==='locked'?vic('lock','lock'):vic(modIcon(x))}<b>${l}/${x.maxLevel}</b></button>`;}).join('');
+    // Stats: special modifications add All Heroes' ATK/DEF per phase plus effect rewards; blueprint ones step the Troop DMG table.
+    let stats='';
+    if(mod){const a=mod.v?.[lv-1]||[0,0],b=mod.v?.[Math.min(lv,n.maxLevel-1)]||a;stats=[['All Heroes\' ATK',0],['All Heroes\' DEF',1]].filter(([,i])=>(mod.v||[]).some(r=>r[i])).map(([label,i])=>`<tr><th>${label}</th><td>${fmt(a[i])}</td><td class="up">${lv<n.maxLevel?'→ '+fmt(b[i]):'max'}</td></tr>`).join('');}
+    else if(n.currency==='blueprint'){const count=nodes.filter(x=>x.currency==='blueprint'&&value('m:'+x.node)>=x.maxLevel).length,mine=lv>=n.maxLevel;stats=Object.entries(combatData.vehicle.blueprint).map(([id,v])=>`<tr><th>${effLabel(id)}</th><td>${effValue(id,v[count-(mine?1:0)])}</td><td class="up">${mine?'done':'→ '+effValue(id,v[count+1])}</td></tr>`).join('');}
+    const rewards=mod?Core.phaseRewards(mod.st,lv):[];
+    const skill=combatData.carSkills.find(s=>mod&&s[0]===mod.id);
+    const next=lv<n.maxLevel?costs(e,lv,lv+1):null,rest=lv<n.maxLevel?costs(e,lv,n.maxLevel):null;
+    const need=n.needCarLevel||0,blocked=need>vlv;
+    const segs=Array.from({length:n.maxLevel},(_,i)=>`<i class="${i<current(key)?'on':i<lv?'plan':''}"></i>`).join('');
+    return `<div class="p-mod-top"><span>${done} / ${nodes.length} modifications finished</span><div class="p-mod-jumps">${jumps.map(x=>`<button data-vmod="${x.node}" ${x.node===selectedMod?'aria-pressed="true"':''}>${esc(x.name)}</button>`).join('')}${chain.current>=0?`<button data-vmod="${nodes[chain.current].node}" class="p-mod-now">Next to do</button>`:''}</div></div>
+      <div class="p-mod-chain" data-mod-chain>${chainHtml}</div>
+      <article class="p-mod-detail ${isSpecial(n)?'special':''}">
+        <header><div class="p-mod-icon">${vic(modIcon(n))}</div><div><h3>${esc(n.name)} <span>(${lv}/${n.maxLevel})</span></h3><small>Step ${idx+1} of ${nodes.length} · ${n.currency==='token'?'vehicle token':n.currency==='wrench'?'wrenches':'blueprints'}</small></div><span class="p-mod-req ${blocked?'no':'ok'}">Lv.${need}</span></header>
+        ${blocked?`<p class="p-mod-warn">${vic('lock')} Needs vehicle Lv.${need}. Yours is Lv.${vlv}.</p>`:''}
+        ${FORMS.includes(n.name)?`<p class="p-mod-desc">Finishing every phase changes your vehicle into <strong>${esc(n.name)}</strong>.</p>`:''}
+        <div class="p-phase-bar" role="img" aria-label="${lv} of ${n.maxLevel} phases">${segs}</div>
+        <div class="p-mod-controls">${stepper(e)}<button data-set="${key}" data-value="${n.maxLevel}">Complete</button>${idx>0?`<button data-action="mods-upto" data-node="${n.node}">Mark all before this as done</button>`:''}</div>
+        ${stats?`<table class="p-now-next"><tbody>${stats}</tbody></table>`:''}
+        ${rewards.length?`<ul class="p-rewards">${rewards.map(r=>`<li class="${r.done?'done':''}">${r.done?vic('check'):vic('lock')}<span>Phase ${r.phase}: ${effLabel(r.id)}</span><b>+${effValue(r.id,r.gain)}</b></li>`).join('')}</ul>`:''}
+        ${skill||FORMS.includes(n.name)?`<div class="p-unlock ${lv>=n.maxLevel?'done':''}">${lv>=n.maxLevel?vic('check'):vic('lock')}<span><strong>${esc(n.name)}</strong>${lv>=n.maxLevel?'Unlocked.':` Finish all ${n.maxLevel} phase${n.maxLevel>1?'s':''} to unlock ${skill?'its vehicle skill':'it'}.`}</span></div>`:''}
+        <div class="p-mod-cost">${next?`<div><small>Next phase</small><strong>${esc(costText(next))}</strong></div><div><small>To finish this one</small><strong>${esc(costText(rest))}</strong></div>`:'<div><small>Done</small><strong>All phases finished</strong></div>'}</div>
+      </article>
+      <p class="p-note">Phase prices match the game's Modify button (Destroyer: 149 wrenches a phase). Modifications unlock in order, and each needs the vehicle level shown.</p>`;
+  }
+  function partsView(){
+    const parts=extras.vehicle.upgrade.parts,i=selectedPart,p=PARTS[i],key='part:'+i,e=byKey.get(key),lv=value(key),expKey='cfg:partexp:'+i;
+    const s=Core.partState(parts,lv,current(expKey)),slot=j=>{const l=value('part:'+j);return `<button class="p-part-slot ${j===i?'selected':''} ${l?'':'empty'}" data-vpart="${j}" aria-label="${PARTS[j].name}, level ${l}">${vic(PARTS[j].icon)}<b>Lv.${l}</b><small>${PARTS[j].name}</small></button>`;};
+    const have=lv===current(key)?current(expKey):0,toNext=lv<s.max?Core.partCost(parts,lv,lv+1,have):null,toMax=Core.partCost(parts,lv,s.max,have);
+    const planned=mode==='plan'&&target(key)>current(key)?costs(e,current(key),target(key)):null;
+    return `<div class="p-parts-stage"><div class="p-parts-col">${[0,2,4].map(slot).join('')}</div><div class="p-parts-tank">${tankArt()}</div><div class="p-parts-col">${[1,3,5].map(slot).join('')}</div></div>
+      <article class="p-part-detail"><header><div class="p-mod-icon">${vic(p.icon)}</div><div><h3>${esc(p.name)}</h3><small>Lv.${lv} of ${s.max}</small></div>${stepper(e)}</header>
+        ${s.barOpen?`<div class="p-milestones"><div class="p-ms-marks">${[25,50,75,100].map(m=>`<span class="${s.pct>=m?'on':''}" style="left:${m}%">${m}%</span>`).join('')}</div><div class="p-ms-bar"><i style="width:${s.pct}%"></i><b>${s.pct}%</b></div></div>
+        <div class="p-part-exp"><span>EXP</span>${mode==='progress'?`<input type="number" inputmode="numeric" min="0" max="${s.need-1}" step="1" value="${s.exp}" data-level="${expKey}" data-side="current" aria-label="${esc(p.name)} EXP in this level">`:`<strong>${fmt(s.exp)}</strong>`}<span>/ ${fmt(s.need)}</span></div>`:lv>=s.max?'<p class="p-mod-desc">This module is at the top level.</p>':`<p class="p-mod-desc">The EXP bar opens at Lv.8. Until then, three modules of one level merge into one of the next level.</p>`}
+        <div class="p-mod-cost">${toNext?`<div><small>To Lv.${lv+1}</small><strong>${fmt(toNext.exp)} EXP · ${fmt(toNext.parts)} Lv.1 modules</strong></div>`:''}${lv<s.max?`<div><small>To Lv.${s.max}</small><strong>${fmt(toMax.exp)} EXP · ${fmt(toMax.parts)} Lv.1 modules</strong></div>`:''}${planned?`<div><small>Your plan: Lv.${current(key)} → ${target(key)}</small><strong>${esc(costText(planned))}</strong></div>`:''}</div>
+        <p class="p-unconfirmed">${vic('lock')} Stats and power per level are not in our data yet. The game shows them on this screen (for example Tactical Radar adds Troop DEF and Troop HP), and the bar adds more at 25, 50, 75 and 100%. We'll add them once we can confirm the numbers.</p>
+      </article>
+      <p class="p-note">A Lv.2 module is worth 3 Lv.1 modules and each level after that triples, so costs are counted in Lv.1 modules of the same slot. Matches the game: Lv.8 needs 21,870 EXP for Lv.9.</p>`;
+  }
+  function pluginsView(){
+    const q=formation,chipOf=slot=>combatData.chips[value(`cfg:chip:${q}:${slot}`)-1],rowOf=(chip,slot)=>chip?.lv[Math.min(value(`plugin:${q}:${slot}`),chip.lv.length-1)]||[0,0];
+    const setOf=(f,read=value)=>Core.formationSet([0,1,2,3].map(slot=>{const c=combatData.chips[read(`cfg:chip:${f}:${slot}`)-1];return c?{type:c.type,rank:(c.lv[Math.min(read(`plugin:${f}:${slot}`),c.lv.length-1)]||[0])[0]}:null;}));
+    const stars=(n,max=5)=>`<span class="p-stars" aria-label="${n} star${n===1?'':'s'}">${Array.from({length:Math.max(max,n)},(_,k)=>`<i class="${k<n?'on':''}">★</i>`).join('')}</span>`;
+    const set=setOf(q),fac=FACTIONS[set.type],bonus=fac?combatData.vehicle.chips[fac[0]]:null,nowB=bonus?.[set.level]||[0,0],nextB=bonus?.[set.level+1];
+    const card=slot=>{const chip=chipOf(slot),row=rowOf(chip,slot),f=chip?FACTIONS[chip.type]:null,level=value(`plugin:${q}:${slot}`),pe=byKey.get(`plugin:${q}:${slot}`);
+      const fx=chip?Object.entries(chip.fx||{}).map(([id,v])=>`<tr><th>${effLabel(id)}</th><td>${effValue(id,v[Math.min(level,v.length-1)])}</td><td class="up">${level<v.length-1?'→ '+effValue(id,v[level+1]):'max'}</td></tr>`).join(''):'';
+      const step=chip&&level<chip.lv.length-1?costs(pe,level,level+1):null;
+      return `<article class="p-plugin p-plugin-${slot+1} ${f?'f-'+f[0]:'none'}"><div class="p-plugin-icon">${vic(PLUGIN_ICON[slot+1])}${f?`<span class="p-fac-dot" title="${f[1]}"></span>`:''}</div><div class="p-plugin-body"><label>${esc(combatData.chipSlots[slot+1])}<select data-level="cfg:chip:${q}:${slot}" data-side="${mode==='plan'?'target':'current'}"><option value="0">None</option>${combatData.chips.map((c,i)=>({c,i})).filter(({c})=>c.slot===slot+1).map(({c,i})=>`<option value="${i+1}" ${value(`cfg:chip:${q}:${slot}`)===i+1?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>${chip?`${stars(row[0],Math.min(5,Math.max(1,chip.lv[chip.lv.length-1][0])))}<small>Star ${row[0]} · step ${row[1]}</small>${chip.lv.length>1?stepper(pe):''}${fx?`<table class="p-now-next"><tbody>${fx}</tbody></table>`:''}${step?`<small class="p-step-cost">Next step: ${esc(costText(step))}</small>`:''}`:'<small>Empty slot</small>'}</div></article>`;};
+    return `<div class="p-formations" role="group" aria-label="Formation">${[0,1,2,3].map(f=>{const s=setOf(f);return `<button class="p-formation ${FACTIONS[s.type]?'f-'+FACTIONS[s.type][0]:''}" data-formation="${f}" aria-pressed="${f===q}"><span class="p-hex">${ROMAN[f]}</span>${stars(s.level)}<small>Squad ${f+1}</small></button>`;}).join('')}</div>
+      <div class="p-form-head ${fac?'f-'+fac[0]:''}"><div class="p-fac-badge">${vic('chip')}</div><div><strong>${fac?`${fac[1]} plugin set`:'No plugin set'}</strong><small>${fac?`Set level ${set.level} · adds ATK +${fmt(nowB[0])} and DEF +${fmt(nowB[1])} to every hero${nextB?`. Next star: +${fmt(nextB[0])}`:''}`:'Four plugins of one faction make a set. The set level is the lowest star among them.'}</small></div></div>
+      <div class="p-plugin-board"><span class="p-board-mark" aria-hidden="true">${ROMAN[q]}</span>${[0,1,3,2].map(card).join('')}</div>
+      <p class="p-note">Formation ${ROMAN[q]} is Squad ${q+1}. These are the same plugins as on the Squads page, so changes show in squad power and plan totals. Only your best set counts for vehicle ATK and DEF.</p>`;
   }
   function fitTree(){const st=root.querySelector('.p-stage'),g=root.querySelector('.p-graph');if(!st||!g||!st.clientWidth)return;const z=Math.max(.6,Math.min(1,(st.clientWidth-16)/Number(g.dataset.width)));if(z<.99){zoom=Math.round(z*100)/100;render();}}
   function closeDrawer() {root.querySelector('.p-drawer')?.close();}
@@ -511,6 +638,7 @@
     const tabList=[['research','Research'],['buildings','Buildings'],['heroes','Heroes'],['squads','Squads'],['vehicle','Vehicle'],['seasons','Seasons'],['account','Bonuses'],['plans','Plan totals']];
     root.innerHTML=`<header class="p-head"><div class="p-brand"><button class="link-button p-backlink" data-go="resources">← Alliance resources</button><h1>Last Z Planner <span>POW 713</span></h1></div><div class="p-head-controls"><div class="p-mode" role="group" aria-label="Editing mode"><button data-mode="progress" aria-pressed="${mode==='progress'}">Progress</button><button data-mode="plan" aria-pressed="${mode==='plan'}">Plan</button></div><label class="p-plan-select"><span>Plan</span><select data-action="select" aria-label="Saved plan">${store.plans.map(p=>`<option value="${esc(p.id)}" ${p.id===plan().id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><button class="p-icon-button" data-action="undo" ${undo?'':'disabled'} aria-label="Undo or redo the last change" title="Undo / redo">↶</button></div></header><div class="p-tabs" role="navigation" aria-label="Planner sections">${tabList.map(([k,label])=>`<button data-section="${k}" aria-pressed="${section===k||(k==='vehicle'&&section==='mods')}">${label}</button>`).join('')}</div><p class="p-modeline ${mode}">${mode==='progress'?'<strong>Progress</strong> Record what you have finished in the game.':'<strong>Plan</strong> Set the levels you want next. Totals show in Plan totals.'}</p><div role="status" aria-live="polite">${message?`<p class="planner-notice">${esc(message)}</p>`:''}${storageProblem?`<p class="planner-notice">${esc(storageProblem)}</p>`:''}</div>${!['squads','plans','vehicle'].includes(section)?`<div class="p-tools p-search">${`<input aria-label="Search planner" type="search" data-search value="${esc(query)}" placeholder="Search ${section==='mods'?'modifications':section==='account'?'bonuses':section}">${['buildings','mods'].includes(section)?`<label><input type="checkbox" data-hide-max ${hideMax?'checked':''}> Hide maxed</label>`:''}`}</div>`:''}${ribbon()}<section class="planner-main" aria-label="${title(section)}"><div data-rows>${rows()}</div></section><details class="p-footer"><summary>Saved plans, backups & data sources</summary><p>Progress is shared across plans. Plan changes stay separate until applied. Saved on this device; export a backup to transfer between desktop and phone.</p><div class="p-tools"><button data-action="new">New plan</button><button data-action="rename">Rename plan</button><button data-action="delete" ${store.plans.length<2?'disabled':''}>Delete plan</button><button data-action="export">Export backup</button><button data-action="import">Import backup</button><input type="file" data-import accept="application/json,.json" aria-label="Import planner backup" hidden></div><p>Independent POW implementation with its own code and design. Research, building and vehicle tables come from <a href="https://lastztools.xd3v3lop3rx.dev/" target="_blank" rel="noopener">Last Z Tools</a> (Wild Hoggs / in-game sources). Hero, combat, season and vehicle-rank numbers and the game artwork were read from the public <a href="https://lastz.stresswar.com/" target="_blank" rel="noopener">StressWar</a> planner. Snapshot ${esc(data.captured_date)}. Sources are listed in data/planner/SOURCES.md.</p><p>Coverage: 21 research trees with unlock gates, buildings, 36 heroes with ranks, skills, outfits and equipment, squad power, vehicle levels with modifier rank, Mia and Super Upgrade, modifications, Tactical Plugins, Moonlit cards, season buildings and mastery, account bonuses and decorations. Squad numbers are power comparisons, not battle predictions. Shop and outfit prices vary, so they are left out of budgets.</p></details>`;
     const tabs=root.querySelector('.p-tabs'),active=tabs.querySelector('[aria-pressed="true"]');if(active)tabs.scrollLeft=active.offsetLeft-tabs.offsetLeft-(tabs.clientWidth-active.offsetWidth)/2;
+    const chain=root.querySelector('[data-mod-chain]'),node=chain?.querySelector('.selected');if(node)chain.scrollLeft=node.offsetLeft-chain.offsetLeft-(chain.clientWidth-node.offsetWidth)/2;
   }
   function exportBackup() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(store,null,2)], {type:'application/json'}));
@@ -531,7 +659,7 @@
     });
   }
   async function onClick(event) {
-    const special=event.target.closest('[data-mode],[data-tree],[data-detail],[data-p-step],[data-set],[data-zoom],[data-hero],[data-close],[data-activate],[data-deactivate],[data-battle],[data-squad],[data-slot],[data-pick],[data-remove]');
+    const special=event.target.closest('[data-mode],[data-tree],[data-detail],[data-p-step],[data-set],[data-zoom],[data-hero],[data-close],[data-activate],[data-deactivate],[data-battle],[data-squad],[data-slot],[data-pick],[data-remove],[data-vtab],[data-vmod],[data-vpart],[data-formation]');
     if(special && root.contains(special)) {
       const d=special.dataset;
       if(d.close!==undefined){closeDrawer();return;}
@@ -546,6 +674,10 @@
         changeLevel(key,d.pStep?value(key)+Number(d.delta):Number(d.value));
         if(wasDrawer){if(key.startsWith('h:'))heroDetail(key.split(':')[1]);else detail(key);root.querySelector('.p-drawer').scrollTop=scroll;}if(d.pStep){[...root.querySelectorAll('[data-p-step]')].find(b=>b.dataset.pStep===key&&b.dataset.delta===d.delta)?.focus({preventScroll:true});}return;
       }
+      if(d.vtab){vtab=d.vtab;render();return;}
+      if(d.vmod){selectedMod=Number(d.vmod);render();return;}
+      if(d.vpart!==undefined){selectedPart=Number(d.vpart);render();return;}
+      if(d.formation!==undefined){formation=Number(d.formation);render();return;}
       if(d.zoom){zoom=Math.max(.3,Math.min(1.75,zoom+Number(d.zoom)));render();return;}
       if(d.battle){battleMode=d.battle;render();return;}
       if(d.squad!==undefined){selectedSquad=Number(d.squad);render();return;}
@@ -554,7 +686,7 @@
       if(d.remove!==undefined){checkpoint();editableSquads()[selectedSquad].slots[Number(d.remove)]=null;save();render();return;}
     }
     const b = event.target.closest('[data-section],[data-action]'); if (!b || !root.contains(b)) return;
-    if (b.dataset.section) { if(b.dataset.section==='research'&&section==='research')tree=null; section = b.dataset.section; query = ''; message=''; render();root.scrollIntoView({block:'start'}); return; }
+    if (b.dataset.section) { if(b.dataset.section==='research'&&section==='research')tree=null; section = b.dataset.section; if(section==='mods'){section='vehicle';vtab='modify';} query = ''; message=''; render();root.scrollIntoView({block:'start'}); return; }
     const action = b.dataset.action;
     if(action==='timers-save'){const inputs=[...root.querySelectorAll('[data-timer]')];for(const input of inputs)if(!input.reportValidity())return;checkpoint();for(const input of inputs)store.settings[input.dataset.timer]=Number(input.value);save();message='Timer and resource bonuses applied.';render();return;}
     if (action === 'totals') { section='plans';render(); return; }
@@ -565,6 +697,7 @@
     if(action==='tree-clear'||action==='tree-complete'){
       checkpoint();for(const e of entries.filter(e=>e.group===tree))(mode==='progress'?store.current:plan().targets)[e.key]=action==='tree-complete'?e.max:mode==='plan'?current(e.key):0;save();render();return;
     }
+    if(action==='mods-upto'){const nodes=data.vehicle_modifications.nodes,stop=nodes.findIndex(n=>n.node===Number(b.dataset.node));checkpoint();const side=mode==='progress'?store.current:plan().targets;for(const n of nodes.slice(0,stop))side['m:'+n.node]=n.maxLevel;if(value('v:level')<nodes[stop].needCarLevel)message=`Earlier modifications marked done. ${nodes[stop].name} needs vehicle Lv.${nodes[stop].needCarLevel}.`;save();render();return;}
     if(action==='squad-clear'){checkpoint();editableSquads()[selectedSquad].slots.fill(null);save();render();return;}
     if (action === 'export') return exportBackup();
     if (action === 'import') { root.querySelector('[data-import]').click(); return; }
@@ -620,7 +753,7 @@
       root=el; const ticket=++mountId; document.title='POW Planner | POW 713';
       root.classList.add('pow-planner');root.innerHTML='<p role="status">Loading your planner…</p>';
       try {
-        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-3`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
+        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-4`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
         if(ticket!==mountId || !el.isConnected)return;
         load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
         el.addEventListener('input',e=>{if(e.target.hasAttribute('data-search')){query=e.target.value;el.querySelector('[data-rows]').innerHTML=rows();}});
