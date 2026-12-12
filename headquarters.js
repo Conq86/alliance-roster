@@ -12,7 +12,7 @@ return {a,dir:d,roster,status,growth:g,published:!!r.roster.data,P:people,live:p
 const [guides,media,fanart,...ctxList]=await Promise.all([json('guides.json'),json('media.json'),json('fanart.json'),...index.map(loadCtx)]);
 const CTX=Object.fromEntries(ctxList.map(c=>[c.a.key,c])),M=CTX[MAIN.key],dir=M.dir,roster=M.roster,growth=M.growth;
 const rankingDoc=await json('data/rankings/latest.json').catch(()=>({boards:{}})),powerBoard=rankingDoc.boards['server713-power'],powerRows=powerBoard?.data?.serverRanking||[];
-const territoryDoc=await json('data/territory/server713.json').catch(()=>null);
+const territoryDoc=await json('data/territory/server713.json').catch(()=>null),heroNames=(await json('data/hero-names.json').catch(()=>null))?.heroes||{};
 const D={snapshot:{collectedAt:roster.collectedAt,alliance:roster.alliance||{},changes:roster.changes||{},membership:dir.membership},guides,media,fanart};
 const BASE='./',C=M.C,P=M.P,live=M.live,book=guides.seasons.find(s=>s.id==='s3').book;
 const freshness=M.freshness;
@@ -54,7 +54,7 @@ function playerStats(p){const x=CTX[p.ctx]||M,full=(x.roster.members||[]).find(m
 const points=(x.growth.days||[]).map(d=>({date:d.collectedAt,m:d.members.find(m=>m.uid===p.uid)})).filter(x=>x.m&&Number.isFinite(x.m.power));
 const current=points.at(-1),previous=points.at(-2);
 const diff=(v)=>v>0?'+'+num(v):num(v);
-let html='<h3>State rankings</h3><div class="growth-history">'+POWTracker.playerBoards(rankingDoc,p.uid,x.a.server).map(r=>`<div><span>${esc(r.label)}<small>${r.at?'Read '+esc(new Date(r.at).toLocaleString()):''}${r.failed?' · latest read failed; previous result shown':''}</small></span><strong>${esc(r.text)}</strong></div>`).join('')+'</div><p class="small muted">Captured boards only, not every player. Strongest hero is one observed hero, not a squad or full roster.</p><h3>Power growth</h3>';
+let html='<h3>State rankings</h3><div class="growth-history">'+POWTracker.playerBoards(rankingDoc,p.uid,x.a.server,heroNames).map(r=>`<div><span>${esc(r.label)}<small>${r.at?'Read '+esc(new Date(r.at).toLocaleString()):''}${r.failed?' · latest read failed; previous result shown':''}</small></span><strong>${esc(r.text)}</strong></div>`).join('')+'</div><p class="small muted">Captured boards only, not every player. Strongest hero is one observed hero, not a squad or full roster.</p><h3>Power growth</h3>';
 if(previous){html+=`<p><strong>${diff(current.m.power-previous.m.power)}</strong> since ${esc(new Date(previous.date).toLocaleDateString())}</p>`;
 html+=`<div class="growth-history">${points.slice(-30).map(x=>`<div><span>${esc(new Date(x.date).toLocaleDateString())}</span><strong>${num(x.m.power)}</strong></div>`).join('')}</div>`;
 if(Number.isFinite(current.m.kills)&&Number.isFinite(previous.m.kills))html+=`<p class="small muted">Kills change: ${diff(current.m.kills-previous.m.kills)} over the same interval.</p>`;

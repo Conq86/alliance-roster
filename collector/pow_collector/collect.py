@@ -251,9 +251,15 @@ def fetch_profiles(link: BaseLink, cfg: dict, collection: Collection, due: List[
                     lambda r, uid=uid: isinstance(r.data, dict) and as_uid(r.data.get("uid")) == uid,
                     float(pcfg["timeout_s"]),
                 )
-                if (reply.error or reply.data.get('errorCode') not in (None, 0, '0', '')
-                        or as_int(reply.data.get('power')) is None or as_int(reply.data.get('power')) < 0):
-                    raise LinkError('profile returned an error or lacks valid power; retaining previous profile')
+                if reply.error or reply.data.get('errorCode') not in (None, 0, '0', ''):
+                    # An error code can be the game refusing requests: stop asking, as for any refusal.
+                    raise LinkError(f"profile {uid} returned error {reply.error or reply.data.get('errorCode')!r}")
+                power = as_int(reply.data.get('power'))
+                if power is None or power < 0:
+                    # One odd reply: keep this member's previous profile and go on with the others.
+                    log.info("profile %s: reply has no valid power; previous profile kept", uid)
+                    ac.warnings.append(f"profile {uid}: reply had no valid power, previous profile kept")
+                    break
                 ac.profiles[uid] = reply
                 break
             except ReplyTimeout:

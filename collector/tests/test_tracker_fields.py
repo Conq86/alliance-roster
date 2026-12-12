@@ -43,12 +43,12 @@ def board_row(**kw):
 def test_profile_fields_do_not_invent_presence_or_conflate_hq_with_player_level():
     p=normalize_profile({'level':1,'baseLevel':35,'countryflag':'CA','notShowVip':1,
                          'vipLevel':18,'monthCardEndTime':1798596000},'2026-12-12T07:00:00Z')
-    assert p['hq']==35 and p['playerLevel']==1 and p['nation']=='CA'
+    assert p['hq']==35 and p['nation']=='CA'
     assert p['vipHidden'] is True and p['vip']==18
     assert p['apocaAidExpiresAt']=='2026-12-30T02:00:00Z'
-    assert 'lastSeen' not in p
+    assert 'lastSeen' not in p and 'playerLevel' not in p
     missing=normalize_profile({},'t')
-    assert missing['vipHidden'] is None and missing['playerLevel'] is None
+    assert missing['vipHidden'] is None
     assert normalize_profile({'monthCardEndTime':-1},'t')['apocaAidExpiresAt'] is None
 
 
@@ -136,3 +136,25 @@ def test_failed_profile_keeps_previous_good_profile():
     col=run_collection(g,c,Options(rankings=False,all_profiles=True,previous={'p0w':old}),sleep=no_sleep)
     current=build_snapshot(col,c,'test',old)
     assert [m['profile'] for m in current['members']]==[m['profile'] for m in old['members']]
+
+
+def test_profile_without_power_is_skipped_and_the_rest_continue():
+    c=cfg()
+    first=run_collection(game(),c,Options(rankings=False),sleep=no_sleep)
+    old=build_snapshot(first,c,'test')
+    g=game()
+    good=g.handlers['get.new.user.info']
+    bad_uid=old['members'][0]['uid']
+    def handler(a):
+        if a[0]==bad_uid:
+            return [('get.new.user.info',{'uid':a[0]})]
+        return good(a)
+    g.handlers['get.new.user.info']=handler
+    col=run_collection(g,c,Options(rankings=False,all_profiles=True,previous={'p0w':old}),sleep=no_sleep)
+    asked=[s for s in g.sent if s[0]=='get.new.user.info' or 'get.new.user.info' in str(s)]
+    assert len(asked)==len(old['members'])
+    current=build_snapshot(col,c,'test',old)
+    by_uid={m['uid']:m for m in current['members']}
+    old_by_uid={m['uid']:m for m in old['members']}
+    assert by_uid[bad_uid]['profile']==old_by_uid[bad_uid]['profile']
+    assert all(uid in col.alliances['p0w'].profiles for uid in by_uid if uid!=bad_uid)

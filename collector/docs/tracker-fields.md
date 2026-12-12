@@ -7,10 +7,11 @@ Branch: `feat/tracker-fields`, based on main `f185768` (PR #31). No third-party 
 | Before | This change |
 |---|---|
 | State player-power board only | Add kills, HQ, total hero power, strongest-hero boards; each returns 150 entries in one read |
-| Nation, player level, VIP-hidden flag and pass expiry buried in raw profile extras | Named normalized fields plus member-card display; old snapshots work immediately through a dated fallback |
+| Nation, VIP-hidden flag and pass expiry buried in raw profile extras | Named normalized fields plus member-card display; old snapshots work immediately through a dated fallback |
 | Territory returned undecoded protobuf | Small standard-library decoder from the game's own descriptors; one read shared by both alliances |
 | Saving a partial set of boards removed failed boards | Merge successes with last-good boards, retaining each board's original receivedAt |
-| A malformed profile could replace a good one | Reject error/undecodable/missing-power profiles and retain the previous profile |
+| A malformed profile could replace a good one | A profile reply with an error code stops profile reads for the run (it may be a refusal); a reply without valid power is skipped, that member keeps the previous profile, and the other members are still read |
+| Strongest hero showed only a game hero ID | The site shows the hero's name from `data/hero-names.json`, which a test keeps equal to the planner's hero table |
 | Two baseline Unicode tests failed on Windows | Replace locale-sensitive Lua `%c` with explicit ASCII controls; both now pass |
 
 The daily run is still Python, using the existing game connection, with no model, package installation, credential change or schedule change. No planner math or saved tech fallback changed.
@@ -28,7 +29,7 @@ Statuses refer to what this spare account can actually supply, not what another 
 | VIP level / hidden flag | Built in this PR | Same profile reply: `vipLevel`, `notShowVip` -> `profile.vip`, `profile.vipHidden`. UI says Hidden in game when flagged, rather than exposing the level there. Zero added. |
 | Nation | Built in this PR | Same profile `countryflag` -> `profile.nation`. This is the selected flag, not proof of residence. Zero added. |
 | Kills | Collected now | R `kills` from `armyKill`; also added state board below. Zero added profile requests. |
-| Player level | Built in this PR | Profile `level` -> `profile.playerLevel`. The inspected profile can have `level=1` and HQ 35; this is not the HQ board. Zero added. |
+| Player level | Not reachable from the spare account | The profile's `level` field is 1 for all 198 POW and POWX members read on Dec 12, so it is not the player level and is not shown. No verified player-level board either (see below). |
 | Last seen / online | Not reachable from the spare account | Current `al.rank` presence is unreliable (all online/zero offline); profile provides no verified last-login timestamp. UI stays Unknown. `collectedAt` is not last seen. |
 | State power rank | Collected now | `server.rank [0,713]`, preview type 4; B `server713-power`. Existing 1/run, top 150. |
 | State kill rank | Built in this PR | `kill.rank [0,713]`, preview type 3; B `server713-kills`. +1/run, 150 rows. |
