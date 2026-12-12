@@ -423,7 +423,7 @@
   /* A row of 5 stars for one counter. steps = pieces done; offset = stored value at 0 pieces. */
   function pieceRow(key,steps,per,{kind='star',tone='',offset=0,name='star'}={}){
     const stars=Math.floor(steps/per),bits=steps%per;
-    return `<div class="p-pieces" role="group" aria-label="${esc(title(name))}s">${[0,1,2,3,4].map(i=>{const fill=i<stars?per:i===stars?bits:0,full=(i+1)*per,to=steps===full?i*per:full;return `<button class="p-piece-btn" data-set="${esc(key)}" data-value="${offset+to}" aria-label="${steps===full?`Set to ${i} ${name}s`:`Set to ${i+1} full ${name}${i?'s':''}`}">${shape(kind,fill,tone)}</button>`;}).join('')}</div>`;
+    return `<div class="p-pieces" role="group" aria-label="${esc(title(name))}s">${[0,1,2,3,4].map(i=>{const fill=i<stars?per:i===stars?bits:0,full=(i+1)*per,to=steps===full?i*per:full;return `<button class="p-piece-btn" data-set="${esc(key)}" data-value="${offset+to}" aria-label="${steps===full?`Set to ${i} ${name}${i===1?'':'s'}`:`Set to ${i+1} full ${name}${i?'s':''}`}">${shape(kind,fill,tone)}</button>`;}).join('')}</div>`;
   }
   function pieceStep(key,label){
     const e=byKey.get(key),lv=value(key),min=mode==='plan'?current(key):0,cap=capFor(e);
@@ -442,7 +442,7 @@
   function gearCard(id,slot,i){
     const qKey=heroKey(id,slot+'Quality'),q=value(qKey),items=combatData.equip.filter(e=>e.slot===i+1).sort((a,b)=>b.quality-a.quality),item=items.find(e=>e.quality===q),cap=combatData.heroGates.gearCap;
     const side=mode==='plan'?'target':'current',pick=`<select data-level="${qKey}" data-side="${side}" aria-label="${title(slot)} item">${[`<option value="0" ${!q?'selected':''} ${mode==='plan'&&current(qKey)>0?'disabled':''}>Nothing equipped</option>`,...items.map(e=>`<option value="${e.quality}" ${q===e.quality?'selected':''} ${mode==='plan'&&e.quality<current(qKey)?'disabled':''}>${esc(e.name.replace('-',' '))}</option>`)].join('')}</select>`;
-    if(!item)return `<article class="p-gear empty"><header>${picture('heroes/equipment/slot-'+slot+'.avif')}<div><h4>${title(slot)}</h4>${pick}</div></header></article>`;
+    if(!item)return `<article class="p-gear p-gear-none"><header>${picture('heroes/equipment/slot-'+slot+'.avif')}<div><h4>${title(slot)}</h4>${pick}</div></header></article>`;
     const lvKey=heroKey(id,slot),prKey=heroKey(id,slot+'Promotion'),myKey=heroKey(id,slot+'Mythic'),g={level:value(lvKey),promote:value(prKey),mythic:value(myKey)},st=Core.gearState(item,cap,g),promotable=q===5;
     const next=promotable&&st.promote<30?Core.gearState(item,cap,{...g,promote:st.promote+1}):null;
     const raise=promotable?cap.promoteBonus.findIndex((b,p)=>p>st.promote&&b>cap.promoteBonus[st.promote]):-1;
@@ -452,7 +452,7 @@
       ${promotable?`<section><div class="p-gear-row"><h5>Promotion</h5><span>${Core.gearStars(st.promote).stars} of 5 stars · ${st.promote%6} of 6 pieces</span></div>${pieceRow(prKey,st.promote,6,{kind:'hex',name:'promotion star'})}${pieceStep(prKey,'promotion')}${st.level<cap.promoteNeedsEnhance&&st.promote<30?`<small class="p-warn">The game opens promotion at enhancement ${cap.promoteNeedsEnhance}.</small>`:''}</section>`:''}
       <section><div class="p-gear-row"><h5>Enhancement</h5><span>Level ${st.level} of ${st.maxEnhance} max</span></div>${stepper(byKey.get(lvKey))}<small>${promotable?(raise>0?`Max enhancement rises to ${st.maxEnhance+cap.promoteBonus[raise]-cap.promoteBonus[st.promote]} at ${starsWord(Core.gearStars(raise).stars)}.`:'Promotion is at its highest max enhancement.'):`D${q} items stop at enhancement ${st.maxEnhance}. Only D5 items can be promoted.`}</small></section>
       ${promotable?`<section><div class="p-gear-row"><h5>Mythic</h5><span>${st.mythic?`+${st.mythic} · enhancement stats +${item.my[st.mythic-1]}%`:'Not started'}</span></div>${stepper(byKey.get(myKey))}${needs?`<small>Next mythic level needs enhancement ${needs[0]} and ${starsWord(Core.gearStars(needs[1]).stars)}${st.level>=needs[0]&&st.promote>=needs[1]?'. You have both':''}.</small>`:''}</section>`:''}
-      ${promotable?`<section><div class="p-gear-row"><h5>Promotion stats</h5>${next?'<span>Now → next piece</span>':''}</div>${statTable([['Max enhancement',String(st.maxEnhance),next?String(next.maxEnhance):'',next&&next.maxEnhance>st.maxEnhance],...statRows(st.promo,next?.promo),...fxRows(st.effects,next?.effects)],!!next)}</section>`:''}
+      ${promotable?`<section><div class="p-gear-row"><h5>Promotion stats</h5>${next?'<span>Now → next piece</span>':''}</div>${statTable([['Max enhancement',String(st.maxEnhance),next&&next.maxEnhance>st.maxEnhance?String(next.maxEnhance):'',next&&next.maxEnhance>st.maxEnhance],...statRows(st.promo,next?.promo),...fxRows(st.effects,next?.effects)],!!next)}</section>`:''}
       <section><div class="p-gear-row"><h5>${promotable?'Enhancement stats':'Item stats'}</h5></div>${statTable(statRows(st.enhance),false)||'<small>No stats at this level.</small>'}</section>
       ${promoCost||enCost?`<section class="p-gear-cost">${promoCost?`<div><span>Next promotion piece</span><strong>${esc(promoCost)}</strong></div>`:''}${enCost?`<div><span>Next enhancement level</span><strong>${esc(enCost)}</strong></div>`:''}</section>`:''}
     </article>`;
@@ -620,7 +620,7 @@
       root=el; const ticket=++mountId; document.title='POW Planner | POW 713';
       root.classList.add('pow-planner');root.innerHTML='<p role="status">Loading your planner…</p>';
       try {
-        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-2`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
+        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-3`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
         if(ticket!==mountId || !el.isConnected)return;
         load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
         el.addEventListener('input',e=>{if(e.target.hasAttribute('data-search')){query=e.target.value;el.querySelector('[data-rows]').innerHTML=rows();}});
