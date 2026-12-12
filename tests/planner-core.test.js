@@ -321,5 +321,18 @@ test('exclusive weapon matches the game (Ms. Wrecker at 2 stars and 1 piece)', f
   assert.strictEqual(C.exclusiveState(h.ex, 0).next.extra[0].value, h.ex.starX['35012'][0]);
 });
 
+test('an old save keeps every known entry when one entry no longer fits', function () {
+  var max = {'r:a:1': 10, 'h:alma:level': 175, 'v:level': 350};
+  var r = C.cleanLevels({'r:a:1': 4, 'h:alma:level': 160, 'gone:item': 3, 'v:level': 400, 'r:a:1x': 'bad'}, function (k) { return max[k]; });
+  assert.deepStrictEqual(r.out, {'r:a:1': 4, 'h:alma:level': 160, 'v:level': 350});
+  assert.strictEqual(r.dropped, 2);
+  assert.strictEqual(r.clamped, 1);
+  var neg = C.cleanLevels({'r:a:1': -2, 'h:alma:level': 12.6}, function (k) { return max[k]; });
+  assert.deepStrictEqual(neg.out, {'r:a:1': 0, 'h:alma:level': 13});
+  assert.strictEqual(neg.clamped, 2);
+  assert.deepStrictEqual(C.cleanLevels(undefined, function () { return 1; }), {out: {}, dropped: 0, clamped: 0});
+  assert.strictEqual(C.cleanLevels('junk', function () { return 1; }).dropped, 1);
+});
+
 console.log('\n' + passed + ' passed, ' + failures + ' failed');
 process.exit(failures ? 1 : 0);

@@ -267,5 +267,19 @@
     return {type: type, level: Math.min.apply(null, items.map(function (x) { return x.rank || 0; }))};
   }
 
-  return {formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearMax, gearUnlock, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet, moduleStats, pluginPower, exclusiveState, exclusiveShards};
+  // Old saves: keep every entry the planner still knows, pull out-of-range levels back into range and
+  // leave out only what it can't use, so one stale entry never throws away a whole save.
+  function cleanLevels(obj, maxOf) {
+    var out = {}, dropped = 0, clamped = 0;
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {out: out, dropped: obj === undefined ? 0 : 1, clamped: 0};
+    Object.keys(obj).forEach(function (key) {
+      var max = maxOf(key), v = obj[key];
+      if (typeof max !== 'number' || typeof v !== 'number' || !isFinite(v)) { dropped++; return; }
+      var w = Math.min(max, Math.max(0, Math.round(v)));
+      if (w !== v) clamped++;
+      out[key] = w;
+    });
+    return {out: out, dropped: dropped, clamped: clamped};
+  }
+  return {formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearMax, gearUnlock, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet, moduleStats, pluginPower, exclusiveState, exclusiveShards, cleanLevels};
 });

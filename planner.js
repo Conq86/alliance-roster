@@ -10,7 +10,7 @@
   const clone = o => JSON.parse(JSON.stringify(o));
   const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const fresh = () => ({version: 3, settings: {}, squads: emptySquads(), current: {}, inventory: {}, plans: [{id: uid(), name: 'My next upgrades', targets: {}}], selected: null});
-  let data, loading, entries = [], byKey = new Map(), store, root, section = 'research', tree = null, query = '', changedOnly = false, message = '', storageProblem = '', undo;
+  let data, loading, entries = [], byKey = new Map(), store, root, section = 'research', tree = null, query = '', changedOnly = false, message = '', storageProblem = '', loadNote = '', oldSave = '', undo;
   let combatData, extras, engine;
   let mountId = 0, heroData, art, mode = 'progress', faction = '', rosterOnly = false, tableView = false, hideMax = false, zoom = 1, selectedSquad = 0, battleMode = 'field';
   let heroSeen = null;
@@ -172,47 +172,87 @@
     for(const p of PARTS)resources['part-'+p.id]=`Lv.1 ${p.name} modules`;resources['plugin-exp']='Tactical Plugin EXP';resources['common-plugin-material']='Common plugin materials';resources['advanced-plugin-material']='Advanced plugin materials';for(const c of combatData.chips)resources['plugin-copy-'+c.id]=c.name+' copies';
     byKey = new Map(entries.map(e => [e.key, e]));
   }
-  function validate(raw) {
-    if (!raw || ![1,2,3].includes(raw.version) || !Array.isArray(raw.plans) || raw.plans.length < 1 || raw.plans.length > 30) throw Error('This is not a POW Planner backup (1–30 plans required).');
+  // Strict for nothing but the file's shape. With a report, an entry this version can't use is left out
+  // (or pulled back into range) and counted, instead of throwing the whole save away.
+  function validate(raw, report) {
+    const loose=!!report, bad=msg=>{if(!loose)throw Error(msg);report.skipped++;};
+    if (!raw || typeof raw!=='object' || ![1,2,3].includes(raw.version)) throw Error('This is not a POW Planner backup.');
+    if (!Array.isArray(raw.plans) || raw.plans.length < 1 || raw.plans.length > 30) {if(!loose)throw Error('This is not a POW Planner backup (1–30 plans required).');report.skipped++;}
     const levels = obj => {
-      if(raw.version<3){obj={...obj};for(const key of Object.keys(obj)){if(key.endsWith(':stars')){obj[key.replace(/:stars$/,':rank')]=obj[key]*5+1;delete obj[key];}else if(key.endsWith(':skill4'))obj[key]=Math.min(1,obj[key]);else if(key.endsWith(':exclusive'))obj[key]=Math.min(byKey.get(key)?.max||0,obj[key]);}}
-      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw Error('Invalid progress data.');
-      const out = {};
-      for (const [key, value] of Object.entries(obj)) {
-        const e = byKey.get(key);
-        if (!e || !Number.isInteger(value) || value < 0 || value > e.max) throw Error('Unknown item or invalid level in backup.');
-        out[key] = value;
+      if(raw.version<3&&obj&&typeof obj==='object'){obj={...obj};for(const key of Object.keys(obj)){if(key.endsWith(':stars')){obj[key.replace(/:stars$/,':rank')]=obj[key]*5+1;delete obj[key];}else if(key.endsWith(':skill4'))obj[key]=Math.min(1,obj[key]);else if(key.endsWith(':exclusive'))obj[key]=Math.min(byKey.get(key)?.max||0,obj[key]);}}
+      let out = {};
+      if (loose) { const r=Core.cleanLevels(obj,key=>byKey.get(key)?.max); report.skipped+=r.dropped+r.clamped; out=r.out; }
+      else {
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw Error('Invalid progress data.');
+        for (const [key, value] of Object.entries(obj)) {
+          const e = byKey.get(key);
+          if (!e || !Number.isInteger(value) || value < 0 || value > e.max) throw Error('Unknown item or invalid level in backup.');
+          out[key] = value;
+        }
       }
       if(raw.version<3)for(const rawHero of combatData.heroes)for(const slot of ['weapon','helmet','armor','boots'])if(out[heroKey(rawHero.key,slot)]||out[heroKey(rawHero.key,slot+'Promotion')])out[heroKey(rawHero.key,slot+'Quality')]=5;
       for(const rawHero of combatData.heroes){const id=rawHero.key,lv=out[heroKey(id)]||0;if(lv){out[heroKey(id,'rank')]=Math.max(1,out[heroKey(id,'rank')]||0);rawHero.skills.forEach((sk,i)=>{if(lv>=sk.level&&out[heroKey(id,'rank')]>=sk.unlock)out[heroKey(id,'skill'+(i+1))]||=1;});}}
       return out;
     };
-    const out = {version: 3, settings: {}, squads: readSquads(raw.squads), current: levels(raw.current), inventory: {}, plans: [], selected: null};
-    for(const [key,[min,max]] of Object.entries(SETTINGS)){const v=raw.settings?.[key];if(v===undefined)continue;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)throw Error('Invalid planner setting.');out.settings[key]=v;}
+    const squads = value => {try{return readSquads(value);}catch(e){if(!loose)throw e;report.skipped++;return undefined;}};
+    const out = {version: 3, settings: {}, squads: squads(raw.squads)||emptySquads(), current: levels(raw.current), inventory: {}, plans: [], selected: null};
+    for(const [key,[min,max]] of Object.entries(SETTINGS)){const v=raw.settings?.[key];if(v===undefined)continue;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max){bad('Invalid planner setting.');continue;}out.settings[key]=v;}
     const ids = new Set();
-    for (const p of raw.plans) {
-      if (!p || typeof p.id !== 'string' || !/^[\w-]{1,80}$/.test(p.id) || ids.has(p.id) || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 80) throw Error('Invalid or duplicate plan.');
-      ids.add(p.id); out.plans.push({id: p.id, name: p.name.trim(), targets: levels(p.targets), ...(p.squads ? {squads:readSquads(p.squads)} : {})});
+    for (const p of (Array.isArray(raw.plans)?raw.plans:[]).slice(0,30)) {
+      if (!p || typeof p.id !== 'string' || !/^[\w-]{1,80}$/.test(p.id) || ids.has(p.id) || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 80) {bad('Invalid or duplicate plan.');continue;}
+      const ps=p.squads?squads(p.squads):undefined;
+      ids.add(p.id); out.plans.push({id: p.id, name: p.name.trim(), targets: levels(p.targets), ...(ps ? {squads:ps} : {})});
     }
-    if (!raw.inventory || typeof raw.inventory !== 'object' || Array.isArray(raw.inventory)) throw Error('Invalid inventory.');
-    for (const [key, value] of Object.entries(raw.inventory)) {
-      if (!Object.hasOwn(resources, key) || !Number.isSafeInteger(value) || value < 0 || value > 1e15) throw Error('Invalid inventory amount.');
+    if(!out.plans.length)out.plans=fresh().plans;
+    if (!raw.inventory || typeof raw.inventory !== 'object' || Array.isArray(raw.inventory)) bad('Invalid inventory.');
+    else for (const [key, value] of Object.entries(raw.inventory)) {
+      if (!Object.hasOwn(resources, key) || !Number.isSafeInteger(value) || value < 0 || value > 1e15) {bad('Invalid inventory amount.');continue;}
       out.inventory[key] = value;
     }
     out.selected = ids.has(raw.selected) ? raw.selected : out.plans[0].id;
     return out;
   }
+  let persistAsked = false;
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(store)); storageProblem = ''; }
-    catch (_) { storageProblem = 'Device storage is unavailable or full. Changes are kept for this session; export a backup before closing.'; }
+    catch (_) { storageProblem = 'This browser is not saving your changes (private mode, an in-app browser or full storage). They last until you close this page. Export a backup, or use the POW app.'; return; }
+    // Ask the browser to keep this site's data instead of clearing it to free space. Installed apps get this by default.
+    if (!persistAsked && navigator.storage?.persist) { persistAsked = true; navigator.storage.persisted().then(yes => yes || navigator.storage.persist()).catch(() => {}); }
+  }
+  // A copy of the old save stays on this device before anything replaces it. The first copy is kept,
+  // because it is the one that still holds the member's real progress.
+  function keepCopy(suffix, text) {
+    try { if (!localStorage.getItem(KEY + suffix)) localStorage.setItem(KEY + suffix, text); return true; } catch (_) { return false; }
   }
   function load() {
     if (store) return;
     store = fresh(); store.selected = store.plans[0].id;
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); }
+    catch (_) { storageProblem = 'This browser is blocking saved data (private mode or an in-app browser). Changes last until you close this page. Export a backup, or use the POW app.'; return; }
+    if (!saved) return;
+    let raw;
+    try { raw = JSON.parse(saved); } catch (_) { raw = null; }
+    const report = {skipped: 0};
     try {
-      const saved = localStorage.getItem(KEY);
-      if (saved) {const raw=JSON.parse(saved);if(raw.version<3&&!localStorage.getItem(KEY+'.before-v3'))localStorage.setItem(KEY+'.before-v3',saved);store = validate(raw);}
-    } catch (_) { storageProblem = 'Saved data could not be loaded. Your existing save has not been overwritten. Export this session before leaving.'; }
+      if (raw && raw.version < 3) keepCopy('.before-v3', saved);
+      store = validate(raw, report);
+    } catch (_) {
+      oldSave = keepCopy('.unreadable', saved) ? '.unreadable' : '';
+      loadNote = 'Your saved planner could not be read, so it started empty. ' + (oldSave ? 'A copy of the old save is kept on this device.' : 'Export a backup before you leave.');
+      return;
+    }
+    if (report.skipped) {
+      oldSave = keepCopy('.backup', saved) ? '.backup' : '';
+      loadNote = `Your progress loaded. ${report.skipped} old ${report.skipped === 1 ? 'entry was' : 'entries were'} out of range for this version and ${report.skipped === 1 ? 'was' : 'were'} fixed or left out.` + (oldSave ? ' A copy of the old save is kept on this device.' : '');
+      save();
+    }
+  }
+  function downloadOldSave() {
+    let text = null; try { text = localStorage.getItem(KEY + oldSave); } catch (_) {}
+    if (!text) return;
+    const url = URL.createObjectURL(new Blob([text], {type: 'application/json'}));
+    const a = document.createElement('a'); a.href = url; a.download = `pow-planner-old-save-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function checkpoint() { undo = clone(store); }
   function emptyCost() { return {amounts: {}, missing: new Set(), time: 0, baseTime:0, power: 0, timeBy: {research: 0, construction: 0}, jobs: {research: [], construction: []}}; }
@@ -687,9 +727,18 @@
   function render() {
     if(!root?.isConnected)return;
     const tabList=[['research','Research'],['buildings','Buildings'],['heroes','Heroes'],['squads','Squads'],['vehicle','Vehicle'],['seasons','Seasons'],['account','Bonuses'],['plans','Plan totals']];
-    root.innerHTML=`<header class="p-head"><div class="p-brand"><button class="link-button p-backlink" data-go="resources">← Alliance resources</button><h1>Last Z Planner <span>POW 713</span></h1></div><div class="p-head-controls"><div class="p-mode" role="group" aria-label="Editing mode"><button data-mode="progress" aria-pressed="${mode==='progress'}">Progress</button><button data-mode="plan" aria-pressed="${mode==='plan'}">Plan</button></div><label class="p-plan-select"><span>Plan</span><select data-action="select" aria-label="Saved plan">${store.plans.map(p=>`<option value="${esc(p.id)}" ${p.id===plan().id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><button class="p-icon-button" data-action="undo" ${undo?'':'disabled'} aria-label="Undo or redo the last change" title="Undo / redo">↶</button></div></header><div class="p-tabs" role="navigation" aria-label="Planner sections">${tabList.map(([k,label])=>`<button data-section="${k}" aria-pressed="${section===k||(k==='vehicle'&&section==='mods')}">${label}</button>`).join('')}</div><p class="p-modeline ${mode}">${mode==='progress'?'<strong>Progress</strong> Record what you have finished in the game.':'<strong>Plan</strong> Set the levels you want next. Totals show in Plan totals.'}</p><div role="status" aria-live="polite">${message?`<p class="planner-notice">${esc(message)}</p>`:''}${storageProblem?`<p class="planner-notice">${esc(storageProblem)}</p>`:''}</div>${!['squads','plans','vehicle'].includes(section)?`<div class="p-tools p-search">${`<input aria-label="Search planner" type="search" data-search value="${esc(query)}" placeholder="Search ${section==='mods'?'modifications':section==='account'?'bonuses':section}">${['buildings','mods'].includes(section)?`<label><input type="checkbox" data-hide-max ${hideMax?'checked':''}> Hide maxed</label>`:''}`}</div>`:''}${ribbon()}<section class="planner-main" aria-label="${title(section)}"><div data-rows>${rows()}</div></section><details class="p-footer"><summary>Saved plans, backups & data sources</summary><p>Progress is shared across plans. Plan changes stay separate until applied. Saved on this device; export a backup to transfer between desktop and phone.</p><div class="p-tools"><button data-action="new">New plan</button><button data-action="rename">Rename plan</button><button data-action="delete" ${store.plans.length<2?'disabled':''}>Delete plan</button><button data-action="export">Export backup</button><button data-action="import">Import backup</button><input type="file" data-import accept="application/json,.json" aria-label="Import planner backup" hidden></div><p>Independent POW implementation with its own code and design. Research, building and vehicle tables come from <a href="https://lastztools.xd3v3lop3rx.dev/" target="_blank" rel="noopener">Last Z Tools</a> (Wild Hoggs / in-game sources). Hero, combat, season and vehicle-rank numbers and the game artwork were read from the public <a href="https://lastz.stresswar.com/" target="_blank" rel="noopener">StressWar</a> planner. Snapshot ${esc(data.captured_date)}. Sources are listed in data/planner/SOURCES.md.</p><p>Coverage: 21 research trees with unlock gates, buildings, 36 heroes with ranks, skills, outfits and equipment, squad power, vehicle levels with modifier rank, Mia and Super Upgrade, modifications, Tactical Plugins, Moonlit cards, season buildings and mastery, account bonuses and decorations. Squad numbers are power comparisons, not battle predictions. Shop and outfit prices vary, so they are left out of budgets.</p></details>`;
+    root.innerHTML=`<header class="p-head"><div class="p-brand"><button class="link-button p-backlink" data-go="resources">← Alliance resources</button><h1>Last Z Planner <span>POW 713</span></h1></div><div class="p-head-controls"><div class="p-mode" role="group" aria-label="Editing mode"><button data-mode="progress" aria-pressed="${mode==='progress'}">Progress</button><button data-mode="plan" aria-pressed="${mode==='plan'}">Plan</button></div><label class="p-plan-select"><span>Plan</span><select data-action="select" aria-label="Saved plan">${store.plans.map(p=>`<option value="${esc(p.id)}" ${p.id===plan().id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><button class="p-icon-button" data-action="undo" ${undo?'':'disabled'} aria-label="Undo or redo the last change" title="Undo / redo">↶</button></div></header><div class="p-tabs" role="navigation" aria-label="Planner sections">${tabList.map(([k,label])=>`<button data-section="${k}" aria-pressed="${section===k||(k==='vehicle'&&section==='mods')}">${label}</button>`).join('')}</div><p class="p-modeline ${mode}">${mode==='progress'?'<strong>Progress</strong> Record what you have finished in the game.':'<strong>Plan</strong> Set the levels you want next. Totals show in Plan totals.'}</p><div role="status" aria-live="polite">${message?`<p class="planner-notice">${esc(message)}</p>`:''}${storageProblem?`<p class="planner-notice">${esc(storageProblem)}</p>`:''}${loadNote?`<p class="planner-notice">${esc(loadNote)} ${oldSave?'<button class="link-button" data-action="oldsave">Download the old save</button>':''} <button class="link-button" data-action="dismiss-note">OK</button></p>`:''}</div>${appStrip()}${!['squads','plans','vehicle'].includes(section)?`<div class="p-tools p-search">${`<input aria-label="Search planner" type="search" data-search value="${esc(query)}" placeholder="Search ${section==='mods'?'modifications':section==='account'?'bonuses':section}">${['buildings','mods'].includes(section)?`<label><input type="checkbox" data-hide-max ${hideMax?'checked':''}> Hide maxed</label>`:''}`}</div>`:''}${ribbon()}<section class="planner-main" aria-label="${title(section)}"><div data-rows>${rows()}</div></section><details class="p-footer"><summary>Saved plans, backups & data sources</summary><p>Progress is shared across plans. Plan changes stay separate until applied. Saved on this device; export a backup to transfer between desktop and phone.</p><div class="p-tools"><button data-action="new">New plan</button><button data-action="rename">Rename plan</button><button data-action="delete" ${store.plans.length<2?'disabled':''}>Delete plan</button><button data-action="export">Export backup</button><button data-action="import">Import backup</button><input type="file" data-import accept="application/json,.json" aria-label="Import planner backup" hidden></div><p>Independent POW implementation with its own code and design. Research, building and vehicle tables come from <a href="https://lastztools.xd3v3lop3rx.dev/" target="_blank" rel="noopener">Last Z Tools</a> (Wild Hoggs / in-game sources). Hero, combat, season and vehicle-rank numbers and the game artwork were read from the public <a href="https://lastz.stresswar.com/" target="_blank" rel="noopener">StressWar</a> planner. Snapshot ${esc(data.captured_date)}. Sources are listed in data/planner/SOURCES.md.</p><p>Coverage: 21 research trees with unlock gates, buildings, 36 heroes with ranks, skills, outfits and equipment, squad power, vehicle levels with modifier rank, Mia and Super Upgrade, modifications, Tactical Plugins, Moonlit cards, season buildings and mastery, account bonuses and decorations. Squad numbers are power comparisons, not battle predictions. Shop and outfit prices vary, so they are left out of budgets.</p></details>`;
     const tabs=root.querySelector('.p-tabs'),active=tabs.querySelector('[aria-pressed="true"]');if(active)tabs.scrollLeft=active.offsetLeft-tabs.offsetLeft-(tabs.clientWidth-active.offsetWidth)/2;
     const chain=root.querySelector('[data-mod-chain]'),node=chain?.querySelector('.selected');if(node)chain.scrollLeft=node.offsetLeft-chain.offsetLeft-(chain.clientWidth-node.offsetWidth)/2;
+  }
+  // Members who use the site in a browser lose progress when the browser clears it (iPhone Safari after a
+  // week unused, in-app browsers from chat links, private mode). The installed app keeps it.
+  const STRIP_KEY = 'pow713.appstrip.hidden';
+  function appStrip() {
+    const A = window.POWApp; if (!A || A.installed()) return '';
+    let hidden = 0; try { hidden = Number(localStorage.getItem(STRIP_KEY)) || 0; } catch (_) {}
+    const inApp = A.inApp(); if (!inApp && Date.now() - hidden < 7 * 864e5) return '';
+    return `<div class="p-appstrip${inApp?' warn':''}" role="note"><p>${inApp?'<strong>This in-app browser may not keep your progress.</strong> Open the site in Chrome or Safari, or get the POW app.':'<strong>Your progress is saved in this browser only.</strong> Browsers can clear it. Get the POW app or export a backup to keep it safe.'}</p><div class="p-appstrip-actions"><button class="btn primary" data-appinstall>Get the app</button><button class="btn" data-action="export">Export backup</button>${inApp?'':'<button class="link-button" data-action="hide-appstrip" aria-label="Hide this for a week">Not now</button>'}</div></div>`;
   }
   function exportBackup() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(store,null,2)], {type:'application/json'}));
@@ -751,6 +800,9 @@
     if(action==='mods-upto'){const nodes=data.vehicle_modifications.nodes,stop=nodes.findIndex(n=>n.node===Number(b.dataset.node));checkpoint();const side=mode==='progress'?store.current:plan().targets;for(const n of nodes.slice(0,stop))side['m:'+n.node]=n.maxLevel;if(value('v:level')<nodes[stop].needCarLevel)message=`Earlier modifications marked done. ${nodes[stop].name} needs vehicle Lv.${nodes[stop].needCarLevel}.`;save();render();return;}
     if(action==='squad-clear'){checkpoint();editableSquads()[selectedSquad].slots.fill(null);save();render();return;}
     if (action === 'export') return exportBackup();
+    if (action === 'oldsave') return downloadOldSave();
+    if (action === 'dismiss-note') { loadNote = ''; render(); return; }
+    if (action === 'hide-appstrip') { try { localStorage.setItem(STRIP_KEY, String(Date.now())); } catch (_) {} render(); return; }
     if (action === 'import') { root.querySelector('[data-import]').click(); return; }
     if (action === 'requirements') return includeRequirements();
     if (action === 'undo' && undo) { const old=clone(store); store=undo; undo=old; save(); message='Previous edit restored. Undo again to redo.'; render(); return; }
@@ -793,9 +845,9 @@
     else if (input.hasAttribute('data-import') && input.files[0]) {
       const file=input.files[0];try {
         if(file.size>2000000)throw Error('Backup must be smaller than 2 MB.');
-        const restored=validate(JSON.parse(await file.text()));
+        let parsed;try{parsed=JSON.parse(await file.text());}catch(_){throw Error('This file is not a POW Planner backup.');}const report={skipped:0},restored=validate(parsed,report);
         if(!await ask('Replace progress, plans and inventory on this device with this backup? Export first if you want to keep the existing data.'))return;
-        checkpoint();store=restored;save();message='Backup imported.';render();
+        checkpoint();store=restored;save();message=report.skipped?`Backup imported. ${report.skipped} ${report.skipped===1?'entry was':'entries were'} out of range for this version and ${report.skipped===1?'was':'were'} fixed or left out.`:'Backup imported.';render();
       }catch(e){message=`Import stopped: ${e.message}`;render();}
     }
   }
@@ -804,7 +856,7 @@
       root=el; const ticket=++mountId; document.title='POW Planner | POW 713';
       root.classList.add('pow-planner');root.innerHTML='<p role="status">Loading your planner…</p>';
       try {
-        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-10`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
+        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-11`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
         if(ticket!==mountId || !el.isConnected)return;
         load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
         el.addEventListener('input',e=>{if(e.target.hasAttribute('data-search')){query=e.target.value;el.querySelector('[data-rows]').innerHTML=rows();}});

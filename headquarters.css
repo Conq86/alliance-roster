@@ -24,3 +24,17 @@ body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 #submitHub{max-width:700px;margin:auto;padding:28px 20px}.submit-field{display:block;margin:18px 0}.submit-field input,.submit-field textarea{display:block;width:100%;margin-top:7px}.submit-type{border:1px solid #34414d;border-radius:8px;padding:15px}.submit-choice{display:inline-flex;align-items:center;gap:6px;margin-right:12px}.submit-choice input{width:auto;min-height:20px}.hp{position:absolute;left:-9999px}#submitBtn{min-height:44px;background:#b0e76b;color:#14200c;border-radius:8px;padding:12px 20px}.submit-status{padding:15px;border:1px solid #485d3c}textarea{background:#0b111a;color:#eef2f6;border:1px solid #31404e;border-radius:8px;padding:12px}audio,video{max-width:100%}
 
 .growth-history>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #29333e;font-size:13px}.growth-history span{color:#9aabba}
+
+/* POW 713 app install */
+.get-app{min-height:38px;padding:7px 14px;margin-left:6px;white-space:nowrap}
+.app-panel{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:18px;border-color:#3b5130;background:linear-gradient(120deg,#16241a,#101720)}
+.app-panel p{margin-bottom:0}
+.app-panel .btn{flex:none}
+.mobile-links .menu-app{color:#14200c;background:#b0e76b;font-weight:700}
+.app-dialog h2{font-size:21px;margin:0 0 12px}
+.app-dialog ol{margin:0 0 14px;padding-left:22px;line-height:1.7;font-size:14px}
+.app-dialog li{margin-bottom:6px}
+.app-dialog p{font-size:14px;color:#c4cfda;margin:0 0 12px}
+.app-dialog .app-note{font-size:13px;color:#9fb0c1;border-left:2px solid #7ea34e;padding-left:10px}
+.app-dialog .row{margin-top:16px}
+@container (max-width:700px){.get-app{display:none}.app-panel{flex-direction:column;align-items:stretch}.app-panel .btn{width:100%}}

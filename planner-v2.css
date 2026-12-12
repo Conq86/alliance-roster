@@ -550,3 +550,11 @@
   .pow-planner .p-part-detail header>div:nth-child(2){flex:1 1 calc(100% - 72px)}
   .pow-planner .p-part-detail header .p-gear-power{flex:1 1 auto;text-align:left}
 }
+/* App and backup reminder: browsers can clear saved progress, the installed app keeps it */
+.pow-planner .p-appstrip{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;padding:10px 14px;border:1px solid #3b5130;border-radius:10px;background:#14201a}
+.pow-planner .p-appstrip.warn{border-color:#8a6a2a;background:#2a2312}
+.pow-planner .p-appstrip p{margin:0;font-size:13px;line-height:1.5;color:#c7d3cf}
+.pow-planner .p-appstrip strong{color:#eef5e6}
+.pow-planner .p-appstrip-actions{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
+.pow-planner .p-appstrip-actions .btn{min-height:40px;padding:8px 12px}
+@media(max-width:700px){.pow-planner .p-appstrip{flex-direction:column;align-items:stretch}.pow-planner .p-appstrip-actions .btn{flex:1}}
