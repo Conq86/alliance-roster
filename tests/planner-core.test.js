@@ -167,5 +167,65 @@ test('hero power from equipment matches the gear helper', function () {
   assert.strictEqual(over.power, capped.power, 'engine must not count enhancement above the cap');
 });
 
+var MASTER = up.ranks.findIndex(function (r) { return r.name === 'Master Modifier'; });
+
+test('vehicle Upgrade screen matches the game at level 184, Master Modifier', function () {
+  // Game: Lv.184, ATK and DEF 7080 -> 7200, Upgrade costs 4.4K blueprints.
+  assert.deepStrictEqual(combat.vehicle.levels[184], [7080, 7080]);
+  assert.deepStrictEqual(combat.vehicle.levels[185], [7200, 7200]);
+  var n = C.vehicleNext(up, {level: 184, rank: MASTER});
+  assert.strictEqual(n.perUpgrade, 4470);
+  assert.strictEqual(n.expPer, 270);
+  assert.strictEqual(n.upgrades, 19);
+  assert.strictEqual(n.blueprints, 19 * 4470);
+  assert.strictEqual(C.vehicleNext(up, {level: 350}).max, true);
+});
+
+test('Destroyer modification matches the game (6/10, Lv.145, DEF 90 -> 105, 149 wrenches)', function () {
+  var node = ref.vehicle_modifications.nodes.find(function (n) { return n.name === 'Destroyer'; });
+  var mod = combat.vehicle.mods.find(function (m) { return m.id === 'destroyer-145'; });
+  assert.strictEqual(node.needCarLevel, 145);
+  assert.strictEqual(node.perLevelWrench, 149);
+  assert.strictEqual(mod.v[5][1], 90);
+  assert.strictEqual(mod.v[6][1], 105);
+  var rewards = C.phaseRewards(mod.st, 6);
+  assert.deepStrictEqual(rewards.map(function (r) { return [r.phase, r.gain, r.done]; }),
+    [[3, 0.4, true], [5, 0.4, true], [8, 0.4, false], [10, 4, false]]);
+  assert.strictEqual(combat.effectNames[rewards[0].id][0], 'Troop HP');
+});
+
+test('modification chain: done, current, locked in game order', function () {
+  var nodes = [{maxLevel: 1}, {maxLevel: 10, needCarLevel: 145}, {maxLevel: 1}];
+  var lv = [1, 6, 0];
+  var c = C.modChain(nodes, function (n) { return lv[nodes.indexOf(n)]; }, 184);
+  assert.strictEqual(c.current, 1);
+  assert.deepStrictEqual(c.states, ['done', 'current', 'locked']);
+  assert.strictEqual(c.blocked, false);
+  assert.strictEqual(C.modChain(nodes, function (n) { return lv[nodes.indexOf(n)]; }, 140).blocked, true);
+  assert.strictEqual(C.modChain(nodes, function (n) { return n.maxLevel; }, 0).current, -1);
+});
+
+test('exterior module EXP matches the game (Lv.8 needs 21,870) and costs count in Lv.1 modules', function () {
+  var parts = up.parts;
+  var s = C.partState(parts, 8, 14475);
+  assert.strictEqual(s.need, 21870);
+  assert.strictEqual(s.pct, 66);
+  assert.strictEqual(s.milestones, 2);
+  assert.strictEqual(C.partState(parts, 7, 500).barOpen, false);
+  assert.strictEqual(C.partState(parts, 15, 0).max, 15);
+  assert.strictEqual(C.partCost(parts, 0, 1).parts, 1);
+  assert.strictEqual(C.partCost(parts, 0, 2).parts, 3);
+  assert.strictEqual(C.partCost(parts, 0, 3).parts, 9);
+  assert.strictEqual(C.partCost(parts, 0, 15).parts, 236196);
+  // EXP already in the bar comes off the bill.
+  assert.strictEqual(C.partCost(parts, 8, 9, 14475).exp, 21870 - 14475);
+});
+
+test('plugin formation: four of one faction, set level is the lowest star', function () {
+  assert.deepStrictEqual(C.formationSet([{type: 2, rank: 2}, {type: 2, rank: 2}, {type: 2, rank: 1}, {type: 2, rank: 1}]), {type: 2, level: 1});
+  assert.deepStrictEqual(C.formationSet([{type: 2, rank: 2}, {type: 1, rank: 2}, {type: 2, rank: 1}, {type: 2, rank: 1}]), {type: 0, level: 0});
+  assert.deepStrictEqual(C.formationSet([{type: 2, rank: 2}, null, {type: 2, rank: 1}, {type: 2, rank: 1}]), {type: 0, level: 0});
+});
+
 console.log('\n' + passed + ' passed, ' + failures + ' failed');
 process.exit(failures ? 1 : 0);

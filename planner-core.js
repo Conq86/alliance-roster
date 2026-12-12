@@ -137,5 +137,69 @@
       stats: enhance.map(function (n, i) { return n + promo[i]; }), effects: effects, clamped: level > en};
   }
 
-  return {formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearState};
+  /* Vehicle Upgrade screen: what one press of Upgrade costs and how many presses the next level takes.
+     Checked against the game: level 184 at Master Modifier costs 4,470 blueprints a press (shown as 4.4K). */
+  function vehicleNext(upgrade, opts) {
+    var level = Math.max(0, Math.floor(opts.level) || 0), max = upgrade.levels.length;
+    if (level >= max) return {max: true, level: level};
+    var rank = upgrade.ranks[Math.max(0, Math.min(upgrade.ranks.length - 1, opts.rank || 0))] || {};
+    var perUpgrade = Math.floor(upgrade.levels[level][1] * (1 - clampPct(rank.blueprint) / 100));
+    var expPer = upgrade.addExp * (1 + ((rank.expBonus || 0) + (opts.mia || 0)) / 100);
+    var run = vehicleUpgrade(upgrade, {from: level, to: level + 1, rank: opts.rank, mia: opts.mia});
+    return {max: false, level: level, perUpgrade: perUpgrade, expPer: Math.round(expPer * 10) / 10, levelExp: upgrade.levels[level][0], upgrades: run.upgrades, blueprints: run.blueprints};
+  }
+
+  /* Modification chain in game order. Everything before the first unfinished node is done, that node is
+     the current one, and the rest stay locked until it is finished. */
+  function modChain(nodes, levelOf, vehicleLevel) {
+    var cur = -1;
+    for (var i = 0; i < nodes.length; i++) if ((levelOf(nodes[i]) || 0) < nodes[i].maxLevel) { cur = i; break; }
+    return {current: cur, states: nodes.map(function (n, i) {
+      return cur < 0 || i < cur ? 'done' : i === cur ? 'current' : 'locked';
+    }), blocked: cur >= 0 && (nodes[cur].needCarLevel || 0) > (vehicleLevel || 0)};
+  }
+
+  /* Phase rewards of a modification. Effect tables hold the running total after each phase, so a reward
+     is any phase where the total goes up. Destroyer: Troop HP +0.4% at phases 3, 5 and 8, +4% at 10. */
+  function phaseRewards(st, done) {
+    var out = [];
+    Object.keys(st || {}).forEach(function (id) {
+      var v = st[id] || [];
+      for (var p = 1; p <= v.length; p++) {
+        var gain = Math.round(((v[p - 1] || 0) - (p > 1 ? v[p - 2] || 0 : 0)) * 1e4) / 1e4;
+        if (gain > 0) out.push({phase: p, id: id, gain: gain, done: p <= (done || 0)});
+      }
+    });
+    return out.sort(function (a, b) { return a.phase - b.phase; });
+  }
+
+  /* Exterior modules. parts.pool[L-1] is the EXP from level L to L+1, parts.worth[L-1] the EXP a level-L
+     module holds, and a Lv.1 module is worth parts.worth[0]. The EXP bar opens at Lv.8 and its stats grow at
+     25, 50, 75 and 100%. Checked against the game: Lv.8 needs 21,870 EXP for Lv.9. */
+  function partWorth(parts, level) { return level > 0 ? parts.worth[Math.min(level, parts.worth.length) - 1] : 0; }
+  function partState(parts, level, exp) {
+    var max = parts.pool.length + 1, lv = Math.max(0, Math.min(max, Math.floor(level) || 0));
+    var need = lv >= max ? 0 : lv === 0 ? parts.worth[0] : parts.pool[lv - 1];
+    var open = lv >= 8 && lv < max, have = open ? Math.max(0, Math.min(need - 1, Math.floor(exp) || 0)) : 0;
+    var pct = lv >= max ? 100 : need ? Math.floor(have / need * 100) : 0;
+    return {level: lv, max: max, need: need, exp: have, pct: pct, milestones: open ? Math.floor(pct / 25) : 0, barOpen: open};
+  }
+  function partCost(parts, from, to, exp) {
+    var max = parts.pool.length + 1, a = Math.max(0, Math.min(max, from || 0)), b = Math.max(0, Math.min(max, to || 0));
+    if (b <= a) return {exp: 0, parts: 0};
+    var need = partWorth(parts, b) - partWorth(parts, a) - partState(parts, a, exp).exp;
+    return {exp: Math.max(0, need), parts: Math.ceil(Math.max(0, need) / parts.worth[0])};
+  }
+
+  /* Tactical Plugin formation: four plugins of one faction make a set, and the set level is the lowest
+     star among them. list items are {type, rank} or null for an empty slot. */
+  function formationSet(list) {
+    var items = list || [];
+    if (items.length !== 4 || items.some(function (x) { return !x || !x.type; })) return {type: 0, level: 0};
+    var type = items[0].type;
+    if (items.some(function (x) { return x.type !== type; })) return {type: 0, level: 0};
+    return {type: type, level: Math.min.apply(null, items.map(function (x) { return x.rank || 0; }))};
+  }
+
+  return {formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet};
 });
