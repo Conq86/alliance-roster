@@ -499,7 +499,11 @@
 .pow-planner .p-plugin-body .p-now-next{font-size:13px}
 .pow-planner .p-step-cost{line-height:1.35}
 @media(max-width:700px){
-  .pow-planner .p-veh-head{grid-template-columns:1fr 1fr;padding:12px}
+  .pow-planner .p-veh-head{grid-template-columns:1fr;gap:10px;padding:12px}
+  .pow-planner .p-veh-rank>span:last-child{flex:1;min-width:0}
+  .pow-planner .p-veh-rank select{width:100%}
+  .pow-planner .p-veh-adds{flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:12px;padding-top:8px;border-top:1px solid var(--p-line)}
+  .pow-planner .p-veh-adds small{flex-basis:100%}
   .pow-planner .p-veh-power{grid-column:1/-1;order:-1}
   .pow-planner .p-veh-power strong{font-size:26px}
   .pow-planner .p-veh-tabs button{font-size:11px;min-height:58px}
