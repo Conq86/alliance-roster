@@ -174,6 +174,17 @@
   function timerSettings(){const field=([key,label,hint])=>{const [min,max]=SETTINGS[key];return `<label>${label}<input type="number" inputmode="decimal" data-timer="${key}" min="${min}" max="${max}" step="${key.endsWith('Queues')?1:'any'}" value="${setting(key)}">${hint?`<small>${hint}</small>`:''}</label>`;};
     return `<details class="p-timer-settings" data-keep="timers"><summary>Speed, free timers, queues & cost reductions</summary><p>Enter your combined bonuses from the game. Bonuses apply to every level separately, the same way the game does it.</p><h4>Research</h4><div class="p-detail-grid">${[['researchSpeed','Research speed %'],['freeResearch','Free research minutes'],['researchQueues','Research queues','2 once Lab No.2 is built'],['badgeDiscount','Badge cost reduction %'],['researchDiscount','Research resource reduction %']].map(field).join('')}</div><h4>Construction</h4><div class="p-detail-grid">${[['constructionSpeed','Construction speed %'],['seasonSpeed','Extra season building speed %'],['freeConstruction','Free construction minutes'],['constructionQueues','Construction queues'],['constructionDiscount','Construction resource reduction %']].map(field).join('')}</div><button class="btn primary" data-action="timers-save">Apply settings</button></details>`;}
 
+  // Alliance Tech: the game's Combat tab order (Rider, Shooter, Assaulter in each row) and POW's shared levels.
+  function allianceOrder(){
+    const rows=extras.alliance?.rows||[],at=new Map();rows.forEach((r,i)=>r.ids.forEach((id,j)=>at.set(id,{i,j,label:r.label})));
+    return {order:e=>{const p=at.get(e.raw.id);return p?p.i*10+p.j:999;},label:e=>at.get(e.raw.id)?.label||''};
+  }
+  const allianceDay=()=>new Date((extras.alliance?.asOf||'')+'T12:00:00').toLocaleDateString('en',{month:'short',day:'numeric'});
+  function allianceIntro(){
+    const a=extras.alliance;if(!a)return '';
+    const day=allianceDay();
+    return `<div class="p-alliance-intro"><p class="p-note">Alliance Tech adds troop ATK and DEF to squad power for the troop type each squad uses. It does not change hero power, the same as the game's hero power screen. Speed, tent, Develop and Dominator techs are not counted, because the game data has no numbers for them yet.</p><button class="btn" data-action="alliance-pow">Use POW's levels (${esc(day)})</button></div>`;
+  }
   function accountView(){
     const seasonNames={0:'Pre-season',1:'S1 · Clash of Thrones',3:'S2 · Everfrost Era',4:'S3 · Dinosaur Origin',5:'S4 · Moonlit Elegy'},season=value('cfg:season');
     let html=section==='seasons'?`<div class="p-tools"><label>Server 713 season<select data-level="cfg:season" data-side="${mode==='plan'?'target':'current'}">${Object.entries(seasonNames).map(([id,label])=>`<option value="${id}" ${season===Number(id)?'selected':''}>${label}</option>`).join('')}</select></label></div><p class="p-note">Season building bonuses apply to field squads for the selected season. Arena and truck calculations exclude them. Season progress stays saved when you switch seasons.</p>`:timerSettings();
@@ -181,7 +192,8 @@
     const list=entries.filter(e=>e.kind===section&&e.name.toLowerCase().includes(query.toLowerCase())&&(!hideMax||value(e.key)<e.max));
     const groups=section==='seasons'?['season','support','combat']:combatData.sources.map(s=>s.key).filter(k=>!['formation','season'].includes(k)).concat('decor');
     for(const group of groups){const items=list.filter(e=>e.group===group&&(!e.raw.season||section!=='seasons'||e.raw.season===season));if(!items.length)continue;
-      html+=`<details class="p-bonus-group" data-keep="bonus:${esc(group)}" ${group==='season'||group==='alliance'?'open':''}><summary>${esc(combatData.sources.find(s=>s.key===group)?.name||({support:'Support mastery',combat:'Combat mastery',decor:'Decorations'}[group]))} <span>${items.filter(e=>value(e.key)).length} / ${items.length}</span></summary><div class="p-building-grid">${items.map(e=>`<article class="p-building p-bonus"><div><h3>${esc(e.name)}</h3>${e.tier?`<small>Mastery level ${e.tier}</small>`:''}${stepper(e)}<p>${e.raw.description?esc(e.raw.description.replace(/###|% when/g,m=>m==='###'?(e.raw.values[value(e.key)-1]||'0'):m)):Object.entries(e.raw.fx||{}).map(([id,values])=>`${esc(combatData.effectNames[id]?.[0]||id)} +${values[value(e.key)-1]||0}${combatData.effectNames[id]?.[1]?'%':''}`).join(' · ')}</p>${group==='season'?`<button data-detail="${e.key}">Upgrade costs & timers</button><small>${duration(costs(e,value(e.key),e.max).time)} to max</small>`:''}</div></article>`).join('')}</div></details>`;
+      const ally=group==='alliance'?allianceOrder():null;if(ally)items.sort((x,y)=>ally.order(x)-ally.order(y));
+      html+=`<details class="p-bonus-group" data-keep="bonus:${esc(group)}" ${group==='season'||group==='alliance'?'open':''}><summary>${esc(combatData.sources.find(s=>s.key===group)?.name||({support:'Support mastery',combat:'Combat mastery',decor:'Decorations'}[group]))} <span>${items.filter(e=>value(e.key)).length} / ${items.length}</span></summary>${ally?allianceIntro():''}<div class="p-building-grid">${items.map(e=>`<article class="p-building p-bonus"><div><h3>${esc(e.name)}</h3>${e.tier?`<small>Mastery level ${e.tier}</small>`:''}${ally?`<small>${esc(ally.label(e))}</small>`:''}${stepper(e)}<p>${e.raw.description?esc(e.raw.description.replace(/###|% when/g,m=>m==='###'?(e.raw.values[value(e.key)-1]||'0'):m)):Object.entries(e.raw.fx||{}).map(([id,values])=>`${esc(combatData.effectNames[id]?.[0]||id)} +${values[value(e.key)-1]||0}${combatData.effectNames[id]?.[1]?'%':''}`).join(' · ')}</p>${group==='season'?`<button data-detail="${e.key}">Upgrade costs & timers</button><small>${duration(costs(e,value(e.key),e.max).time)} to max</small>`:''}</div></article>`).join('')}</div></details>`;
     }return html;
   }
   function catalogue() {
@@ -902,6 +914,7 @@
       checkpoint();for(const e of entries.filter(e=>e.group===tree))(mode==='progress'?store.current:plan().targets)[e.key]=action==='tree-complete'?e.max:mode==='plan'?current(e.key):0;save();render();return;
     }
     if(action==='mods-upto'){const nodes=data.vehicle_modifications.nodes,stop=nodes.findIndex(n=>n.node===Number(b.dataset.node));checkpoint();const side=mode==='progress'?store.current:plan().targets;for(const n of nodes.slice(0,stop))side['m:'+n.node]=n.maxLevel;if(value('v:level')<nodes[stop].needCarLevel)message=`Earlier modifications marked done. ${nodes[stop].name} needs vehicle Lv.${nodes[stop].needCarLevel}.`;save();render();return;}
+    if(action==='alliance-pow'){const pow=extras.alliance?.pow||{};checkpoint();const side=mode==='progress'?store.current:plan().targets;let n=0;for(const [id,lv] of Object.entries(pow)){const key='a:alliance:'+id;if(!byKey.has(key))continue;side[key]=mode==='plan'?Math.max(current(key),target(key),lv):lv;n++;}message=`Alliance Tech set to POW's levels from ${allianceDay()} (${n} techs).`;save();render();return;}
     if(action==='squad-clear'){checkpoint();editableSquads()[selectedSquad].slots.fill(null);save();render();return;}
     if (action === 'export') return exportBackup();
     if (action === 'oldsave') return downloadOldSave();
@@ -969,7 +982,7 @@
       root=el; const ticket=++mountId; document.title='POW Planner | POW 713';
       root.classList.add('pow-planner');root.innerHTML='<p role="status">Loading your planner…</p>';
       try {
-        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-11`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
+        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-12`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
         if(ticket!==mountId || !el.isConnected)return;
         load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
         el.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details[data-keep]'))openState.set(d.dataset.keep,d.open);},true);

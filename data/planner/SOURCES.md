@@ -60,3 +60,7 @@ Source: Wild Hoggs, "Mod Vehicle: All values at a glance" (wild-hoggs.com/tools/
 ## Exclusive weapon Star Up (2026-12-12)
 
 Checked against the game's Ms. Wrecker (Harleyna) screen at 2 stars and 1 piece (11 Star Up steps): item power 146,164, Hero ATK and DEF +2,150 rising to +2,508 on the next piece, Troop HP +3.0%, and both Star Up buttons cost 20 (Ms. Wrecker shards or Universal Exclusive Equipment Fragments). Star Up is 5 pentagon stars of 5 pieces. Shards per piece: 20 for the first, then 5, 5, 5, 5, then 10 x5, 20 x5, 30 x5, 50 x5 (590 in total). The pentagon drawing is made by this site.
+
+## Alliance Tech (2026-12-12)
+
+The 12 Combat tab troop ATK and DEF techs come from the REA catalogue in combat.json (effects 35001-35003 ATK, 35005-35007 DEF, 1% per level). The planner adds them to squad power for the chosen troop type only; hero power does not use them, and Alma's game total of 4,158,329 matches without them. POW's shared levels in extras.json (alliance.pow) were read from the game's Alliance Techs screen on 2026-12-12. Each row runs Rider, Shooter, Assaulter left to right, matching the troop portraits on the game's camp research icons. The two DEF rows have the same effects and maximum, so which name belongs to which row does not change any number. Speed, tent, Develop and Dominator techs are not counted: the catalogue has no effect numbers for them. The roster collector does not read alliance tech; it only sends the alliance member-list request.
