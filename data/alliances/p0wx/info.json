@@ -1,0 +1,70 @@
+{
+ "schema": 1,
+ "alliance": {
+  "key": "p0wx",
+  "label": "POWX",
+  "tag": "P0WX",
+  "id": "fa79d643de2d4b62a8ebdd0898c16aba",
+  "server": 713
+ },
+ "collectedAt": "2026-12-12T13:01:08Z",
+ "source": {
+  "request": "get.al.info",
+  "args": [
+   "fa79d643de2d4b62a8ebdd0898c16aba"
+  ]
+ },
+ "info": {
+  "tag": "P0WX",
+  "name": "CLutcHMasTerZ",
+  "power": 20211538920,
+  "members": 100,
+  "maxMembers": 100,
+  "leader": {
+   "uid": "1311751339000713",
+   "name": "『SYD』"
+  },
+  "giftLevel": 21,
+  "giftExp": 23214657,
+  "giftMaxExp": 69200000,
+  "powerRequirement": 185000000,
+  "hqRequirement": 28,
+  "createServer": 713,
+  "createdAt": "2026-04-02T21:03:09Z"
+ },
+ "validation": {
+  "ok": true,
+  "checks": [
+   {
+    "name": "alliance_id",
+    "ok": true,
+    "blocking": true,
+    "detail": "reply alliance ID 'fa79d643de2d4b62a8ebdd0898c16aba', expected fa79d643de2d4b62a8ebdd0898c16aba"
+   },
+   {
+    "name": "error_code",
+    "ok": true,
+    "blocking": true,
+    "detail": "errorCode None"
+   },
+   {
+    "name": "power",
+    "ok": true,
+    "blocking": true,
+    "detail": "power 20211538920"
+   },
+   {
+    "name": "members",
+    "ok": true,
+    "blocking": true,
+    "detail": "100 of 100 members"
+   },
+   {
+    "name": "tag",
+    "ok": true,
+    "blocking": false,
+    "detail": "tag 'P0WX', configured P0WX"
+   }
+  ]
+ }
+}
