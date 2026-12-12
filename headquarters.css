@@ -16,7 +16,7 @@ body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 .mobile-links{position:absolute;right:0;top:calc(100% + 8px);width:210px;padding:6px;background:#101923;border:1px solid #405134;border-radius:10px;box-shadow:0 12px 35px #000b;z-index:20;display:grid}
 .mobile-links button{text-align:left;min-height:46px;padding:10px 14px;border-radius:6px;background:none;color:#c6d0dc;font-size:14px}
 .mobile-links button[aria-current=page]{background:#293b28;color:#d3efb1}
-.topbar{position:relative;z-index:5}
+.topbar{position:relative;z-index:30}
 @container(max-width:700px){.mobile-title{display:none}.mobile-menu{display:block}}
 @media(max-width:520px){.device{margin-bottom:0}}
 
