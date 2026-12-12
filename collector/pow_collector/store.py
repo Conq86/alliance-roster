@@ -124,9 +124,25 @@ class Store:
     def save_rankings(self, boards: Dict[str, Any], errors: Dict[str, str]) -> List[Path]:
         if not boards:
             return []
-        doc = {"schema": 1, "collectedAt": iso(utc_now()), "boards": boards, "errors": errors}
         latest = self.rankings_dir / "latest.json"
+        previous = read_json(latest) or {}
+        # A missing/failed board keeps its own receivedAt, never today's timestamp.
+        merged = dict(previous.get('boards') or {})
+        merged.update(boards)
+        doc = {"schema": 1, "collectedAt": iso(utc_now()), "boards": merged, "errors": errors}
         history = self.rankings_dir / "history" / f"{doc['collectedAt'][:10]}.json"
         write_json(history, doc)
         write_json(latest, doc)
         return [history, latest]
+
+    def save_territories(self, documents: Dict[int, dict]) -> List[Path]:
+        paths = []
+        for server, doc in documents.items():
+            if doc.get('server') != server or not doc.get('validation', {}).get('ok'):
+                continue
+            path = self.data_dir / 'territory' / f'server{server}.json'
+            history = self.data_dir / 'territory' / 'history' / f"server{server}-{doc['collectedAt'][:10]}.json"
+            write_json(history, doc)
+            write_json(path, doc)
+            paths.extend([history, path])
+        return paths

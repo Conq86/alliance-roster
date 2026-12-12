@@ -147,6 +147,7 @@ def test_alliance_boards_power_is_free_and_kills_cost_one_request():
     c = load_config(local=False)
     c["alliances"] = c["alliances"][:1]
     c["rankings"] = [b for b in c["rankings"] if b["key"].startswith("server713-alliance")]
+    c['territory']['enabled'] = False  # this test isolates the two alliance boards
     g = game()
     order = []
     real = g.request

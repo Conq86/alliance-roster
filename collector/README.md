@@ -2,6 +2,11 @@
 
 Reads the member lists of P0W and its sister alliance P0WX from the official Last Z PC client and publishes them to the site's Members tab.
 
+**Job 3:** [verified tracker fields, request ledger and limits](docs/tracker-fields.md).
+The daily collector now also reads four more bounded state boards and shared territory (+5 requests),
+and exposes already-returned profile fields on member cards. Existing snapshots use their saved
+profile extras; named fields arrive as profiles rotate, without resetting their dates or refresh budget.
+
 - Alliances: listed under `alliances` in `config.json` (see Alliances below).
   - P0W (iCe), server 713, ID `6e999ab705b6409b81d480b0b27c7718`. Output: `data/roster/` (`latest.json`, `status.json`, `history/YYYY-MM-DD.json`).
   - P0WX, server 713. Its ID is found by tag on the server's alliance list (see Alliances). Output: `data/alliances/p0wx/`, same files.
@@ -166,7 +171,7 @@ Each daily run also sends:
 | Territory (cities held) | `world.get.alliance.city.info [713]` | city list as protobuf bytes (base64), about 21 KB | 1 | safe, not built: needs a decoder for the game's message format |
 | Every board's leader | `rank.get.preview [0, 713]` | the top entry of 17 boards | 1 | safe, not built (top 1 only) |
 | Member power breakdown (hero, vehicle, research, army, building), kills, HQ, VIP, battles won/lost | `get.new.user.info [uid]` (already read) | as listed | already within the 20 profiles per run | yes, already |
-| Member hero line-ups and squad power | none found | the game has no request to view another player's formations | - | can't read |
+| Member hero line-ups and squad power | `train.list`, `world.get.march.infos`, `get.single.march.info` | Job 3 correction: observed truck/map formations exist, but the current spare account's pool/view is server 864, not POW/POWX; see the field inventory | 1 per list/detail | not enabled; no verified 713 coverage or squad-total semantics |
 | Vehicle level | none found | only vehicle power, in the profile | - | power only |
 | Member arena power | `al.arena.power [id]` | empty for an alliance the account isn't in | 1 | no use |
 | Alliance glory / member scores | `al.fight.act.member.score [id]` | `success` only, no data, for another alliance | 1 | no use |

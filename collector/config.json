@@ -124,6 +124,70 @@
       "kind": "alliances",
       "value": "armyKill",
       "timeout_s": 20
+    },
+    {
+      "key": "server713-kills",
+      "cmd": "kill.rank",
+      "args": [
+        0,
+        713
+      ],
+      "reply_cmds": [
+        "kill.rank"
+      ],
+      "kind": "players",
+      "server": 713,
+      "value": "armyKill",
+      "timeout_s": 20
+    },
+    {
+      "key": "server713-hq",
+      "cmd": "rank.get.by.range",
+      "args": [
+        5,
+        0,
+        713
+      ],
+      "reply_cmds": [
+        "rank.get.by.range"
+      ],
+      "kind": "players",
+      "server": 713,
+      "value": "level",
+      "timeout_s": 20
+    },
+    {
+      "key": "server713-hero-power",
+      "cmd": "rank.get.by.range",
+      "args": [
+        45,
+        0,
+        713
+      ],
+      "reply_cmds": [
+        "rank.get.by.range"
+      ],
+      "kind": "players",
+      "server": 713,
+      "value": "power",
+      "timeout_s": 20
+    },
+    {
+      "key": "server713-strongest-hero",
+      "cmd": "rank.get.by.range",
+      "args": [
+        49,
+        0,
+        713
+      ],
+      "reply_cmds": [
+        "rank.get.by.range"
+      ],
+      "kind": "players",
+      "server": 713,
+      "value": "power",
+      "timeout_s": 20,
+      "strongest": true
     }
   ],
   "paths": {
@@ -135,5 +199,8 @@
     "remote": "origin",
     "branch": "main",
     "attempts": 3
+  },
+  "territory": {
+    "enabled": true
   }
 }

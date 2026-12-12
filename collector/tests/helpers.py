@@ -18,6 +18,8 @@ def cfg(multi=False, **over):
     """The real config. Without multi, only the main alliance (P0W), as the older single-alliance
     tests expect; with multi, every configured alliance (P0W, and P0WX found by its tag)."""
     c = load_config(local=False)
+    # Legacy fixtures do not model territory; tracker tests enable it explicitly.
+    c['territory']['enabled'] = False
     if not multi:
         c["alliances"] = c["alliances"][:1]
     for path, value in over.items():
