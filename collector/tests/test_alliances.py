@@ -233,4 +233,5 @@ def test_cli_alliance_option_collects_only_that_alliance(tmp_path, monkeypatch):
     assert run_cli(tmp_path, monkeypatch, g, ("collect", "--alliance", "p0wx", "--no-profiles")) == 0
     assert read_json(tmp_path / "data" / "roster" / "latest.json") is None
     assert len(read_json(tmp_path / "data" / "alliances" / "p0wx" / "latest.json")["members"]) == 3
-    assert [cmd for cmd, _ in g.sent] == ["alliance.rank.limit", "al.rank"]
+    # Then its info screen (one get.al.info). No alliance tech request: the observer account isn't in P0WX.
+    assert [cmd for cmd, _ in g.sent] == ["alliance.rank.limit", "al.rank", "get.al.info"]

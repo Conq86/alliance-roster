@@ -281,5 +281,25 @@
     });
     return {out: out, dropped: dropped, clamped: clamped};
   }
-  return {formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearMax, gearUnlock, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet, moduleStats, pluginPower, exclusiveState, exclusiveShards, cleanLevels};
+  // Alliance Tech levels for "Use POW's levels": the collector's file (data/alliance-tech-p0w.json)
+  // when it is there, passed its checks, is for the expected alliance and has every planner tech;
+  // otherwise the hard-coded levels in extras.json (alliance.pow). Never a mix of the two.
+  function allianceLevels(alliance, file, tag) {
+    var a = alliance || {};
+    var fallback = {levels: Object.assign({}, a.pow || {}), asOf: a.asOf || null, source: 'saved'};
+    if (!file || typeof file !== 'object' || !file.validation || file.validation.ok !== true) return fallback;
+    if (!file.alliance || file.alliance.tag !== tag || !Array.isArray(file.nodes)) return fallback;
+    var byGame = {};
+    file.nodes.forEach(function (n) { if (n && typeof n.id === 'number') byGame[n.id] = n; });
+    var ids = a.gameIds || {}, slugs = Object.keys(ids), levels = {};
+    if (!slugs.length) return fallback;
+    for (var i = 0; i < slugs.length; i++) {
+      var n = byGame[ids[slugs[i]]];
+      if (!n || !Number.isInteger(n.level) || n.level < 0 || !Number.isInteger(n.maxLevel) || n.level > n.maxLevel) return fallback;
+      levels[slugs[i]] = n.level;
+    }
+    var day = typeof file.collectedAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(file.collectedAt) ? file.collectedAt.slice(0, 10) : null;
+    return {levels: levels, asOf: day, source: 'game'};
+  }
+  return {allianceLevels, formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearMax, gearUnlock, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet, moduleStats, pluginPower, exclusiveState, exclusiveShards, cleanLevels};
 });

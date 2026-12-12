@@ -26,6 +26,7 @@ from typing import List, Optional
 
 from . import __version__
 from . import artlinks
+from .alliance_reads import build_info, build_tech, tech_catalog
 from .collect import CollectError, Options, run_collection, wait_until_ready
 from .config import REPO_ROOT, ConfigError, alliance_dir, alliances, load_config, main_alliance, repo_path
 from .link import GameLink, LinkError
@@ -116,6 +117,43 @@ def _board(reply) -> dict:
     return {"cmd": reply.cmd, "receivedAt": iso(reply.received_at), "data": reply.data}
 
 
+def tech_path(cfg: dict, alliance: dict) -> Path:
+    """data/alliance-tech-<key>.json (data/alliance-tech-p0w.json for P0W)."""
+    return repo_path(cfg, "data_dir") / f"alliance-tech-{alliance['key']}.json"
+
+
+def save_alliance_reads(cfg: dict, collection, a: dict, store: Store, run_dir: Path) -> List[Path]:
+    """Save one alliance's info and tech, if read and checked. A failed check never replaces the last
+    good file; it is logged and the raw reply stays in the run folder."""
+    ac = collection.alliances[a["key"]]
+    changed: List[Path] = []
+    if ac.info is not None:
+        doc = build_info(ac.info.data, ac.alliance, ac.info.received_at)
+        write_json(run_dir / f"{a['key']}-info.json", {"reply": ac.info.data, "built": doc})
+        if doc["validation"]["ok"]:
+            path = store.roster_dir / "info.json"
+            write_json(path, doc)
+            changed.append(path)
+        else:
+            log.error("%s alliance info rejected: %s", a["tag"],
+                      "; ".join(c["detail"] for c in doc["validation"]["checks"] if c["blocking"] and not c["ok"]))
+    if ac.tech is not None:
+        doc = build_tech(ac.tech.data, tech_catalog(collection.tech_table or []), ac.alliance, ac.tech.received_at,
+                         ac.tech_membership)
+        write_json(run_dir / f"{a['key']}-alliance-tech.json", {"reply": ac.tech.data, "built": doc})
+        if doc["validation"]["ok"]:
+            path = tech_path(cfg, a)
+            write_json(path, doc)
+            changed.append(path)
+            log.info("%s: saved %d alliance tech nodes", a["tag"], len(doc["nodes"]))
+        else:
+            log.error("%s alliance tech rejected: %s", a["tag"],
+                      "; ".join(c["detail"] for c in doc["validation"]["checks"] if c["blocking"] and not c["ok"]))
+    elif ac.tech_note:
+        log.info("%s alliance tech not read: %s", a["tag"], ac.tech_note)
+    return changed
+
+
 def store_for(cfg: dict, alliance: dict) -> Store:
     return Store(repo_path(cfg, "data_dir"), alliance["dir"])
 
@@ -151,7 +189,9 @@ def cmd_collect(cfg: dict, args) -> int:
             previous = {key: st.previous() for key, st in stores.items()}
             opts = Options(profiles=not args.no_profiles, rankings=not args.no_rankings,
                            extended_wait_s=ready_timeout if launched else 0,
-                           all_profiles=args.all_profiles, previous=previous, only=[a["key"] for a in targets])
+                           all_profiles=args.all_profiles, previous=previous, only=[a["key"] for a in targets],
+                           alliance_info=not args.no_alliance_reads, alliance_tech=not args.no_alliance_reads,
+                           tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]})
             collection = run_collection(link, cfg, opts)
         except (CollectError, LinkError) as exc:
             log.error("collection failed: %s", exc)
@@ -193,6 +233,7 @@ def cmd_collect(cfg: dict, args) -> int:
             summary.append(f"{a['tag']} rejected by checks")
             continue
         changed += store.save_good(snapshot)
+        changed += save_alliance_reads(cfg, collection, a, store, run_dir)
         if a.get("artwork"):
             changed += update_art_links(cfg, snapshot)
         v = snapshot["validation"]
@@ -379,6 +420,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all-profiles", action="store_true",
                    help="ask for every member's profile this run (still spaced out); for the first fill")
     p.add_argument("--no-rankings", action="store_true", help="skip leaderboards")
+    p.add_argument("--no-alliance-reads", action="store_true",
+                   help="skip alliance info (get.al.info) and alliance tech (science.data.refresh)")
     p.add_argument("--accept-drop", action="store_true", help="accept a large member drop this once")
     p.add_argument("--alliance", action="append", metavar="KEY",
                    help="collect only this alliance (a key from config.json, e.g. p0wx); repeat for more")

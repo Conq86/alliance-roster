@@ -134,8 +134,16 @@ def validate_config(cfg: Dict[str, Any]) -> None:
     if not 0 <= lo <= hi:
         raise ConfigError("pacing.gap_min_s must be 0 or more and not above gap_max_s")
     keys = set()
+    for name in ("alliance_info", "alliance_tech"):
+        if (cfg.get(name) or {}).get("enabled"):
+            _check_request(f"{name}.request", cfg[name].get("request"))
     for i, board in enumerate(cfg.get("rankings") or []):
-        _check_request(f"rankings[{i}]", board)
+        if board.get("from") == "server-alliance-list":
+            # Built from the server alliance list the run already reads: no request of its own.
+            if not isinstance(board.get("server"), int):
+                raise ConfigError(f"rankings[{i}].server must be a server number")
+        else:
+            _check_request(f"rankings[{i}]", board)
         key = board.get("key")
         if not isinstance(key, str) or not re.match(r"^[a-z0-9_-]+$", key) or key in keys:
             raise ConfigError(f"rankings[{i}].key must be a unique lowercase name")

@@ -126,3 +126,28 @@ def test_lua_literal_round_trip(lua):
     value = {"cmd": "x", "args": ["a\"b", 713, True, ["nested", "仈仟"]], "if": "keyword key"}
     lua.execute(f"rt_value = {lua_literal(value)}")
     assert call(lua, "rt_value") == value
+
+
+def test_own_alliance_reads_the_client_and_sends_nothing(lua):
+    lua.execute('LuaEntry = { Player = { GetAllianceUid = function(self) return "521cf73e40234505a99f8ae2fae61bb7" end } }')
+    assert call(lua, "__pow.ownAlliance()") == {"ok": True, "id": "521cf73e40234505a99f8ae2fae61bb7"}
+    lua.execute('LuaEntry = { Player = { allianceId = "" } }')
+    assert call(lua, "__pow.ownAlliance()") == {"ok": True, "id": ""}
+    lua.execute("LuaEntry = nil")
+    assert call(lua, "__pow.ownAlliance()")["ok"] is False
+    assert call(lua, "sent") == {}
+
+
+def test_alliance_tech_table_uses_the_tables_own_columns(lua):
+    assert call(lua, "__pow.allianceTechTable()")["ok"] is False  # not loaded: a clear error, not a guess
+    lua.execute("""
+      package.loaded["LuaDatatable.alScienceTab"] = {
+        index = { id = {1, "number"}, name = {2, "number"}, description = {3, "number"}, max_lv = {4, "number"},
+                  tab = {5, "number"}, info = {6, "string"} },
+        data = { [2050100] = { 2050100, 200500, 220100, 10, 2, "1;+1%" } } }
+      Localization = { GetString = function(self, id) return ({["200500"] = "Stronger Armor", ["220100"] = "Rider DEF"})[id] end }
+    """)
+    out = call(lua, "__pow.allianceTechTable()")
+    assert out == {"ok": True, "rows": [{"id": 2050100, "name": 200500, "description": 220100, "max_lv": 10, "tab": 2,
+                                         "info": "1;+1%", "nameText": "Stronger Armor", "effectText": "Rider DEF"}]}
+    assert call(lua, "sent") == {}

@@ -50,6 +50,17 @@ class FakeGame(BaseLink):
         self.sent: List[tuple] = []
         self.replies: List[Reply] = []
         self.defines = {"AlRank": "al.rank", "AllianceRankLimit": "alliance.rank.limit"}
+        self.own_alliance = ""  # the observer account's own alliance; "" = in none of ours (the real case)
+        self.tech_table_rows: List[dict] = []
+        self.evals: List[str] = []
+
+    def own_alliance_id(self):
+        self.evals.append("ownAlliance")
+        return self.own_alliance
+
+    def alliance_tech_table(self):
+        self.evals.append("allianceTechTable")
+        return list(self.tech_table_rows)
 
     def status(self):
         return {"network": self.ready, "msgDefines": self.ready, "handler": self.ready}

@@ -74,6 +74,20 @@ class BaseLink:
             raise LuaError(f"request {spec} failed: {sent.get('error') if isinstance(sent, dict) else sent}")
         return sent["cmd"]
 
+    def own_alliance_id(self) -> str:
+        """The logged-in (observer) account's own alliance ID, read from the client. Sends nothing."""
+        got = self.eval("__pow.ownAlliance()")
+        if not isinstance(got, dict) or not got.get("ok"):
+            raise LuaError(f"could not read the account's alliance: {got.get('error') if isinstance(got, dict) else got}")
+        return str(got.get("id") or "")
+
+    def alliance_tech_table(self) -> List[dict]:
+        """The alliance tech table shipped with the client (names, max levels, effects). Sends nothing."""
+        got = self.eval("__pow.allianceTechTable()", timeout=30)
+        if not isinstance(got, dict) or not got.get("ok"):
+            raise LuaError(f"could not read the alliance tech table: {got.get('error') if isinstance(got, dict) else got}")
+        return list(got.get("rows") or [])
+
     def set_watch(self, names: List[str], watch_all: bool = False) -> None:
         self.eval(f"__pow.setWatch({lua_literal(list(names))}, {lua_literal(watch_all)})")
 
