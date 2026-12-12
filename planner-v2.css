@@ -454,7 +454,7 @@
 .pow-planner .p-parts-tank .p-tank{max-width:360px}
 .pow-planner .p-milestones{margin:6px 16px 4px}
 .pow-planner .p-ms-marks{position:relative;height:24px}
-.pow-planner .p-ms-marks span{position:absolute;transform:translateX(-100%);padding:1px 6px;border-radius:6px;background:#3a3226;color:#d8c9ad;font-size:12px;font-weight:800}
+.pow-planner .p-ms-marks span{position:absolute;transform:translateX(-100%);padding:1px 6px;border-radius:6px;background:#3a3226;color:#d8c9ad;font-size:12px;font-weight:800;white-space:nowrap}
 .pow-planner .p-ms-marks span.on{background:#7a5a20;color:#ffe6a6}
 .pow-planner .p-ms-bar{position:relative;height:22px;border-radius:4px;background:#111;border:1px solid #2c3b55;overflow:hidden}
 .pow-planner .p-ms-bar i{display:block;height:100%;background:linear-gradient(180deg,#6fd35a,#3fa83a)}
@@ -530,7 +530,7 @@
 .pow-planner .p-veh-split dd{margin:0;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 .pow-planner .p-part-detail header .p-gear-power strong{font-size:18px}
 .pow-planner .p-part-detail .p-gear-row{margin-top:12px}
-.pow-planner .p-part-detail .p-gear-stats{margin:6px 16px 0}
+.pow-planner .p-part-detail .p-gear-stats{width:calc(100% - 32px);margin:6px 16px 0}
 .pow-planner .p-form-power{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:10px 0;padding:10px 14px;border-radius:12px;border:1px solid var(--p-line);background:#0d1729}
 .pow-planner .p-form-power span{font-size:12px;color:var(--p-muted)}
 .pow-planner .p-form-power strong{font-size:18px;color:var(--p-gold);font-variant-numeric:tabular-nums}
