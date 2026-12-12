@@ -534,7 +534,7 @@
         <div class="p-gear-row"><h5>Stats</h5>${nx?`<span>Now → Lv.${lv+1}</span>`:''}</div>${statTable(rows,!!nx)||'<small>No stats until Lv.1.</small>'}
         ${short?`<p class="p-unconfirmed">${vic('lock')} The game also raises ${third} partway through the bar. We show the Lv.${lv} start value until we can confirm the steps, so power here may read up to ${fmt(short)} low.</p>`:''}
       </article>
-      <p class="p-note">Stats and power match the game: Tactical Radar Lv.8 at 66% shows 33.2%, 26.6% and 316,200 power. Inside the bar the first two stats grow with the bar percent. A Lv.2 module is worth 3 Lv.1 modules and each level after that triples, so costs are counted in Lv.1 modules of the same slot. Matches the game: Lv.8 needs 21,870 EXP for Lv.9.</p>`;
+      <p class="p-note">Checked against the game: Tactical Radar Lv.8 at 66% shows 33.2% and 26.6%, the same as here. Power and the third stat match at the start of each level. Inside the bar the first two stats grow with the bar percent; the game also raises the third stat (1.9% HP and 316,200 power at that 66%), and we don't know those steps yet. A Lv.2 module is worth 3 Lv.1 modules and each level after that triples, so costs are counted in Lv.1 modules of the same slot. Matches the game: Lv.8 needs 21,870 EXP for Lv.9.</p>`;
   }
   function pluginsView(){
     const q=formation,chipOf=slot=>combatData.chips[value(`cfg:chip:${q}:${slot}`)-1],rowOf=(chip,slot)=>chip?.lv[Math.min(value(`plugin:${q}:${slot}`),chip.lv.length-1)]||[0,0];
@@ -795,7 +795,7 @@
       root=el; const ticket=++mountId; document.title='POW Planner | POW 713';
       root.classList.add('pow-planner');root.innerHTML='<p role="status">Loading your planner…</p>';
       try {
-        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-7`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
+        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-8`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
         if(ticket!==mountId || !el.isConnected)return;
         load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
         el.addEventListener('input',e=>{if(e.target.hasAttribute('data-search')){query=e.target.value;el.querySelector('[data-rows]').innerHTML=rows();}});
