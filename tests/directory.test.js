@@ -246,5 +246,33 @@ test('real repo files: join is consistent', function () {
   });
 });
 
+test('sister alliance: art only through saved player-ID links, and only its own members listed', function () {
+  var dir = D.build({ library: LIB, links: LINKS, roster: roster([['111', 'Someone Else'], ['333', 'Bravo']]), now: NOW, artworkLibrary: false });
+  assert.strictEqual(dir.byUid['111'].character.src, 'characters/alpha.png', 'a player who moved keeps their art');
+  assert.strictEqual(dir.byUid['333'].character, null, 'a same-name player is not matched by name');
+  assert.deepStrictEqual(dir.people.map(function (p) { return p.status; }), ['current', 'current']);
+  assert.strictEqual(dir.counts.members, 2);
+  assert.strictEqual(dir.counts.unmatchedCharacters, 0);
+  var before = D.build({ library: LIB, links: LINKS, roster: null, now: NOW, artworkLibrary: false });
+  assert.strictEqual(before.people.length, 0, 'nothing listed before the first read');
+  assert.strictEqual(before.membership, 'unavailable');
+});
+
+test('readIndex: main alliance first, bad rows dropped, fallback when the file is missing', function () {
+  var idx = D.readIndex({ schema: 1, alliances: [
+    { key: 'p0wx', label: 'POWX', tag: 'P0WX', server: 713, dir: 'data/alliances/p0wx', main: false, artwork: false },
+    { key: 'p0w', label: 'POW', tag: 'P0W', server: 713, dir: 'data/roster', main: true, artwork: true },
+    { key: 'BAD KEY', label: 'x', dir: 'data/x' },
+    { key: 'evil', label: 'x', dir: '../../etc' }] });
+  assert.deepStrictEqual(idx.map(function (a) { return a.key + ':' + a.main + ':' + a.artwork; }), ['p0w:true:true', 'p0wx:false:false']);
+  assert.strictEqual(D.readIndex(null)[0].dir, 'data/roster');
+  assert.strictEqual(D.readIndex({ schema: 2, alliances: [] })[0].key, 'p0w');
+});
+
+test('the committed data/alliances.json reads back as POW then POWX', function () {
+  var idx = D.readIndex(JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'alliances.json'), 'utf8')));
+  assert.deepStrictEqual(idx.map(function (a) { return a.key + ' ' + a.dir; }), ['p0w data/roster', 'p0wx data/alliances/p0wx']);
+});
+
 console.log('\n' + passed + ' passed, ' + failures + ' failed');
 process.exit(failures ? 1 : 0);

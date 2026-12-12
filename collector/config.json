@@ -1,10 +1,26 @@
 {
-  "alliance": {
-    "id": "6e999ab705b6409b81d480b0b27c7718",
-    "tag": "P0W",
-    "name": "iCe",
-    "server": 713
-  },
+  "alliances": [
+    {
+      "key": "p0w",
+      "label": "POW",
+      "id": "6e999ab705b6409b81d480b0b27c7718",
+      "tag": "P0W",
+      "name": "iCe",
+      "server": 713,
+      "dir": "roster",
+      "artwork": true
+    },
+    {
+      "key": "p0wx",
+      "label": "POWX",
+      "id": null,
+      "tag": "P0WX",
+      "name": null,
+      "server": 713,
+      "dir": "alliances/p0wx",
+      "artwork": false
+    }
+  ],
   "game": {
     "process": "Survival.exe",
     "module": "xlua.dll",
@@ -29,10 +45,7 @@
   "member_count": {
     "enabled": true,
     "request": {
-      "define": "AllianceRankLimit",
-      "args": [
-        713
-      ]
+      "define": "AllianceRankLimit"
     },
     "timeout_s": 20,
     "count_keys": [

@@ -71,8 +71,8 @@ def test_profiles_not_asked_for_are_carried_forward():
     assert prev["run"]["profilesReceived"] == 3
 
     g = game(count=3)
-    second = run_collection(g, c, Options(rankings=False, previous=prev), sleep=lambda s: None)
-    assert second.profiles_requested == 0  # all fresh: nobody due
+    second = run_collection(g, c, Options(rankings=False, previous={"p0w": prev}), sleep=lambda s: None)
+    assert second.alliances["p0w"].profiles_requested == 0  # all fresh: nobody due
     snap = build_snapshot(second, c, "t", prev)
     assert snap["run"]["profilesCarriedForward"] == 3
     for old, new in zip(prev["members"], snap["members"]):
@@ -86,8 +86,8 @@ def test_member_who_left_is_not_carried_and_joiner_is_asked_first():
     prev = build_snapshot(first, c, "t")
     joined = MEMBERS[:2] + [member("900000000099", "Joiner", 5, rank=1)]
     g = game(joined, count=3)
-    second = run_collection(g, c, Options(rankings=False, previous=prev), sleep=lambda s: None)
-    assert list(second.profiles) == ["900000000099"]
+    second = run_collection(g, c, Options(rankings=False, previous={"p0w": prev}), sleep=lambda s: None)
+    assert list(second.alliances["p0w"].profiles) == ["900000000099"]
     snap = build_snapshot(second, c, "t", prev)
     assert snap["run"]["profilesCarriedForward"] == 2
     assert all(m["profile"] for m in snap["members"])
@@ -100,5 +100,5 @@ def test_profiles_stop_when_the_game_goes_quiet():
     g = game(many)
     g.handlers["get.new.user.info"] = lambda a: []
     col = run_collection(g, c, Options(rankings=False, all_profiles=True), sleep=lambda s: None)
-    assert col.profiles_requested == 2
+    assert col.alliances["p0w"].profiles_requested == 2
     assert any("in a row gave no reply" in w for w in col.warnings)

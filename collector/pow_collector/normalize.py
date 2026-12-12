@@ -152,6 +152,35 @@ def find_alliance_entry(data: Any, alliance_id: str, depth: int = 0) -> Optional
     return None
 
 
+_HEX_ID = __import__("re").compile(r"^[0-9a-f]{32}$")
+TAG_KEYS = ("abbr", "allianceAbbr", "alAbbr", "shortName")
+
+
+def find_alliances_by_tag(data: Any, tag: str, depth: int = 0) -> List[str]:
+    """The IDs of every alliance entry in a reply (a server's alliance list) whose tag is exactly
+    tag. Tags are compared as the game sends them, so P0W and P0WX never match each other."""
+    found: List[str] = []
+    if depth > 8:
+        return found
+    if isinstance(data, dict):
+        if any(data.get(k) == tag for k in TAG_KEYS):
+            for key in ENTRY_ID_KEYS:
+                value = str(data.get(key, "")).strip()
+                if _HEX_ID.match(value):
+                    found.append(value)
+                    break
+        children: Iterable[Any] = data.values()
+    elif isinstance(data, list):
+        children = data
+    else:
+        return found
+    for child in children:
+        for value in find_alliances_by_tag(child, tag, depth + 1):
+            if value not in found:
+                found.append(value)
+    return found
+
+
 def _extra(raw: Dict[str, Any], used: Iterable[str]) -> Dict[str, Any]:
     skip = set(used)
     return {k: v for k, v in sorted(raw.items()) if k not in skip and isinstance(v, _SCALARS)}
@@ -247,25 +276,29 @@ def sort_members(members: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def build_snapshot(collection: "Any", cfg: Dict[str, Any], version: str,
-                   previous: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """collection is a collect.Collection. Returns the snapshot before validation.
+                   previous: Optional[Dict[str, Any]] = None, key: Optional[str] = None) -> Dict[str, Any]:
+    """collection is a collect.Collection; key picks the alliance (default: the first one
+    collected). Returns that alliance's snapshot before validation.
 
     Profiles are refreshed a few members per run. A member whose profile was not asked for this
-    run keeps the one from the last good snapshot, with that profile's own collectedAt."""
-    alliance = cfg["alliance"]
+    run keeps the newest stored one (from this alliance's last good snapshot, or from another
+    alliance's if the player moved between them), with that profile's own collectedAt."""
+    ac = collection.alliances[key] if key else next(iter(collection.alliances.values()))
+    alliance = ac.alliance
     server = alliance["server"]
-    reply = collection.roster
+    reply = ac.roster
     data = reply.data if reply is not None else None
     raw_members, list_key = find_member_list(data)
     members = [normalize_member(m, server) for m in (raw_members or [])]
     members, duplicates = dedupe(members)
 
-    stored = {m.get("uid"): m.get("profile") for m in (previous or {}).get("members") or []
-              if m.get("uid") and isinstance(m.get("profile"), dict)}
+    stored = dict(getattr(collection, "stored_profiles", {}) or {})
+    stored.update({m.get("uid"): m.get("profile") for m in (previous or {}).get("members") or []
+                   if m.get("uid") and isinstance(m.get("profile"), dict)})
     profile_mismatch = []
     carried = 0
     for member in members:
-        prof = collection.profiles.get(member["uid"] or "")
+        prof = ac.profiles.get(member["uid"] or "")
         if prof is None:
             old = stored.get(member["uid"])
             if old is not None:
@@ -281,7 +314,7 @@ def build_snapshot(collection: "Any", cfg: Dict[str, Any], version: str,
     top_count, top_key = find_count(data, cfg["member_count"]["count_keys"])
     if top_count is not None:
         reported, count_source = top_count, f"roster reply field {top_key}"
-    entry = collection.alliance_entry
+    entry = ac.alliance_entry
     entry_count, entry_key = find_count(entry, cfg["member_count"]["count_keys"])
     if entry_count is not None:
         reported, count_source = entry_count, f"server alliance list field {entry_key}"
@@ -289,9 +322,12 @@ def build_snapshot(collection: "Any", cfg: Dict[str, Any], version: str,
     return {
         "schema": 2,
         "alliance": {
+            "key": alliance["key"],
+            "label": alliance["label"],
             "id": alliance["id"],
+            "idSource": ac.id_source,
             "tag": (entry or {}).get("abbr") or alliance["tag"],
-            "name": (entry or {}).get("alliancename") or alliance["name"],
+            "name": (entry or {}).get("alliancename") or alliance.get("name"),
             "server": server,
             "power": as_int((entry or {}).get("fightpower")),
             "serverRank": as_int((entry or {}).get("rank")),
@@ -308,11 +344,11 @@ def build_snapshot(collection: "Any", cfg: Dict[str, Any], version: str,
             "memberListKey": list_key,
             "rawMemberRows": len(raw_members or []),
             "duplicateUids": duplicates,
-            "profilesRequested": collection.profiles_requested,
-            "profilesReceived": len(collection.profiles),
+            "profilesRequested": ac.profiles_requested,
+            "profilesReceived": len(ac.profiles),
             "profilesCarriedForward": carried,
             "profileAllianceMismatch": profile_mismatch,
-            "warnings": list(collection.warnings),
+            "warnings": list(ac.warnings) + list(collection.warnings),
         },
         "members": sort_members(members),
         "notes": [

@@ -20,6 +20,6 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit
   -MultipleInstances IgnoreNew -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
-  -Principal $principal -Description "Collects the P0W 713 roster from Last Z and publishes it to the alliance site." -Force | Out-Null
+  -Principal $principal -Description "Collects the P0W and P0WX rosters (server 713) from Last Z and publishes them to the alliance site." -Force | Out-Null
 Get-ScheduledTask -TaskName $TaskName | Select-Object TaskName, State
 Write-Output "Daily between $Time and $SpreadHours hour(s) later. Run it now with: Start-ScheduledTask -TaskName '$TaskName'"

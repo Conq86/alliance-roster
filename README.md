@@ -10,7 +10,7 @@ Alliance character roster: full-body character art for all ~100 members, plus th
 - `fanart.json` and `fanart/`: the approved fan art list and files. `fanart.js` renders the gallery.
 - `guides.json`, `guides.js` and `guides/`: the Season Guides tab (tips and walkthroughs per season) and its downloadable decks.
 - `directory.js` and `data/artwork/links.json`: the shared player directory. It joins the live member list (who is in P0W now) with the artwork in `characters/` and `badges/` by stable player ID, for the Characters, Badges and Live Roster views (see Player directory and artwork progress).
-- `members.js` and `data/roster/`: the Live Roster tab and the member list it reads (see Live Roster). `collector/` holds the program that writes that data from the Last Z PC client.
+- `data/roster/` (POW) and `data/alliances/<key>/` (sister alliances such as POWX): the member lists the Members tab reads (see Live Roster). `data/alliances.json` lists the alliances. `collector/` holds the program that writes that data from the Last Z PC client.
 - `tools.js`: the Tools & Trackers tab, a static launch card for POW xD3V3LOP3Rx's tools site (see Tools & Trackers).
 - `submit.js`: the member submission form (posts to the Apps Script backend; see Submissions & approvals).
 - `apps-script/`: the Google Apps Script backend — public submissions endpoint + private owner approval screen. See `apps-script/README.md` for deployment.
@@ -139,6 +139,13 @@ The **Live Roster** tab (`?view=members`) shows P0W's current member list as rea
 - Members who moved from another server show a "from N" tag.
 - Until the first good run is published, the tab says the roster isn't published yet.
 - `data/roster/history/YYYY-MM-DD.json` keeps one good list per day.
+
+### Sister alliances (POWX)
+The Members tab has a **POW / POWX** switch, and Headquarters has a Sister alliance card. POWX's list comes from the same daily run, the same way as POW's, and lives in `data/alliances/p0wx/`. Share it as `?view=powx` (or `?view=members&alliance=p0wx`).
+
+- Until POWX's first good read is published, its page says it is waiting and lists the P0WX players already on the server 713 power board.
+- The artwork library was drawn for POW, so POWX members show "Character and badge coming later". A player who moved from POW keeps their art through the saved player-ID link.
+- To add another alliance, add it to `alliances` in `collector/config.json` and run `python -m pow_collector site-index` (see `collector/README.md`). The site needs no code change.
 
 `ROSTER.md` is still the art roster authority. The live list decides current membership for the Characters and Badges tabs (see Player directory and artwork progress).
 
