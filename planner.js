@@ -410,8 +410,9 @@
     save(); message = 'Exact prerequisite levels added to this plan. Tree unlock requirements are shown above each tree.'; render();
   }
   function stepper(e) {
-    const lv=value(e.key),cap=capFor(e),min=mode==='plan'?current(e.key):0;
-    return `<div class="p-stepper"><button data-p-step="${esc(e.key)}" data-delta="-1" aria-label="Lower ${esc(e.name)}" ${lv<=min?'disabled':''}>−</button><input type="number" inputmode="numeric" min="${min}" max="${cap}" step="1" value="${lv}" data-level="${esc(e.key)}" data-side="${mode==='progress'?'current':'target'}" aria-label="${esc(e.name.endsWith('level')?e.name:e.name+' level')}"><button data-p-step="${esc(e.key)}" data-delta="1" aria-label="Raise ${esc(e.name)}" ${lv>=cap?'disabled':''}>+</button><small>/ ${cap}</small>${maxButton(e,lv)}</div>${maxNote(e)}`;
+    const lv=value(e.key),cap=capFor(e),min=mode==='plan'?current(e.key):0,mx=maxButton(e,lv);
+    /* p-has-max lets the row wrap so Max drops below on a narrow card instead of spilling out or squeezing the number. */
+    return `<div class="p-stepper${mx?' p-has-max':''}"><button data-p-step="${esc(e.key)}" data-delta="-1" aria-label="Lower ${esc(e.name)}" ${lv<=min?'disabled':''}>−</button><input type="number" inputmode="numeric" min="${min}" max="${cap}" step="1" value="${lv}" data-level="${esc(e.key)}" data-side="${mode==='progress'?'current':'target'}" aria-label="${esc(e.name.endsWith('level')?e.name:e.name+' level')}"><button data-p-step="${esc(e.key)}" data-delta="1" aria-label="Raise ${esc(e.name)}" ${lv>=cap?'disabled':''}>+</button><small>/ ${cap}</small>${mx}</div>${maxNote(e)}`;
   }
   const treeArt = id => `research/trees/${id==='age-of-steel'?'steel-age':id}.avif`;
   function entryArt(e) {

@@ -52,5 +52,14 @@ test('game data caps skills by stars only (hero level just unlocks a skill)', fu
   });
 });
 
+test('Max row wraps on a narrow card instead of spilling out', function () {
+  var b = body('stepper');
+  assert.ok(/p-has-max/.test(b), 'stepper should mark rows that carry a Max button');
+  var css = fs.readFileSync(path.join(__dirname, '..', 'planner-v2.css'), 'utf8');
+  assert.ok(/\.p-stepper\.p-has-max\{[^}]*flex-wrap:wrap/.test(css), 'a stepper with Max should wrap');
+  assert.ok(/\.p-stepper\.p-has-max input\{[^}]*min-width:58px/.test(css), 'the number box keeps room for three digits');
+  assert.ok(/\.p-piece-step\{[^}]*flex-wrap:wrap/.test(css), 'the piece row should wrap too');
+});
+
 console.log('\n' + passed + ' passed, ' + failures + ' failed');
 process.exit(failures ? 1 : 0);
