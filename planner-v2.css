@@ -391,7 +391,7 @@
 .pow-planner .p-mod-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--p-muted)}
 .pow-planner .p-mod-jumps{display:flex;flex-wrap:wrap;gap:6px}
 .pow-planner .p-mod-jumps button{min-height:36px;padding:6px 11px;border-radius:999px;font-size:13px}
-.pow-planner .p-mod-jumps button[aria-pressed=true],.pow-planner .p-mod-jumps .p-mod-now{border-color:var(--p-gold);color:var(--p-gold)}
+.pow-planner .p-mod-jumps button[aria-pressed=true],.pow-planner .p-mod-jumps .p-mod-now{background:var(--p-panel2);border-color:var(--p-gold);color:var(--p-gold)}
 .pow-planner .p-mod-chain{display:flex;align-items:center;gap:14px;overflow-x:auto;padding:16px 12px 14px;border-radius:14px;border:1px solid var(--p-line);background:linear-gradient(180deg,#0e1828,#0a111f);scroll-snap-type:x proximity;scrollbar-width:thin}
 .pow-planner .p-mod-node{position:relative;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:62px;height:62px;padding:4px;border-radius:9px;border:2px solid #2c3b55;background:#16233a;color:#b9c6d8;scroll-snap-align:center}
 .pow-planner .p-mod-node.big{width:76px;height:76px}
@@ -403,8 +403,9 @@
 .pow-planner .p-mod-node.selected{outline:3px solid var(--p-gold);outline-offset:3px;box-shadow:0 0 18px rgba(244,195,79,.45)}
 .pow-planner .p-mod-node b{font-size:12px;line-height:1}
 .pow-planner .p-mod-node .tick{position:absolute;top:2px;right:2px;width:16px;height:16px;color:#5ad27a;stroke-width:3}
-.pow-planner .p-mod-node .lock{color:#8c97a8}
-.pow-planner .p-mod-node.big .p-vic:not(.tick){width:30px;height:30px}
+.pow-planner .p-mod-node .lock{position:absolute;top:2px;right:2px;width:15px;height:15px;color:#8c97a8;stroke-width:2.2}
+.pow-planner .p-mod-node.locked .kind{opacity:.55}
+.pow-planner .p-mod-node.big .kind{width:30px;height:30px}
 .pow-planner .p-mod-detail,.pow-planner .p-part-detail{padding:0 0 14px;border-radius:14px;border:1px solid var(--p-line);background:var(--p-panel);overflow:hidden}
 .pow-planner .p-mod-detail>*:not(header),.pow-planner .p-part-detail>*:not(header){margin-left:16px;margin-right:16px}
 .pow-planner .p-mod-detail header,.pow-planner .p-part-detail header{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:12px;background:linear-gradient(90deg,#5a3d17,#3a2810 70%,transparent);border-left:5px solid var(--p-gold)}
@@ -466,7 +467,7 @@
 /* Tactical Plugin */
 .pow-planner .p-formations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px;border-radius:12px;background:#1b2a47;border:1px solid #2e4470}
 .pow-planner .p-formation{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:10px;border:2px solid transparent;background:transparent;color:var(--p-text)}
-.pow-planner .p-formation[aria-pressed=true]{border-color:var(--p-gold);background:rgba(244,195,79,.08)}
+.pow-planner .p-formation[aria-pressed=true]{border-color:var(--p-gold);background:rgba(244,195,79,.08);color:var(--p-text)}
 .pow-planner .p-formation small{color:var(--p-muted);font-size:11px}
 .pow-planner .p-hex{display:grid;place-items:center;width:44px;height:48px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(180deg,#d9dee6,#8f99a8);color:#1a2230;font-weight:900;font-size:16px}
 .pow-planner .p-stars{display:inline-flex;gap:1px;font-size:13px;line-height:1;color:#4a5262}
