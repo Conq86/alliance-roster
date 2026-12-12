@@ -118,7 +118,7 @@
   }
 
   var api = {detect: detect, open: open, refresh: refreshButtons,
-    installed: function () { return info().installed; }, inApp: function () { return info().inApp; }};
+    installed: function () { return info().installed; }, inApp: function () { return info().inApp; }, ios: function () { return info().ios; }};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.POWApp = api;
 })(this);
