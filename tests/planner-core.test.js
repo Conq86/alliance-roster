@@ -167,6 +167,43 @@ test('hero power from equipment matches the gear helper', function () {
   assert.strictEqual(over.power, capped.power, 'engine must not count enhancement above the cap');
 });
 
+// Shawn's Alma (game screenshot, 2026-12-12): Lv.160, 5 stars, all skills 30, D5 gear at enhancement 60 with
+// 2 promotion stars each and mythic +1/+2/+1/+1, exclusive weapon 5 full stars, Hall of Honor 6.
+// Game panel: Level Power 383,750, Star Power 525,000, Skill Power 294,240, Equipment Power 1,987,624,
+// Mod Vehicle Bonus 411,250, Structure 19,250, Techs 35,000, Hall of Honor 15,000, Exclusive Equipment 487,215,
+// total 4,158,329.
+test('Alma matches the game hero power panel line for line', function () {
+  var engine = require('../planner-combat.js').create(combat);
+  var g = function (id, my) { return {id: id, level: 60, promote: 12, mythic: my}; };
+  var alma = {heroId: 'alma', level: 160, rank: 26, skills: [30, 30, 30, 30], outfits: [], intensify: 6, ex: {star: 25},
+    gear: [g('d5-submachine-gun', 1), g('d5-helmet', 2), g('d5-heavy-armor', 1), g('d5-power-boots', 1)]};
+  var l = engine.hero(alma, {}).lines;
+  assert.strictEqual(l.level, 383750);
+  assert.strictEqual(l.star, 525000);
+  assert.strictEqual(l.skill, 294240);
+  assert.strictEqual(l.equip, 1987624);
+  assert.strictEqual(l.exclusive, 487215);
+  assert.strictEqual(l.hoh, 15000);
+  // Vehicle, Structure and Techs come from the account and already matched in Shawn's planner.
+  assert.strictEqual(l.level + l.star + l.skill + l.equip + l.exclusive + l.hoh + 411250 + 19250 + 35000, 4158329);
+  // Lv.60 (the gear level) instead of Lv.160 is what produced his 192,350 Level Power.
+  assert.strictEqual(engine.hero(Object.assign({}, alma, {level: 60}), {}).lines.level, 192350);
+});
+
+test('gear enhancement typed before promotion is kept, and counts once promotion allows it', function () {
+  assert.strictEqual(C.gearMax(CAP, 5), 100);
+  assert.strictEqual(C.gearMax(CAP, 4), 30);
+  var early = C.gearState(SMG, CAP, {level: 60, promote: 0, mythic: 1});
+  assert.strictEqual(early.level, 50);
+  assert.strictEqual(early.clamped, true);
+  assert.deepStrictEqual(C.gearUnlock(CAP, 5, 60, 0, 1), {promote: 12, mythic: 1});
+  assert.deepStrictEqual(C.gearUnlock(CAP, 5, 90, 30, 0), {promote: 30, mythic: 6});
+  assert.strictEqual(C.gearUnlock(CAP, 5, 60, 12, 1), null);
+  var later = C.gearState(SMG, CAP, {level: 60, promote: 12, mythic: 1});
+  assert.strictEqual(later.level, 60);
+  assert.strictEqual(later.power, 481849);
+});
+
 var MASTER = up.ranks.findIndex(function (r) { return r.name === 'Master Modifier'; });
 
 test('vehicle Upgrade screen matches the game at level 184, Master Modifier', function () {
