@@ -13,6 +13,7 @@
   let data, loading, entries = [], byKey = new Map(), store, root, section = 'research', tree = null, query = '', changedOnly = false, message = '', storageProblem = '', undo;
   let combatData, extras, engine;
   let mountId = 0, heroData, art, mode = 'progress', faction = '', rosterOnly = false, tableView = false, hideMax = false, zoom = 1, selectedSquad = 0, battleMode = 'field';
+  let heroSeen = null;
   const emptySquads = () => ({field: Array.from({length:4},()=>({slots:Array(5).fill(null),type:'shooters',tier:1})),arena:Array.from({length:4},()=>({slots:Array(5).fill(null),type:'shooters',tier:1})),other:Array.from({length:4},()=>({slots:Array(5).fill(null),type:'shooters',tier:1}))});
   const value = key => mode === 'progress' ? current(key) : target(key);
   const heroKey = (id, field='level') => `h:${id}:${field}`;
@@ -52,7 +53,20 @@
       }
     }
     if(key.startsWith('h:')){const id=key.split(':')[1],side=mode==='progress'?store.current:plan().targets,raw=combatData.heroes.find(h=>h.key===id);if(value(heroKey(id))>0){side[heroKey(id,'rank')]=Math.max(1,value(heroKey(id,'rank')));raw.skills.forEach((sk,i)=>{if(value(heroKey(id))>=sk.level&&value(heroKey(id,'rank'))>=sk.unlock&&!value(heroKey(id,'skill'+(i+1))))side[heroKey(id,'skill'+(i+1))]=1;});}}
+    if(key.startsWith('h:'))tidyHero(key.split(':')[1]);
     save(); message=''; render();
+  }
+  /* Keep a hero's parts consistent after any change: enhancement within the max that the item and its
+     promotion allow, no promotion or mythic on items below D5, skills within the rank's skill cap. */
+  function tidyHero(id){
+    const side=mode==='progress'?store.current:plan().targets,floor=k=>mode==='plan'?current(k):0,fit=(k,v)=>{const n=Math.max(floor(k),v);if(value(k)!==n)side[k]=n;};
+    for(const slot of ['weapon','helmet','armor','boots']){
+      const q=value(heroKey(id,slot+'Quality'));
+      if(q!==5){fit(heroKey(id,slot+'Promotion'),0);fit(heroKey(id,slot+'Mythic'),0);}
+      if(!q)fit(heroKey(id,slot),0);
+      fit(heroKey(id,slot),Math.min(value(heroKey(id,slot)),capFor(byKey.get(heroKey(id,slot)))));
+    }
+    for(const i of [1,2,3,4]){const k=heroKey(id,'skill'+i),e=byKey.get(k);if(e)fit(k,Math.min(value(k),capFor(e)));}
   }
   function readSquads(raw) {
     if(raw===undefined)return emptySquads();
@@ -345,13 +359,14 @@
     const assigned=new Set(Object.values(groups).flat());groups.Shelter=data.buildings.map(b=>b.id).filter(id=>!assigned.has(id));
     return Object.entries(groups).map(([name,ids])=>{const list=filtered().filter(e=>ids.includes(e.raw.id)).sort((a,b)=>ids.indexOf(a.raw.id)-ids.indexOf(b.raw.id)||(a.copy||1)-(b.copy||1));return !list.length?'':`<h2 class="p-group-title">${name}</h2><div class="p-building-grid">${list.map(e=>`<article class="p-building">${picture(entryArt(e))}<div><h3>${esc(e.name)}</h3>${stepper(e)}<button class="p-text-button" data-detail="${e.key}">Details</button>${target(e.key)>current(e.key)?`<small class="p-plan-tag">${current(e.key)} → ${target(e.key)}</small>`:''}</div></article>`).join('')}</div>`;}).join('');
   }
-  function heroTile(h,picker) {
-    const lv=heroLevel(h.id),stars=Math.min(10,Math.floor(((value(heroKey(h.id,'rank'))||1)-1)/5));
-    return `<button class="p-hero ${h.rarity} ${lv?'':'inactive'}" ${picker?`data-pick="${h.id}"`:`data-hero="${h.id}"`} aria-label="${esc(h.name)}${lv?`, level ${lv}`:', not activated'}">${heroPic(h.id)}<strong>${esc(h.name)}</strong><small>${lv?`Lv.${lv} · ${'★'.repeat(stars)||'0★'}`:'Activate'}${h.season?` · S${h.season}`:''}</small></button>`;
+  function heroTile(h,picker,power=0) {
+    const lv=heroLevel(h.id),hs=Core.heroStars(value(heroKey(h.id,'rank'))||1),stars=hs.awakened?`${hs.redStars} red ★`:`${hs.stars}★`;
+    return `<button class="p-hero ${h.rarity} ${lv?'':'inactive'}" ${picker?`data-pick="${h.id}"`:`data-hero="${h.id}"`} aria-label="${esc(h.name)}${lv?`, level ${lv}, ${hs.awakened?hs.redStars+' red stars':hs.stars+' stars'}${power?', power '+fmt(power):''}`:', not activated'}">${heroPic(h.id)}<strong>${esc(h.name)}</strong><small>${lv?`Lv.${lv} · ${stars}`:'Activate'}${h.season?` · S${h.season}`:''}</small>${power?`<span class="p-hero-power">${fmt(power)}</span>`:''}</button>`;
   }
   function heroes() {
+    const a=combatState(),acc=engine.account(a),powers=Object.fromEntries(Object.keys(a.owned).map(id=>[id,engine.hero(a.owned[id],a,acc)?.power||0]));
     const list=heroData.heroes.filter(h=>(!faction||h.faction===faction)&&(!rosterOnly||heroLevel(h.id))&&h.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>(heroLevel(b.id)>0)-(heroLevel(a.id)>0)||a.name.localeCompare(b.name));
-    return `<div class="p-tools"><label>Faction <select data-faction><option value="">All factions</option>${['blood-rose','wings-of-dawn','guard-of-order'].map(id=>`<option value="${id}" ${faction===id?'selected':''}>${title(id)}</option>`).join('')}</select></label><label><input type="checkbox" data-roster ${rosterOnly?'checked':''}> Activated only</label><span>${heroData.heroes.filter(h=>heroLevel(h.id)).length} / 36 activated</span></div><div class="p-roster">${list.map(h=>heroTile(h)).join('')||'<p>No heroes match.</p>'}</div>`;
+    return `<div class="p-tools"><label>Faction <select data-faction><option value="">All factions</option>${['blood-rose','wings-of-dawn','guard-of-order'].map(id=>`<option value="${id}" ${faction===id?'selected':''}>${title(id)}</option>`).join('')}</select></label><label><input type="checkbox" data-roster ${rosterOnly?'checked':''}> Activated only</label><span>${heroData.heroes.filter(h=>heroLevel(h.id)).length} / 36 activated</span></div><div class="p-roster">${list.map(h=>heroTile(h,false,powers[h.id])).join('')||'<p>No heroes match.</p>'}</div>`;
   }
   function squadEquipment(){
     const q=selectedSquad,side=mode==='plan'?'target':'current';
@@ -397,12 +412,85 @@
     const lv=value(key),req=requirements(e,lv),from=mode==='plan'?current(key):lv;
     drawer(`<div class="p-detail-head">${picture(entryArt(e))}<div><h2>${esc(e.name)}</h2>${stepper(e)}<p>${esc(costText(costs(e,from,mode==='plan'?lv:e.max)))}</p></div></div>${e.kind==='research'&&e.raw.stats?.length?`<p>${e.raw.stats.map(s=>`${esc(s.label)}: ${esc(s.values[lv-1]??0)}${s.format==='percent'?'%':''}`).join(' · ')}</p>`:''}${req.length?`<p class="p-note">Prerequisites: ${req.map(r=>`${esc(byKey.get(r.key)?.name||r.key)} ${r.level}${r.conservative?' (conservative maximum)':''}`).join(' · ')}</p>`:''}<div class="p-tools"><button data-set="${key}" data-value="${e.max}">Complete</button><button data-set="${key}" data-value="0">${mode==='plan'?'Reset to progress':'Clear'}</button></div><div class="p-table"><table><thead><tr><th>Level</th><th>Cost for this level</th><th>Set ${mode==='plan'?'target':'progress'}</th></tr></thead><tbody>${Array.from({length:e.max},(_,i)=>i+1).map(n=>`<tr ${n===lv?'class="selected"':''}><th>${n}${n<=lv?' ✓':''}</th><td>${esc(costText(costs(e,n-1,n)))}</td><td><button data-set="${key}" data-value="${n}" ${mode==='plan'&&n<current(key)?'disabled':''}>${n===lv?'Selected':'Set '+n}</button></td></tr>`).join('')}</tbody></table></div>`);
   }
+  /* Star pieces drawn as our own SVG: a 5-point star cut into 5 pieces (hero stars) or a hexagon cut
+     into 6 pieces (equipment promotion). */
+  function shape(kind,filled,tone=''){
+    const c=22,pt=(a,r)=>`${(c+r*Math.cos(a*Math.PI/180)).toFixed(2)} ${(c+r*Math.sin(a*Math.PI/180)).toFixed(2)}`;let paths='';
+    if(kind==='star'){for(let k=0;k<5;k++){const a=-90+k*72;paths+=`<path class="${k<filled?'on':''}" d="M${c} ${c}L${pt(a-36,8.6)}L${pt(a,21)}L${pt(a+36,8.6)}Z"/>`;}}
+    else for(let k=0;k<6;k++){const a=-90+k*60;paths+=`<path class="${k<filled?'on':''}" d="M${c} ${c}L${pt(a,20)}L${pt(a+60,20)}Z"/>`;}
+    return `<svg class="p-shape ${kind} ${tone}" viewBox="0 0 44 44" aria-hidden="true">${paths}</svg>`;
+  }
+  /* A row of 5 stars for one counter. steps = pieces done; offset = stored value at 0 pieces. */
+  function pieceRow(key,steps,per,{kind='star',tone='',offset=0,name='star'}={}){
+    const stars=Math.floor(steps/per),bits=steps%per;
+    return `<div class="p-pieces" role="group" aria-label="${esc(title(name))}s">${[0,1,2,3,4].map(i=>{const fill=i<stars?per:i===stars?bits:0,full=(i+1)*per,to=steps===full?i*per:full;return `<button class="p-piece-btn" data-set="${esc(key)}" data-value="${offset+to}" aria-label="${steps===full?`Set to ${i} ${name}s`:`Set to ${i+1} full ${name}${i?'s':''}`}">${shape(kind,fill,tone)}</button>`;}).join('')}</div>`;
+  }
+  function pieceStep(key,label){
+    const e=byKey.get(key),lv=value(key),min=mode==='plan'?current(key):0,cap=capFor(e);
+    return `<div class="p-piece-step"><button data-p-step="${esc(key)}" data-delta="-1" ${lv<=Math.max(min,key.endsWith(':rank')?1:0)?'disabled':''} aria-label="Remove one ${esc(label)} piece">− piece</button><button data-p-step="${esc(key)}" data-delta="1" ${lv>=cap?'disabled':''} aria-label="Add one ${esc(label)} piece">+ piece</button></div>`;
+  }
+  const STAT_NAMES=['Hero ATK','Hero DEF','Hero ATK %','Hero DEF %','Troop capacity','Troop capacity %'];
+  const statText=(n,i)=>i===2||i===3||i===5?`+${n.toFixed(1)}%`:`+${fmt(Math.round(n))}`;
+  /* rows: [name, now, next] as text; a next value is shown with an arrow, green when it goes up. */
+  function statTable(rows,withNext){
+    rows=rows.filter(Boolean);if(!rows.length)return '';
+    return `<table class="p-gear-stats"><tbody>${rows.map(([n,a,b,up])=>`<tr><th>${esc(n)}</th><td>${a}</td>${withNext?`<td class="${up?'up':''}">${b?'→ '+b:''}</td>`:''}</tr>`).join('')}</tbody></table>`;
+  }
+  function statRows(now,next){return now.map((n,i)=>{const m=next?next[i]:n;return n||m?[STAT_NAMES[i],statText(n,i),next?statText(m,i):'',m>n]:null;});}
+  function fxRows(now,next){return now.map((f,i)=>{const m=next?next[i].value:f.value;return f.value||m?[combatData.effectNames[f.id]?.[0]||'Bonus',`+${f.value.toFixed(1)}%`,next?`+${m.toFixed(1)}%`:'',m>f.value]:null;});}
+  const starsWord=n=>`${n} promotion star${n===1?'':'s'}`;
+  function gearCard(id,slot,i){
+    const qKey=heroKey(id,slot+'Quality'),q=value(qKey),items=combatData.equip.filter(e=>e.slot===i+1).sort((a,b)=>b.quality-a.quality),item=items.find(e=>e.quality===q),cap=combatData.heroGates.gearCap;
+    const side=mode==='plan'?'target':'current',pick=`<select data-level="${qKey}" data-side="${side}" aria-label="${title(slot)} item">${[`<option value="0" ${!q?'selected':''} ${mode==='plan'&&current(qKey)>0?'disabled':''}>Nothing equipped</option>`,...items.map(e=>`<option value="${e.quality}" ${q===e.quality?'selected':''} ${mode==='plan'&&e.quality<current(qKey)?'disabled':''}>${esc(e.name.replace('-',' '))}</option>`)].join('')}</select>`;
+    if(!item)return `<article class="p-gear empty"><header>${picture('heroes/equipment/slot-'+slot+'.avif')}<div><h4>${title(slot)}</h4>${pick}</div></header></article>`;
+    const lvKey=heroKey(id,slot),prKey=heroKey(id,slot+'Promotion'),myKey=heroKey(id,slot+'Mythic'),g={level:value(lvKey),promote:value(prKey),mythic:value(myKey)},st=Core.gearState(item,cap,g),promotable=q===5;
+    const next=promotable&&st.promote<30?Core.gearState(item,cap,{...g,promote:st.promote+1}):null;
+    const raise=promotable?cap.promoteBonus.findIndex((b,p)=>p>st.promote&&b>cap.promoteBonus[st.promote]):-1;
+    const promoCost=next?costText(costs(byKey.get(prKey),st.promote,st.promote+1)):'',enCost=st.level<st.maxEnhance?costText(costs(byKey.get(lvKey),st.level,st.level+1)):'';
+    const needs=promotable&&st.mythic<6?cap.mythicNeeds[st.mythic]:null;
+    return `<article class="p-gear q${q}"><header>${picture('heroes/equipment/slot-'+slot+'.avif')}<div><h4>${title(slot)}</h4>${pick}</div><div class="p-gear-power"><small>Item power</small><strong>${fmt(Math.floor(st.power))}</strong></div></header>
+      ${promotable?`<section><div class="p-gear-row"><h5>Promotion</h5><span>${Core.gearStars(st.promote).stars} of 5 stars · ${st.promote%6} of 6 pieces</span></div>${pieceRow(prKey,st.promote,6,{kind:'hex',name:'promotion star'})}${pieceStep(prKey,'promotion')}${st.level<cap.promoteNeedsEnhance&&st.promote<30?`<small class="p-warn">The game opens promotion at enhancement ${cap.promoteNeedsEnhance}.</small>`:''}</section>`:''}
+      <section><div class="p-gear-row"><h5>Enhancement</h5><span>Level ${st.level} of ${st.maxEnhance} max</span></div>${stepper(byKey.get(lvKey))}<small>${promotable?(raise>0?`Max enhancement rises to ${st.maxEnhance+cap.promoteBonus[raise]-cap.promoteBonus[st.promote]} at ${starsWord(Core.gearStars(raise).stars)}.`:'Promotion is at its highest max enhancement.'):`D${q} items stop at enhancement ${st.maxEnhance}. Only D5 items can be promoted.`}</small></section>
+      ${promotable?`<section><div class="p-gear-row"><h5>Mythic</h5><span>${st.mythic?`+${st.mythic} · enhancement stats +${item.my[st.mythic-1]}%`:'Not started'}</span></div>${stepper(byKey.get(myKey))}${needs?`<small>Next mythic level needs enhancement ${needs[0]} and ${starsWord(Core.gearStars(needs[1]).stars)}${st.level>=needs[0]&&st.promote>=needs[1]?'. You have both':''}.</small>`:''}</section>`:''}
+      ${promotable?`<section><div class="p-gear-row"><h5>Promotion stats</h5>${next?'<span>Now → next piece</span>':''}</div>${statTable([['Max enhancement',String(st.maxEnhance),next?String(next.maxEnhance):'',next&&next.maxEnhance>st.maxEnhance],...statRows(st.promo,next?.promo),...fxRows(st.effects,next?.effects)],!!next)}</section>`:''}
+      <section><div class="p-gear-row"><h5>${promotable?'Enhancement stats':'Item stats'}</h5></div>${statTable(statRows(st.enhance),false)||'<small>No stats at this level.</small>'}</section>
+      ${promoCost||enCost?`<section class="p-gear-cost">${promoCost?`<div><span>Next promotion piece</span><strong>${esc(promoCost)}</strong></div>`:''}${enCost?`<div><span>Next enhancement level</span><strong>${esc(enCost)}</strong></div>`:''}</section>`:''}
+    </article>`;
+  }
+  const POWER_LINES={level:'Hero level',star:'Stars',skill:'Skills',equip:'Equipment',exclusive:'Exclusive weapon',outfit:'Outfits',structure:'Faction building',techs:'Research',vehicle:'Vehicle',hoh:'Hall of Honor'};
   function heroDetail(id) {
     const h=hero(id),lv=heroLevel(id);if(!h)return;
     const raw=combatData.heroes.find(h=>h.key===id),rank=value(heroKey(id,'rank'))||1,a=combatState(),stats=lv?engine.hero(a.owned[id],a):null;
-    const field=(name,key)=>`<div><h3>${esc(name)}</h3>${stepper(byKey.get(heroKey(id,key)))}</div>`;
-    const stars=rank<=26?`${Math.floor((rank-1)/5)} gold stars · ${(rank-1)%5}/5 steps`:`Awakened · ${Math.floor((rank-27)/5)} red stars · ${(rank-27)%5}/5 steps`;
-    drawer(`<div class="p-detail-head">${heroPic(id)}<div><h2>${esc(h.name)}</h2><p>${title(h.faction)} · ${title(h.rarity)}</p><strong>${lv?'Level '+lv:'Not activated'}</strong>${stats?`<div class="p-hero-stats"><span>${fmt(stats.power)} power</span><span>${fmt(stats.atk)} ATK</span><span>${fmt(stats.def)} DEF</span><span>${fmt(Math.floor(stats.troops))} troops</span></div>`:''}</div></div>${!lv?`<button class="btn primary" data-activate="${id}">Activate ${esc(h.name)}</button>`:`<div class="p-detail-grid">${field('Level','level')}${field('Rank steps','rank')}</div><p>${stars} · HQ requirement ${combatData.heroGates.heroLevelHq[lv-1]}</p><p>${esc(costText(costs(byKey.get(heroKey(id)),mode==='plan'?current(heroKey(id)):lv,mode==='plan'?lv:Math.min(lv+1,175))))}</p><h3>Skills</h3><div class="p-detail-grid">${raw.skills.map((sk,i)=>{const locked=lv<sk.level||rank<sk.unlock;return `<div><h4>${esc(sk.name)}</h4>${locked?`<small>Unlocks at hero level ${sk.level}, rank ${sk.unlock}</small>`:stepper(byKey.get(heroKey(id,'skill'+(i+1))))}<small>Current rank supports skill level ${Math.min(combatData.heroGates.skillCapByRank[rank-1],sk.variants.at(-1)[1].length)}</small></div>`;}).join('')}</div><h3>Outfits</h3><div class="p-outfits">${raw.outfits.filter(o=>!o.default).map(o=>`<label><input type="checkbox" data-outfit="${heroKey(id,'outfit-'+o.key)}" ${value(heroKey(id,'outfit-'+o.key))?'checked':''} ${mode==='plan'&&current(heroKey(id,'outfit-'+o.key))?'disabled':''}><span><strong>${esc(o.name)}</strong><small>Owned bonus: +${o.atk} ATK · +${o.def} DEF</small></span></label>`).join('')||'<p>No additional outfit in the reference catalogue.</p>'}</div><h3>Equipment</h3><div class="p-detail-grid">${['weapon','helmet','armor','boots'].map(slot=>{const quality=value(heroKey(id,slot+'Quality'));return `<div class="p-equipment">${picture('heroes/equipment/slot-'+slot+'.avif')}<h4>${title(slot)}</h4><label>Equipment<select data-level="${heroKey(id,slot+'Quality')}" data-side="${mode==='plan'?'target':'current'}">${[[0,'None'],[2,'D2'],[3,'D3'],[4,'D4'],[5,'D5']].map(([v,n])=>`<option value="${v}" ${quality===v?'selected':''} ${mode==='plan'&&v<current(heroKey(id,slot+'Quality'))?'disabled':''}>${n}</option>`).join('')}</select></label>${quality>2?`<small>Enhancement</small>${stepper(byKey.get(heroKey(id,slot)))}`:''}${quality===5?`<small>Promotion step</small>${stepper(byKey.get(heroKey(id,slot+'Promotion')))}<small>Mythic level</small>${stepper(byKey.get(heroKey(id,slot+'Mythic')))}`:''}</div>`;}).join('')}</div>${raw.ex.star?.length?`${field('Exclusive weapon level','exclusive')}<small>Requires rank 11 and HQ 12; availability follows the game’s release schedule.</small>`:''}${raw.ex.bt?.length?field('Exclusive breakthrough','breakthrough'):''}${field('Hall of Honor','honor')}<details><summary>Hero power breakdown</summary>${Object.entries(stats.lines).map(([k,v])=>`<div class="planner-total"><span>${esc(({hoh:'Hall of Honor',techs:'Research',structure:'Faction building',star:'Rank'}[k]||title(k)))}</span><strong>${fmt(v)}</strong></div>`).join('')}</details><button data-deactivate="${id}">${mode==='plan'?'Reset planned level':'Deactivate hero'}</button>`}`);
+    const field=(name,key,note='')=>`<div class="p-card"><h4>${esc(name)}</h4>${stepper(byKey.get(heroKey(id,key)))}${note?`<small>${note}</small>`:''}</div>`;
+    let delta=0,compare='';
+    if(stats&&mode==='progress'&&heroSeen?.id===id)delta=stats.power-heroSeen.power;
+    heroSeen=stats?{id,power:stats.power}:null;
+    if(stats&&mode==='plan'){const b=combatState(current),before=b.owned[id]?engine.hero(b.owned[id],b).power:0;if(stats.power!==before)compare=`<span class="p-delta ${stats.power>before?'up':'down'}">${stats.power>before?'+':''}${fmt(stats.power-before)} vs progress</span>`;}
+    const hs=Core.heroStars(rank),awakenable=raw.maxRank>26,rankKey=heroKey(id,'rank');
+    const starText=hs.awakened?`Awakened · ${hs.redStars} of 5 red stars · ${hs.redPieces} of 5 pieces`:`${hs.stars} of 5 stars · ${hs.pieces} of 5 pieces`;
+    const rankCost=rank<raw.maxRank?costText(costs(byKey.get(rankKey),rank,rank+1)):'';
+    const levelCost=lv<175?costText(costs(byKey.get(heroKey(id)),lv,lv+1)):'';
+    const lines=stats?Object.entries(stats.lines).filter(([k,v])=>k!=='total'&&v>0):[],top=Math.max(1,...lines.map(([,v])=>v));
+    const powerPanel=stats?`<div class="p-power"><div class="p-power-main"><small>Hero power</small><strong>${fmt(stats.power)}</strong>${delta?`<span class="p-delta ${delta>0?'up':'down'}">${delta>0?'+':''}${fmt(delta)}</span>`:''}${compare}</div><dl><div><dt>Hero ATK</dt><dd>${fmt(Math.round(stats.atk))}</dd></div><div><dt>Hero DEF</dt><dd>${fmt(Math.round(stats.def))}</dd></div><div><dt>Troop capacity</dt><dd>${fmt(Math.floor(stats.troops))}</dd></div></dl></div>`:'';
+    drawer(`<div class="p-detail-head p-hero-head">${heroPic(id)}<div><h2>${esc(h.name)}</h2><p>${title(h.faction)} · ${title(h.rarity)}${h.season?` · Season ${h.season}`:''}</p>${lv?`<div class="p-head-stars">${shape('star',5)}<strong>${hs.awakened?`Awakened +${hs.redStars}`:`${hs.stars}`}</strong><span>Lv.${lv}</span></div>`:'<strong>Not activated</strong>'}</div></div>${powerPanel}${!lv?`<button class="btn primary" data-activate="${id}">Activate ${esc(h.name)}</button>`:`
+      <h3>Level and stars</h3>
+      <div class="p-detail-grid">
+        <div class="p-card"><h4>Level</h4>${stepper(byKey.get(heroKey(id)))}<small>${levelCost?`Next level: ${esc(levelCost)}`:'Max level'} · needs HQ ${combatData.heroGates.heroLevelHq[lv-1]}</small></div>
+        <div class="p-card p-star-card"><div class="p-gear-row"><h4>Stars</h4><span>${starText}</span></div>${pieceRow(rankKey,Math.min(25,rank-1),5,{offset:1})}${awakenable&&rank>=26?`<div class="p-awaken"><small>Awakening</small>${pieceRow(rankKey,Math.max(0,rank-27),5,{tone:'red',offset:27,name:'red star'})}${rank===26?`<button class="p-text-button" data-set="${rankKey}" data-value="27">Mark awakened</button>`:''}</div>`:''}${pieceStep(rankKey,'star')}<small>${rankCost?`Next piece: ${esc(rankCost)}`:'All stars complete'}. Each star has 5 pieces, like the game's Star Up screen. Tap a star to fill it.</small></div>
+      </div>
+      <h3>Skills</h3>
+      <div class="p-detail-grid">${raw.skills.map((sk,i)=>{const locked=lv<sk.level||rank<sk.unlock,k=heroKey(id,'skill'+(i+1)),capNow=capFor(byKey.get(k));return `<div class="p-card ${locked?'locked':''}"><h4>${esc(sk.name)}</h4>${locked?`<small>🔒 Unlocks at hero level ${sk.level}${sk.unlock>1?` and ${Core.heroStars(sk.unlock).stars} stars`:''}</small>`:`${stepper(byKey.get(k))}<small>Your stars allow skill level ${capNow}</small>`}</div>`;}).join('')}</div>
+      <h3>Equipment</h3>
+      <div class="p-gear-grid">${['weapon','helmet','armor','boots'].map((slot,i)=>gearCard(id,slot,i)).join('')}</div>
+      <p class="p-note">Item power, max enhancement, promotion stats and promotion costs match the game's Promote screen (checked against a D5 Submachine Gun at enhancement 65, +1 mythic, 3 promotion stars).</p>
+      ${raw.ex.star?.length||raw.ex.bt?.length?`<h3>Exclusive weapon</h3><div class="p-detail-grid">${raw.ex.star?.length?field('Exclusive weapon level','exclusive','Needs 3 stars (rank 11) and HQ 12. It opens on the game’s release schedule.'):''}${raw.ex.bt?.length?field('Exclusive breakthrough','breakthrough'):''}</div>`:''}
+      <h3>Hall of Honor and outfits</h3>
+      <div class="p-detail-grid">${field('Hall of Honor','honor')}</div>
+      <div class="p-outfits">${raw.outfits.filter(o=>!o.default).map(o=>`<label><input type="checkbox" data-outfit="${heroKey(id,'outfit-'+o.key)}" ${value(heroKey(id,'outfit-'+o.key))?'checked':''} ${mode==='plan'&&current(heroKey(id,'outfit-'+o.key))?'disabled':''}><span><strong>${esc(o.name)}</strong><small>Owned bonus: +${o.atk} ATK · +${o.def} DEF</small></span></label>`).join('')||'<p class="planner-muted">No extra outfit for this hero yet.</p>'}</div>
+      <h3>Where the power comes from</h3>
+      <div class="p-power-lines">${lines.sort((x,y)=>y[1]-x[1]).map(([k,v])=>`<div><span>${esc(POWER_LINES[k]||title(k))}</span><i style="width:${Math.max(2,Math.round(v/top*100))}%"></i><strong>${fmt(Math.round(v))}</strong></div>`).join('')}</div>
+      <p class="p-note">Hero power counts the research, buildings and vehicle you have entered in this planner. Anything not entered here will make the in-game number higher.</p>
+      <button data-deactivate="${id}">${mode==='plan'?'Reset planned level':'Deactivate hero'}</button>`}`);
   }
   function pickHero(slot) {
     drawer(`<h2>Choose hero · slot ${slot+1}</h2><p>Assigned heroes will move from their previous slot.</p><div class="p-roster" data-pick-slot="${slot}">${heroData.heroes.filter(h=>heroLevel(h.id)).map(h=>heroTile(h,true)).join('')||'<p>No activated heroes yet. Open Heroes and activate your roster first.</p>'}</div>`);
@@ -450,7 +538,7 @@
       if(d.mode){mode=d.mode;message='';render();return;}
       if(d.tree){tree=d.tree;query='';zoom=1;render();fitTree();root.scrollIntoView({block:'start'});return;}
       if(d.detail){detail(d.detail);return;}
-      if(d.hero){heroDetail(d.hero);return;}
+      if(d.hero){heroSeen=null;heroDetail(d.hero);return;}
       if(d.activate){changeLevel(heroKey(d.activate),1);heroDetail(d.activate);return;}
       if(d.deactivate){changeLevel(heroKey(d.deactivate),0);heroDetail(d.deactivate);return;}
       if(d.pStep||d.set) {
@@ -532,7 +620,7 @@
       root=el; const ticket=++mountId; document.title='POW Planner | POW 713';
       root.classList.add('pow-planner');root.innerHTML='<p role="status">Loading your planner…</p>';
       try {
-        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-1`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
+        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-2`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
         if(ticket!==mountId || !el.isConnected)return;
         load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
         el.addEventListener('input',e=>{if(e.target.hasAttribute('data-search')){query=e.target.value;el.querySelector('[data-rows]').innerHTML=rows();}});
