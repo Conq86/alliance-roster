@@ -122,6 +122,22 @@
     return base + ((cap.promoteBonus || [])[promote || 0] || 0) + ((cap.mythicBonus || [])[mythic || 0] || 0);
   }
 
+  /* Highest enhancement an item can ever reach (full promotion and mythic). Entries are stored up to this,
+     so the order in which someone types enhancement and promotion never loses a number. */
+  function gearMax(cap, quality) {
+    return gearCap(cap, quality, (cap && cap.promoteMax) || 0, (cap && cap.mythicMax) || 0);
+  }
+  /* The fewest promotion pieces (and mythic, if promotion alone can't do it) that let `level` count.
+     Returns null when the level already counts. */
+  function gearUnlock(cap, quality, level, promote, mythic) {
+    if (level <= gearCap(cap, quality, promote, mythic) || quality !== 5) return null;
+    var max = (cap && cap.promoteMax) || 0;
+    for (var p = promote || 0; p <= max; p++) if (gearCap(cap, quality, p, mythic) >= level) return {promote: p, mythic: mythic || 0};
+    var my = (cap && cap.mythicMax) || 0;
+    for (var q = promote || 0; q <= max; q++) if (gearCap(cap, quality, q, my) >= level) return {promote: q, mythic: my};
+    return null;
+  }
+
   /* One equipped item, using the same tables as the combat engine.
      Stat rows are [Hero ATK, Hero DEF, ATK %, DEF %, Troop capacity, Troop capacity %]. */
   function gearState(item, cap, g) {
@@ -132,7 +148,8 @@
     var enhance = (item.lvs[en] || [0, 0, 0, 0, 0, 0]).map(function (n) { return n * mult; });
     var promo = promote ? (item.prs[promote - 1] || [0, 0, 0, 0, 0, 0]).slice() : [0, 0, 0, 0, 0, 0];
     var effects = Object.keys(item.prx || {}).map(function (id) { return {id: id, value: promote ? item.prx[id][promote - 1] || 0 : 0}; });
-    var power = (item.lv[en] || 0) * mult + (promote ? item.pr[promote - 1] || 0 : 0) + (mythic ? (item.myp || [])[mythic - 1] || 0 : 0);
+    /* The game rounds each item's power down before adding the items together. */
+    var power = Math.floor((item.lv[en] || 0) * mult + (promote ? item.pr[promote - 1] || 0 : 0) + (mythic ? (item.myp || [])[mythic - 1] || 0 : 0));
     return {level: en, maxEnhance: maxEnhance, promote: promote, mythic: mythic, power: power, enhance: enhance, promo: promo,
       stats: enhance.map(function (n, i) { return n + promo[i]; }), effects: effects, clamped: level > en};
   }
@@ -250,5 +267,5 @@
     return {type: type, level: Math.min.apply(null, items.map(function (x) { return x.rank || 0; }))};
   }
 
-  return {formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet, moduleStats, pluginPower, exclusiveState, exclusiveShards};
+  return {formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearMax, gearUnlock, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet, moduleStats, pluginPower, exclusiveState, exclusiveShards};
 });

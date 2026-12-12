@@ -41,7 +41,7 @@
         const pr=Math.max(0,Math.min(g.promote||0,e.pr?.length||0)),my=Math.max(0,Math.min(g.mythic||0,e.my?.length||0)),gc=d.heroGates.gearCap,cap=(gc.base[e.quality]||0)+(e.quality===5?(gc.promoteBonus[pr]||0)+(gc.mythicBonus[my]||0):0),en=Math.max(0,Math.min(g.level||0,cap,e.lv.length-1));
         const multiplier=1+(get(e.my,my-1)||0)/100,st=[...(e.lvs[en]||[0,0,0,0,0,0])];st.forEach((n,i)=>st[i]=n*multiplier);
         sumStats(st);sumStats(e.prs?.[pr-1]);add(fx,effects(e.lvx,en+1));add(fx,effects(e.prx,pr));
-        lines.equip+=get(e.lv,en)*multiplier+get(e.pr,pr-1)+get(e.myp,my-1);
+        lines.equip+=Math.floor(get(e.lv,en)*multiplier+get(e.pr,pr-1)+get(e.myp,my-1)); // the game rounds each item down
       }
       for(const [key,table] of [['star','star'],['bt','bt']]){const n=h.ex?.[key]||0;if(!n)continue;lines.exclusive+=get(raw.ex[table],n-1);sumStats(raw.ex[table+'St']?.[n-1]);if(key==='star')add(fx,effects(raw.ex.starX,n));}
       const outfit=[0,0];for(const o of raw.outfits||[])if(h.outfits?.includes(o.key)){outfit[0]+=o.atk;outfit[1]+=o.def;}lines.outfit=(outfit[0]+outfit[1])*25;
