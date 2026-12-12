@@ -10,7 +10,7 @@
   const clone = o => JSON.parse(JSON.stringify(o));
   const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const fresh = () => ({version: 3, settings: {}, squads: emptySquads(), current: {}, inventory: {}, plans: [{id: uid(), name: 'My next upgrades', targets: {}}], selected: null});
-  let data, loading, entries = [], byKey = new Map(), store, root, section = 'research', tree = null, query = '', changedOnly = false, message = '', storageProblem = '', loadNote = '', oldSave = '', undo;
+  let data, loading, entries = [], byKey = new Map(), store, root, section = 'research', tree = null, query = '', changedOnly = false, message = '', storageProblem = '', loadNote = '', oldSave = '', freshStart = false, undo;
   let combatData, extras, engine;
   let mountId = 0, heroData, art, mode = 'progress', faction = '', rosterOnly = false, tableView = false, hideMax = false, zoom = 1, selectedSquad = 0, battleMode = 'field';
   let heroSeen = null;
@@ -214,6 +214,7 @@
   }
   let persistAsked = false;
   function save() {
+    freshStart = false;
     try { localStorage.setItem(KEY, JSON.stringify(store)); storageProblem = ''; }
     catch (_) { storageProblem = 'This browser is not saving your changes (private mode, an in-app browser or full storage). They last until you close this page. Export a backup, or use the POW app.'; return; }
     // Ask the browser to keep this site's data instead of clearing it to free space. Installed apps get this by default.
@@ -230,7 +231,7 @@
     let saved = null;
     try { saved = localStorage.getItem(KEY); }
     catch (_) { storageProblem = 'This browser is blocking saved data (private mode or an in-app browser). Changes last until you close this page. Export a backup, or use the POW app.'; return; }
-    if (!saved) return;
+    if (!saved) { freshStart = true; return; }
     let raw;
     try { raw = JSON.parse(saved); } catch (_) { raw = null; }
     const report = {skipped: 0};
@@ -734,15 +735,41 @@
   // Members who use the site in a browser lose progress when the browser clears it (iPhone Safari after a
   // week unused, in-app browsers from chat links, private mode). The installed app keeps it.
   const STRIP_KEY = 'pow713.appstrip.hidden';
+  const MOVE_KEY = 'pow713.appmove.hidden';
+  function moveOverNote() {
+    // The installed iPhone app keeps its own saves, separate from Safari, so a first launch starts empty.
+    let hidden = false; try { hidden = !!localStorage.getItem(MOVE_KEY); } catch (_) {}
+    if (!freshStart || hidden || storageProblem) return '';
+    return `<div class="p-appstrip" role="note"><p><strong>Welcome to the POW app.</strong> Used the planner in a browser before? Open it there, tap Export backup, then import that file here. Everything you add in the app saves on this device.</p><div class="p-appstrip-actions"><button class="btn primary" data-action="import">Import backup</button><button class="link-button" data-action="hide-movenote">Start fresh</button></div></div>`;
+  }
   function appStrip() {
-    const A = window.POWApp; if (!A || A.installed()) return '';
+    const A = window.POWApp; if (!A) return '';
+    if (A.installed()) return moveOverNote();
     let hidden = 0; try { hidden = Number(localStorage.getItem(STRIP_KEY)) || 0; } catch (_) {}
     const inApp = A.inApp(); if (!inApp && Date.now() - hidden < 7 * 864e5) return '';
     return `<div class="p-appstrip${inApp?' warn':''}" role="note"><p>${inApp?'<strong>This in-app browser may not keep your progress.</strong> Open the site in Chrome or Safari, or get the POW app.':'<strong>Your progress is saved in this browser only.</strong> Browsers can clear it. Get the POW app or export a backup to keep it safe.'}</p><div class="p-appstrip-actions"><button class="btn primary" data-appinstall>Get the app</button><button class="btn" data-action="export">Export backup</button>${inApp?'':'<button class="link-button" data-action="hide-appstrip" aria-label="Hide this for a week">Not now</button>'}</div></div>`;
   }
+  // A number typed into a box only saves on "change" (Enter or tapping away). Closing or switching away
+  // from the app first would drop it, so send that change ourselves before the page is hidden.
+  let flushBound = false;
+  function flushTyping() {
+    const a = document.activeElement;
+    if (!root || !a || !root.contains(a) || !a.matches('input[data-level],input[data-inventory],input[data-setting]')) return;
+    if (a.value !== a.defaultValue) a.dispatchEvent(new Event('change', {bubbles: true}));
+  }
   function exportBackup() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(store,null,2)], {type:'application/json'}));
-    const a = document.createElement('a'); a.href = url; a.download = `pow-planner-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const name = `pow-planner-${new Date().toISOString().slice(0,10)}.json`, text = JSON.stringify(store,null,2);
+    const download = () => {
+      const url = URL.createObjectURL(new Blob([text], {type:'application/json'}));
+      const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    // iPhone/iPad home-screen apps handle file downloads poorly; the share sheet offers Save to Files instead.
+    const A = window.POWApp, file = typeof File === 'function' ? new File([text], name, {type:'application/json'}) : null;
+    if (A && A.ios && A.ios() && A.installed() && file && navigator.canShare?.({files:[file]})) {
+      navigator.share({files:[file], title:'POW Planner backup'}).catch(e => { if (e?.name !== 'AbortError') download(); });
+      return;
+    }
+    download();
   }
   function ask(text, initial) {
     return new Promise(resolve => {
@@ -802,6 +829,7 @@
     if (action === 'export') return exportBackup();
     if (action === 'oldsave') return downloadOldSave();
     if (action === 'dismiss-note') { loadNote = ''; render(); return; }
+    if (action === 'hide-movenote') { try { localStorage.setItem(MOVE_KEY, String(Date.now())); } catch (_) {} freshStart = false; render(); return; }
     if (action === 'hide-appstrip') { try { localStorage.setItem(STRIP_KEY, String(Date.now())); } catch (_) {} render(); return; }
     if (action === 'import') { root.querySelector('[data-import]').click(); return; }
     if (action === 'requirements') return includeRequirements();
@@ -858,7 +886,7 @@
       try {
         if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-11`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
         if(ticket!==mountId || !el.isConnected)return;
-        load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
+        load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);if(!flushBound){flushBound=true;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushTyping();});window.addEventListener('pagehide',flushTyping);}
         el.addEventListener('input',e=>{if(e.target.hasAttribute('data-search')){query=e.target.value;el.querySelector('[data-rows]').innerHTML=rows();}});
       }catch(_){if(ticket===mountId && el.isConnected)el.innerHTML='<p>The planner data could not load. Check your connection and reopen Planner.</p><button class="btn" data-go="resources">Back to Resources</button>';}
     }
