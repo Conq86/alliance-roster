@@ -523,3 +523,27 @@
   .pow-planner .p-veh-tabs span{font-size:10px}
   .pow-planner .p-plugin-board{grid-template-columns:1fr;grid-template-areas:"top" "left" "right" "bottom"}
 }
+/* Round 4: real vehicle power split, module stats, plugin power, exclusive weapon Star Up card. */
+.pow-planner .p-veh-split{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 10px;margin:8px 0 0;text-align:center}
+.pow-planner .p-veh-split div{min-width:0}
+.pow-planner .p-veh-split dt{font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--p-muted)}
+.pow-planner .p-veh-split dd{margin:0;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.pow-planner .p-part-detail header .p-gear-power strong{font-size:18px}
+.pow-planner .p-part-detail .p-gear-row{margin-top:12px}
+.pow-planner .p-part-detail .p-gear-stats{margin:6px 16px 0}
+.pow-planner .p-form-power{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:10px 0;padding:10px 14px;border-radius:12px;border:1px solid var(--p-line);background:#0d1729}
+.pow-planner .p-form-power span{font-size:12px;color:var(--p-muted)}
+.pow-planner .p-form-power strong{font-size:18px;color:var(--p-gold);font-variant-numeric:tabular-nums}
+.pow-planner .p-plugin-power{display:block;margin:2px 0;font-size:13px;color:var(--p-gold);font-variant-numeric:tabular-nums}
+.pow-planner .p-shape.pent path.on{fill:#d98cff}
+.pow-planner .p-excl{margin-bottom:12px;border-color:#7a4b9c}
+.pow-planner .p-excl>header{background:linear-gradient(90deg,#3d2357,#21172f 70%,transparent)}
+.pow-planner .p-excl-mark{width:44px;height:44px}
+.pow-planner .p-excl-cost>div{flex-direction:row!important;flex-wrap:wrap;align-items:baseline;gap:2px 8px!important}
+.pow-planner .p-excl-cost span{flex:1 1 100%}
+.pow-planner .p-excl-cost em{font-style:normal;font-size:12px;color:var(--p-muted)}
+.pow-planner .p-excl>small{padding:0 12px 12px}
+@media(max-width:700px){
+  .pow-planner .p-veh-split{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pow-planner .p-part-detail header{flex-wrap:wrap}
+}

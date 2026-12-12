@@ -227,5 +227,62 @@ test('plugin formation: four of one faction, set level is the lowest star', func
   assert.deepStrictEqual(C.formationSet([{type: 2, rank: 2}, null, {type: 2, rank: 1}, {type: 2, rank: 1}]), {type: 0, level: 0});
 });
 
+test('exterior module stats and power match the game and the Wild Hoggs table', function () {
+  var mods = extras.vehicle.modules;
+  // Start of each level is the table value.
+  assert.strictEqual(C.moduleStats(mods, 'def', 1, 0).power, 9000);
+  assert.strictEqual(C.moduleStats(mods, 'def', 15, 0).power, 1950000);
+  assert.strictEqual(C.moduleStats(mods, 'atk', 6, 0).third, 1.25);
+  assert.strictEqual(C.moduleStats(mods, 'def', 6, 0).third, 0.5);
+  assert.strictEqual(C.moduleStats(mods, 'def', 0, 0).power, 0);
+  // The power formula gives every row of the table for both kinds.
+  mods.levels.forEach(function (r) {
+    assert.strictEqual(r[1] * 3000 + r[2] * 6000 + r[3] * 30000, r[0]);
+    assert.strictEqual(r[1] * 3000 + r[2] * 6000 + r[4] * 12000, r[0]);
+  });
+  // Game: Tactical Radar Lv.8 at 66% shows 33.2% siege DEF, 26.6% DEF, 1.9% HP and 316,200 power.
+  var s = C.moduleStats(mods, 'def', 8, 66);
+  assert.strictEqual(s.slot, 33.2);
+  assert.strictEqual(s.main, 26.6);
+  assert.strictEqual(s.thirdExact, false);
+  assert.strictEqual(33.2 * 3000 + 26.6 * 6000 + 1.9 * 30000, 316200);
+  // Bar does nothing below Lv.8 or at the top level.
+  assert.strictEqual(C.moduleStats(mods, 'def', 7, 50).slot, 15);
+  assert.strictEqual(C.moduleStats(mods, 'def', 15, 50).power, 1950000);
+});
+
+test('tactical plugin power: table at whole stars, 300 x stat between stars for I to III', function () {
+  var pp = extras.vehicle.pluginPower;
+  combat.chips.forEach(function (ch) {
+    var flat = Object.keys(ch.fx).filter(function (id) { return !(combat.effectNames[id] || [])[1]; })[0];
+    ch.lv.forEach(function (row, i) {
+      var r = C.pluginPower(pp, ch.quality, row[0], row[1], ch.fx[flat][Math.min(i, ch.fx[flat].length - 1)]);
+      if (!row[1]) assert.strictEqual(r.power, pp.byQuality[ch.quality][row[0]], ch.id + ' star ' + row[0]);
+      if (!row[1] && ch.quality < 5) assert.strictEqual(r.power, 300 * ch.fx[flat][Math.min(i, ch.fx[flat].length - 1)], ch.id);
+      if (row[1] && ch.quality === 5) assert.strictEqual(r.exact, false);
+    });
+  });
+  assert.strictEqual(C.pluginPower(pp, 5, 10, 0, 0).power, 1654000);
+});
+
+test('exclusive weapon matches the game (Ms. Wrecker at 2 stars and 1 piece)', function () {
+  var h = combat.heroes.filter(function (x) { return x.key === 'harleyna'; })[0];
+  var s = C.exclusiveState(h.ex, 11);
+  assert.strictEqual(s.stars, 2);
+  assert.strictEqual(s.pieces, 1);
+  assert.strictEqual(s.power, 146164);
+  assert.strictEqual(s.atk, 2150);
+  assert.strictEqual(s.def, 2150);
+  assert.strictEqual(s.next.atk, 2508);
+  assert.strictEqual(s.extra[0].id, '35012');
+  assert.strictEqual(s.extra[0].value, 3);
+  assert.strictEqual(C.exclusiveShards(h.cost.ex, 11, 12), 20);
+  assert.strictEqual(C.exclusiveShards(h.cost.ex, 0, 25), 20 + 5 * 4 + 10 * 5 + 20 * 5 + 30 * 5 + 50 * 5);
+  assert.strictEqual(C.exclusiveState(h.ex, 25).next, null);
+  assert.strictEqual(C.exclusiveState(h.ex, 0).power, 0);
+  assert.strictEqual(C.exclusiveState(h.ex, 0).extra[0].value, 0);
+  assert.strictEqual(C.exclusiveState(h.ex, 0).next.extra[0].value, h.ex.starX['35012'][0]);
+});
+
 console.log('\n' + passed + ' passed, ' + failures + ' failed');
 process.exit(failures ? 1 : 0);

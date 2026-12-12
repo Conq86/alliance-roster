@@ -42,4 +42,21 @@ Checked against in-game screenshots of the vehicle screens (Master Modifier rank
 - Exterior Module EXP: the Lv.8 bar shows 14,475 / 21,870, which matches our module EXP table. One Lv.1 module is worth 5 EXP. Max level 15.
 - Exterior Module slot names (Tactical Radar, Solar Cell, Hubcap, Nitro Booster, Hybrid Armor, Mounted Cannon) are the names shown in the reference planner.
 
-Not available in our data, and labelled on the page: Exterior Module stats and power, and the Master Modifier rank progress percentage. Vehicle power on the page counts level and modifications only, so the game number is higher once modules and plugins are added. The tank, slot and plugin drawings are made by this site, not taken from the game.
+Not available in our data, and labelled on the page: the Master Modifier rank progress percentage. The tank, slot and plugin drawings are made by this site, not taken from the game.
+
+## Exterior modules and Tactical Plugins (2026-12-12)
+
+Source: Wild Hoggs, "Mod Vehicle: All values at a glance" (wild-hoggs.com/tools/tank/costs/). Its vehicle level power column matches our `vehicle_levels` power exactly, and its plugin hero ATK/DEF and Plugin Resonance values match `combat.json`, so we trust its other tables. Stored in `extras.json` as `vehicle.modules` and `vehicle.pluginPower`.
+
+- Exterior module power and bonuses at the start of each level (same for all six modules): Lv.1 9,000 power, slot +1%, main +1% ... Lv.15 1,950,000, slot +200%, main +125%, HP +20% or DMG +50%. The third stat starts at Lv.6.
+- Module power is 3,000 per slot %, 6,000 per main %, and 30,000 per HP % (DEF modules) or 12,000 per DMG % (ATK modules). This gives every power value in the table.
+- Checked against the game: Tactical Radar Lv.8 with the bar at 66% (14,475 / 21,870 EXP) shows Troop DEF in Siege Attacks 33.2%, Troop DEF 26.6%, Troop HP 1.9% and 316,200 power. The first two grow in a straight line with the bar percent (20 + 0.66 x 20, 20 + 0.66 x 10). The power formula with those three shown values gives 316,200 exactly.
+- Not confirmed: how the third stat (HP or DMG) grows inside the bar (1.9% at 66% fits neither a straight line nor even steps at 25/50/75%). The page keeps the level-start value and says the power may read low by up to the next level's step.
+- Which modules are ATK or DEF, and the slot stat names other than Tactical Radar's, follow the public module guides; only Tactical Radar's wording was seen on a game screen.
+- Tactical Plugin power by quality and star, same for every slot and faction: I 54,000; II 60,000 to 108,000 (0 to 5 stars); III 66,000 to 217,200; Ultra IV 174,000 to 1,654,000 (0 to 10 stars). For I to III the power is exactly 300 x the plugin's hero ATK or DEF at every star, so steps between stars use that. Ultra IV power between stars is not known; the page shows the last full star with a +.
+- Vehicle power on the page adds level, modifications, all six modules and the plugins in all four formations. Counting all four formations is our reading of the game (the game's total is the same on every formation tab); not yet compared with a full game total.
+- Wild Hoggs says Plugin Resonance (the set bonus) unlocks only when all Tactical Plugins are orange quality. The planner still applies the set bonus at any quality; not confirmed either way.
+
+## Exclusive weapon Star Up (2026-12-12)
+
+Checked against the game's Ms. Wrecker (Harleyna) screen at 2 stars and 1 piece (11 Star Up steps): item power 146,164, Hero ATK and DEF +2,150 rising to +2,508 on the next piece, Troop HP +3.0%, and both Star Up buttons cost 20 (Ms. Wrecker shards or Universal Exclusive Equipment Fragments). Star Up is 5 pentagon stars of 5 pieces. Shards per piece: 20 for the first, then 5, 5, 5, 5, then 10 x5, 20 x5, 30 x5, 50 x5 (590 in total). The pentagon drawing is made by this site.

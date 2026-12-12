@@ -393,8 +393,8 @@
     return vehicleView();
   }
   /* Vehicle: the game's four screens (Upgrade, Modify, Exterior Module, Tactical Plugin) with our own
-     drawings. Every number on these screens comes from the planner data; where the data has no value
-     (exterior module stats and power), the screen says so. */
+     drawings. Every number on these screens comes from the planner data; where a value is not confirmed,
+     the screen says so. */
   const VTABS=[['upgrade','Upgrade','up'],['modify','Modify','gear'],['parts','Exterior Module','wrench'],['plugins','Tactical Plugin','chip']];
   const PARTS=[{id:'tactical-radar',name:'Tactical Radar',icon:'radar'},{id:'solar-cell',name:'Solar Cell',icon:'solar'},{id:'hubcap',name:'Hubcap',icon:'hubcap'},{id:'nitro-booster',name:'Nitro Booster',icon:'nitro'},{id:'hybrid-armor',name:'Hybrid Armor',icon:'armor'},{id:'mounted-cannon',name:'Mounted Cannon',icon:'cannon'}];
   const FORMS=['Cheetah Armored Vehicle','Hercules','Destroyer','Destroyer-EX'];
@@ -442,19 +442,33 @@
   const effLabel=(id,v)=>{const [name,pct]=combatData.effectNames[id]||['Effect',0];return `${esc(name)}`;};
   const effValue=(id,v)=>{const pct=(combatData.effectNames[id]||[])[1];return `${Number(v||0).toLocaleString('en',{maximumFractionDigits:2})}${pct?'%':''}`;};
   function vehicleForm(read=value){let name='';for(const n of modNodes())if(FORMS.includes(n.name)&&read('m:'+n.node)>=n.maxLevel)name=n.name;return name;}
-  function vehiclePower(read=value){const lv=read('v:level');let p=data.vehicle_levels.levels[lv]?.power||0;for(const n of modNodes())p+=read('m:'+n.node)*n.powerPerLevel;return p;}
+  /* Vehicle power as the game adds it up: vehicle level, modifications, the six exterior modules and the
+     Tactical Plugins in all four formations. exact is false where a module's third stat or an Ultra (IV)
+     plugin sits between known values (see planner-core.js). */
+  const MODS=()=>extras.vehicle.modules;
+  function partPct(i,read=value){const k='part:'+i,lv=read(k);return lv&&lv===current(k)?Core.partState(extras.vehicle.upgrade.parts,lv,current('cfg:partexp:'+i)).pct:0;}
+  function partStats(i,read=value){return Core.moduleStats(MODS(),MODS().parts[PARTS[i].id].kind,read('part:'+i),partPct(i,read));}
+  function chipPower(f,slot,read=value){const c=combatData.chips[read(`cfg:chip:${f}:${slot}`)-1];if(!c)return null;const i=Math.min(read(`plugin:${f}:${slot}`),c.lv.length-1),row=c.lv[i]||[0,0],flat=Object.keys(c.fx||{}).find(id=>!(combatData.effectNames[id]||[])[1]);return Core.pluginPower(extras.vehicle.pluginPower,c.quality,row[0],row[1],flat?c.fx[flat][Math.min(i,c.fx[flat].length-1)]:0);}
+  function vehicleParts(read=value){
+    const level=data.vehicle_levels.levels[read('v:level')]?.power||0;let mods=0,modules=0,plugins=0,exact=true;
+    for(const n of modNodes())mods+=read('m:'+n.node)*n.powerPerLevel;
+    PARTS.forEach((_,i)=>{const s=partStats(i,read);modules+=s.power;if(!s.thirdExact)exact=false;});
+    for(let f=0;f<4;f++)for(let slot=0;slot<4;slot++){const p=chipPower(f,slot,read);if(p){plugins+=p.power;if(!p.exact)exact=false;}}
+    return {level,mods,modules,plugins,exact,total:level+mods+modules+plugins};
+  }
+  function vehiclePower(read=value){return vehicleParts(read).total;}
   function vehicleAdds(read=value){try{return engine.account(combatState(read)).vehicle||[0,0];}catch(_){return [0,0];}}
   function vehHead(){
-    const up=extras.vehicle.upgrade,rank=setting('vehicleRank'),power=vehiclePower(),adds=vehicleAdds(),form=vehicleForm();
+    const up=extras.vehicle.upgrade,rank=setting('vehicleRank'),vp=vehicleParts(),power=vp.total,adds=vehicleAdds(),form=vehicleForm();
     const diff=mode==='plan'?power-vehiclePower(current):0,addDiff=mode==='plan'?adds[0]-vehicleAdds(current)[0]:0;
     return `<div class="p-veh-head"><label class="p-veh-rank"><span class="p-rank-badge" aria-hidden="true">${Array.from({length:up.ranks.length},(_,i)=>`<i class="${i<=rank?'on':''}"></i>`).reverse().join('')}</span><span><small>Modifier rank</small><select data-setting="vehicleRank" aria-label="Modifier rank">${up.ranks.map((x,i)=>`<option value="${i}" ${i===rank?'selected':''}>${esc(x.name)}</option>`).join('')}</select></span></label>
-      <div class="p-veh-power"><small>${form?esc(form):'Your vehicle'}</small><strong>${fmt(power)}</strong><span>Level and modification power${diff?` <b class="up">+${fmt(diff)}</b>`:''}</span></div>
+      <div class="p-veh-power"><small>${form?esc(form):'Your vehicle'}</small><strong>${vp.exact?'':'~'}${fmt(power)}</strong>${diff?`<span><b class="up">+${fmt(diff)} from plan</b></span>`:''}<dl class="p-veh-split">${[['Level',vp.level],['Modifications',vp.mods],['Modules',vp.modules],['Plugins',vp.plugins]].map(([n,v])=>`<div><dt>${n}</dt><dd>${fmt(v)}</dd></div>`).join('')}</dl></div>
       <div class="p-veh-adds"><small>Adds to every hero</small><strong>ATK +${fmt(adds[0])}</strong><strong>DEF +${fmt(adds[1])}</strong>${addDiff?`<span class="up">+${fmt(addDiff)} from plan</span>`:''}</div></div>
       <nav class="p-veh-tabs" aria-label="Vehicle screens">${VTABS.map(([k,label,icon])=>`<button data-vtab="${k}" aria-pressed="${vtab===k}">${vic(icon)}<span>${label}</span></button>`).join('')}</nav>`;
   }
   function vehicleView(){
     const body=vtab==='modify'?modifyView():vtab==='parts'?partsView():vtab==='plugins'?pluginsView():upgradeView();
-    return `<div class="p-veh">${vehHead()}${body}<p class="p-note p-veh-foot">Your game's vehicle power also counts exterior modules and Tactical Plugins. This planner has no power numbers for those yet, so the power above covers level and modifications only.</p></div>`;
+    return `<div class="p-veh">${vehHead()}${body}<p class="p-note p-veh-foot">Vehicle power adds up the vehicle level, modifications, all six exterior modules and the Tactical Plugins in all four formations. A ~ means one module or Ultra plugin sits between values we can confirm, so the real number is a little higher.</p></div>`;
   }
   function upgradeView(){
     const up=extras.vehicle.upgrade,rank=setting('vehicleRank'),r=up.ranks[rank]||up.ranks[0],mia=Core.miaBonus(up.expert,miaSkill()),superRank=up.ranks.findIndex(x=>x.super),sup=up.ranks[superRank]?.super;
@@ -508,28 +522,36 @@
     const s=Core.partState(parts,lv,current(expKey)),slot=j=>{const l=value('part:'+j);return `<button class="p-part-slot ${j===i?'selected':''} ${l?'':'empty'}" data-vpart="${j}" aria-label="${PARTS[j].name}, level ${l}">${vic(PARTS[j].icon)}<b>Lv.${l}</b><small>${PARTS[j].name}</small></button>`;};
     const have=lv===current(key)?current(expKey):0,toNext=lv<s.max?Core.partCost(parts,lv,lv+1,have):null,toMax=Core.partCost(parts,lv,s.max,have);
     const planned=mode==='plan'&&target(key)>current(key)?costs(e,current(key),target(key)):null;
+    const mk=MODS().parts[p.id],ms=partStats(i),nx=lv<s.max?Core.moduleStats(MODS(),mk.kind,lv+1,0):null,atk=mk.kind==='atk';
+    const pc=n=>`+${Number(n).toLocaleString('en',{maximumFractionDigits:2})}%`,third=atk?'Troop DMG':'Troop HP';
+    const rows=[[mk.slot,ms.slot,nx?.slot],[atk?'Troop ATK':'Troop DEF',ms.main,nx?.main],[third,ms.third,nx?.third]].map(([n,a,b])=>a||b?[n,pc(a),nx?pc(b):'',b>a]:null);
+    const short=ms.thirdExact?0:Math.round((nx.third-ms.third)*(atk?MODS().powerPer.atk:MODS().powerPer.def));
     return `<div class="p-parts-stage"><div class="p-parts-col">${[0,2,4].map(slot).join('')}</div><div class="p-parts-tank">${tankArt()}</div><div class="p-parts-col">${[1,3,5].map(slot).join('')}</div></div>
-      <article class="p-part-detail"><header><div class="p-mod-icon">${vic(p.icon)}</div><div><h3>${esc(p.name)}</h3><small>Lv.${lv} of ${s.max}</small></div>${stepper(e)}</header>
+      <article class="p-part-detail"><header><div class="p-mod-icon">${vic(p.icon)}</div><div><h3>${esc(p.name)}</h3><small>Lv.${lv} of ${s.max}</small></div><div class="p-gear-power"><small>Power</small><strong>${fmt(ms.power)}</strong></div>${stepper(e)}</header>
         ${s.barOpen?`<div class="p-milestones"><div class="p-ms-marks">${[25,50,75,100].map(m=>`<span class="${s.pct>=m?'on':''}" style="left:${m}%">${m}%</span>`).join('')}</div><div class="p-ms-bar"><i style="width:${s.pct}%"></i><b>${s.pct}%</b></div></div>
         <div class="p-part-exp"><span>EXP</span>${mode==='progress'?`<input type="number" inputmode="numeric" min="0" max="${s.need-1}" step="1" value="${s.exp}" data-level="${expKey}" data-side="current" aria-label="${esc(p.name)} EXP in this level">`:`<strong>${fmt(s.exp)}</strong>`}<span>/ ${fmt(s.need)}</span></div>`:lv>=s.max?'<p class="p-mod-desc">This module is at the top level.</p>':`<p class="p-mod-desc">The EXP bar opens at Lv.8. Until then, three modules of one level merge into one of the next level.</p>`}
         <div class="p-mod-cost">${toNext?`<div><small>To Lv.${lv+1}</small><strong>${fmt(toNext.exp)} EXP · ${fmt(toNext.parts)} Lv.1 module${toNext.parts===1?'':'s'}</strong></div>`:''}${lv<s.max?`<div><small>To Lv.${s.max}</small><strong>${fmt(toMax.exp)} EXP · ${fmt(toMax.parts)} Lv.1 modules</strong></div>`:''}${planned?`<div><small>Your plan: Lv.${current(key)} → ${target(key)}</small><strong>${esc(costText(planned))}</strong></div>`:''}</div>
-        <p class="p-unconfirmed">${vic('lock')} Stats and power per level are not in our data yet. The game shows them on this screen (for example Tactical Radar adds Troop DEF and Troop HP), and the bar adds more at 25, 50, 75 and 100%. We'll add them once we can confirm the numbers.</p>
+        <div class="p-gear-row"><h5>Stats</h5>${nx?`<span>Now → Lv.${lv+1}</span>`:''}</div>${statTable(rows,!!nx)||'<small>No stats until Lv.1.</small>'}
+        ${short?`<p class="p-unconfirmed">${vic('lock')} The game also raises ${third} partway through the bar. We show the Lv.${lv} start value until we can confirm the steps, so power here may read up to ${fmt(short)} low.</p>`:''}
       </article>
-      <p class="p-note">A Lv.2 module is worth 3 Lv.1 modules and each level after that triples, so costs are counted in Lv.1 modules of the same slot. Matches the game: Lv.8 needs 21,870 EXP for Lv.9.</p>`;
+      <p class="p-note">Stats and power match the game: Tactical Radar Lv.8 at 66% shows 33.2%, 26.6% and 316,200 power. Inside the bar the first two stats grow with the bar percent. A Lv.2 module is worth 3 Lv.1 modules and each level after that triples, so costs are counted in Lv.1 modules of the same slot. Matches the game: Lv.8 needs 21,870 EXP for Lv.9.</p>`;
   }
   function pluginsView(){
     const q=formation,chipOf=slot=>combatData.chips[value(`cfg:chip:${q}:${slot}`)-1],rowOf=(chip,slot)=>chip?.lv[Math.min(value(`plugin:${q}:${slot}`),chip.lv.length-1)]||[0,0];
     const setOf=(f,read=value)=>Core.formationSet([0,1,2,3].map(slot=>{const c=combatData.chips[read(`cfg:chip:${f}:${slot}`)-1];return c?{type:c.type,rank:(c.lv[Math.min(read(`plugin:${f}:${slot}`),c.lv.length-1)]||[0])[0]}:null;}));
     const stars=(n,max=5)=>`<span class="p-stars" aria-label="${n} star${n===1?'':'s'}">${Array.from({length:Math.max(max,n)},(_,k)=>`<i class="${k<n?'on':''}">★</i>`).join('')}</span>`;
+    const formPower=[0,1,2,3].reduce((t,slot)=>t+(chipPower(q,slot)?.power||0),0),ultraGap=[0,1,2,3].some(slot=>chipPower(q,slot)?.exact===false);
     const set=setOf(q),fac=FACTIONS[set.type],bonus=fac?combatData.vehicle.chips[fac[0]]:null,nowB=bonus?.[set.level]||[0,0],nextB=bonus?.[set.level+1];
-    const card=slot=>{const chip=chipOf(slot),row=rowOf(chip,slot),f=chip?FACTIONS[chip.type]:null,level=value(`plugin:${q}:${slot}`),pe=byKey.get(`plugin:${q}:${slot}`);
+    const card=slot=>{const chip=chipOf(slot),row=rowOf(chip,slot),f=chip?FACTIONS[chip.type]:null,level=value(`plugin:${q}:${slot}`),pe=byKey.get(`plugin:${q}:${slot}`),pw=chipPower(q,slot);
       const fx=chip?Object.entries(chip.fx||{}).map(([id,v])=>`<tr><th>${effLabel(id)}</th><td>${effValue(id,v[Math.min(level,v.length-1)])}</td><td class="up">${level<v.length-1?'→ '+effValue(id,v[level+1]):'max'}</td></tr>`).join(''):'';
       const step=chip&&level<chip.lv.length-1?costs(pe,level,level+1):null;
-      return `<article class="p-plugin p-plugin-${slot+1} ${f?'f-'+f[0]:'none'}"><div class="p-plugin-icon">${vic(PLUGIN_ICON[slot+1])}${f?`<span class="p-fac-dot" title="${f[1]}"></span>`:''}</div><div class="p-plugin-body"><label>${esc(combatData.chipSlots[slot+1])}<select data-level="cfg:chip:${q}:${slot}" data-side="${mode==='plan'?'target':'current'}"><option value="0">None</option>${combatData.chips.map((c,i)=>({c,i})).filter(({c})=>c.slot===slot+1).map(({c,i})=>`<option value="${i+1}" ${value(`cfg:chip:${q}:${slot}`)===i+1?'selected':''}>${esc(chipLabel(c.name))}</option>`).join('')}</select></label>${chip?`${stars(row[0],Math.min(5,Math.max(1,chip.lv[chip.lv.length-1][0])))}<small>Star ${row[0]} · step ${row[1]}</small>${chip.lv.length>1?stepper(pe):''}${fx?`<table class="p-now-next"><tbody>${fx}</tbody></table>`:''}${step?`<small class="p-step-cost">Next step: ${esc(costText(step))}</small>`:''}`:'<small>Empty slot</small>'}</div></article>`;};
+      return `<article class="p-plugin p-plugin-${slot+1} ${f?'f-'+f[0]:'none'}"><div class="p-plugin-icon">${vic(PLUGIN_ICON[slot+1])}${f?`<span class="p-fac-dot" title="${f[1]}"></span>`:''}</div><div class="p-plugin-body"><label>${esc(combatData.chipSlots[slot+1])}<select data-level="cfg:chip:${q}:${slot}" data-side="${mode==='plan'?'target':'current'}"><option value="0">None</option>${combatData.chips.map((c,i)=>({c,i})).filter(({c})=>c.slot===slot+1).map(({c,i})=>`<option value="${i+1}" ${value(`cfg:chip:${q}:${slot}`)===i+1?'selected':''}>${esc(chipLabel(c.name))}</option>`).join('')}</select></label>${chip?`${stars(row[0],Math.min(5,Math.max(1,chip.lv[chip.lv.length-1][0])))}<small>Star ${row[0]} · step ${row[1]}</small><strong class="p-plugin-power">Power ${fmt(pw.power)}${pw.exact?'':'+'}</strong>${chip.lv.length>1?stepper(pe):''}${fx?`<table class="p-now-next"><tbody>${fx}</tbody></table>`:''}${step?`<small class="p-step-cost">Next step: ${esc(costText(step))}</small>`:''}`:'<small>Empty slot</small>'}</div></article>`;};
     return `<div class="p-formations" role="group" aria-label="Formation">${[0,1,2,3].map(f=>{const s=setOf(f);return `<button class="p-formation ${FACTIONS[s.type]?'f-'+FACTIONS[s.type][0]:''}" data-formation="${f}" aria-pressed="${f===q}"><span class="p-hex">${ROMAN[f]}</span>${stars(s.level)}<small>Squad ${f+1}</small></button>`;}).join('')}</div>
       <div class="p-form-head ${fac?'f-'+fac[0]:''}"><div class="p-fac-badge">${vic('chip')}</div><div><strong>${fac?`${fac[1]} plugin set`:'No plugin set'}</strong><small>${fac?`Set level ${set.level} · adds ATK +${fmt(nowB[0])} and DEF +${fmt(nowB[1])} to every hero${nextB?`. Next star: +${fmt(nextB[0])}`:''}`:'Four plugins of one faction make a set. The set level is the lowest star among them.'}</small></div></div>
+      <div class="p-form-power"><span>Plugin power in Formation ${ROMAN[q]}</span><strong>${fmt(formPower)}${ultraGap?'+':''}</strong></div>
       <div class="p-plugin-board"><span class="p-board-mark" aria-hidden="true">${ROMAN[q]}</span>${[0,1,3,2].map(card).join('')}</div>
-      <p class="p-note">Formation ${ROMAN[q]} is Squad ${q+1}. These are the same plugins as on the Squads page, so changes show in squad power and plan totals. Only your best set counts for vehicle ATK and DEF.</p>`;
+      ${ultraGap?'<p class="p-unconfirmed">'+vic('lock')+' An Ultra (IV) plugin between stars shows the power of its last full star, marked +. We know its power at every full star but not the steps in between yet.</p>':''}
+      <p class="p-note">Plugin power matches the game at every star. Formation ${ROMAN[q]} is Squad ${q+1}. These are the same plugins as on the Squads page, so changes show in squad power and plan totals. Only your best set counts for vehicle ATK and DEF.</p>`;
   }
   function fitTree(){const st=root.querySelector('.p-stage'),g=root.querySelector('.p-graph');if(!st||!g||!st.clientWidth)return;const z=Math.max(.6,Math.min(1,(st.clientWidth-16)/Number(g.dataset.width)));if(z<.99){zoom=Math.round(z*100)/100;render();}}
   function closeDrawer() {root.querySelector('.p-drawer')?.close();}
@@ -541,11 +563,12 @@
     const lv=value(key),req=requirements(e,lv),from=mode==='plan'?current(key):lv;
     drawer(`<div class="p-detail-head">${picture(entryArt(e))}<div><h2>${esc(e.name)}</h2>${stepper(e)}<p>${esc(costText(costs(e,from,mode==='plan'?lv:e.max)))}</p></div></div>${e.kind==='research'&&e.raw.stats?.length?`<p>${e.raw.stats.map(s=>`${esc(s.label)}: ${esc(s.values[lv-1]??0)}${s.format==='percent'?'%':''}`).join(' · ')}</p>`:''}${req.length?`<p class="p-note">Prerequisites: ${req.map(r=>`${esc(byKey.get(r.key)?.name||r.key)} ${r.level}${r.conservative?' (conservative maximum)':''}`).join(' · ')}</p>`:''}<div class="p-tools"><button data-set="${key}" data-value="${e.max}">Complete</button><button data-set="${key}" data-value="0">${mode==='plan'?'Reset to progress':'Clear'}</button></div><div class="p-table"><table><thead><tr><th>Level</th><th>Cost for this level</th><th>Set ${mode==='plan'?'target':'progress'}</th></tr></thead><tbody>${Array.from({length:e.max},(_,i)=>i+1).map(n=>`<tr ${n===lv?'class="selected"':''}><th>${n}${n<=lv?' ✓':''}</th><td>${esc(costText(costs(e,n-1,n)))}</td><td><button data-set="${key}" data-value="${n}" ${mode==='plan'&&n<current(key)?'disabled':''}>${n===lv?'Selected':'Set '+n}</button></td></tr>`).join('')}</tbody></table></div>`);
   }
-  /* Star pieces drawn as our own SVG: a 5-point star cut into 5 pieces (hero stars) or a hexagon cut
-     into 6 pieces (equipment promotion). */
+  /* Star pieces drawn as our own SVG: a 5-point star cut into 5 pieces (hero stars), a pentagon cut into
+     5 pieces (exclusive weapon Star Up) or a hexagon cut into 6 pieces (equipment promotion). */
   function shape(kind,filled,tone=''){
     const c=22,pt=(a,r)=>`${(c+r*Math.cos(a*Math.PI/180)).toFixed(2)} ${(c+r*Math.sin(a*Math.PI/180)).toFixed(2)}`;let paths='';
     if(kind==='star'){for(let k=0;k<5;k++){const a=-90+k*72;paths+=`<path class="${k<filled?'on':''}" d="M${c} ${c}L${pt(a-36,8.6)}L${pt(a,21)}L${pt(a+36,8.6)}Z"/>`;}}
+    else if(kind==='pent'){for(let k=0;k<5;k++){const a=-90+k*72;paths+=`<path class="${k<filled?'on':''}" d="M${c} ${c}L${pt(a,20.5)}L${pt(a+72,20.5)}Z"/>`;}}
     else for(let k=0;k<6;k++){const a=-90+k*60;paths+=`<path class="${k<filled?'on':''}" d="M${c} ${c}L${pt(a,20)}L${pt(a+60,20)}Z"/>`;}
     return `<svg class="p-shape ${kind} ${tone}" viewBox="0 0 44 44" aria-hidden="true">${paths}</svg>`;
   }
@@ -586,6 +609,23 @@
       ${promoCost||enCost?`<section class="p-gear-cost">${promoCost?`<div><span>Next promotion piece</span><strong>${esc(promoCost)}</strong></div>`:''}${enCost?`<div><span>Next enhancement level</span><strong>${esc(enCost)}</strong></div>`:''}</section>`:''}
     </article>`;
   }
+  /* Exclusive weapon, laid out like the game's screen: 5 pentagon stars of 5 pieces, item power, hero stats
+     now and after the next piece, and the Star Up price in the hero's own shards or universal shards. */
+  function exclusiveCard(id,raw){
+    const key=heroKey(id,'exclusive'),st=Core.exclusiveState(raw.ex,value(key)),nx=st.next;
+    const frag=Object.values(combatData.items).find(v=>v.hero===id&&v.kind==='weapon-fragment'),own=frag?.name||'Hero Exclusive Fragment',weapon=own.replace(/ Fragment$/,'');
+    const uni=combatData.items[frag?.universal||'exclusive-fragment']?.name||'Universal Exclusive Equipment Fragment',plural=n=>n===1?'':'s';
+    const step=nx?Core.exclusiveShards(raw.cost.ex,st.steps,st.steps+1):0,toMax=Core.exclusiveShards(raw.cost.ex,st.steps,st.max);
+    const from=mode==='plan'?current(key):st.steps,planned=st.steps>from?Core.exclusiveShards(raw.cost.ex,from,st.steps):0;
+    const pct=v=>`+${Number(v).toLocaleString('en',{maximumFractionDigits:1,minimumFractionDigits:1})}%`;
+    const rows=st.steps||nx?[['Hero ATK',`+${fmt(st.atk)}`,nx?`+${fmt(nx.atk)}`:'',nx&&nx.atk>st.atk],['Hero DEF',`+${fmt(st.def)}`,nx?`+${fmt(nx.def)}`:'',nx&&nx.def>st.def],...st.extra.map((x,k)=>{const m=nx?nx.extra[k].value:x.value;return [combatData.effectNames[x.id]?.[0]||'Troop bonus',pct(x.value),nx?pct(m):'',m>x.value];})]:[];
+    return `<article class="p-gear p-excl"><header><div class="p-excl-mark">${shape('pent',5)}</div><div><h4>${esc(weapon)}</h4><small>${esc(hero(id).name)}'s exclusive weapon</small></div><div class="p-gear-power"><small>Item power</small><strong>${fmt(st.power)}</strong></div></header>
+      <section><div class="p-gear-row"><h5>Star Up</h5><span>${st.stars} of 5 stars · ${st.pieces} of 5 pieces</span></div>${pieceRow(key,st.steps,5,{kind:'pent',name:'weapon star'})}${pieceStep(key,'weapon star')}${st.steps?'':'<small>The first piece unlocks the weapon. It needs 3 hero stars (rank 11) and HQ 12, and opens on the game’s release schedule.</small>'}</section>
+      ${rows.length?`<section><div class="p-gear-row"><h5>Stats</h5>${nx?'<span>Now → next piece</span>':''}</div>${statTable(rows,!!nx)}</section>`:''}
+      <section class="p-gear-cost p-excl-cost">${nx?`<div><span>Next piece: one Star Up</span><strong>${fmt(step)} ${esc(own)}${plural(step)}</strong><em>or</em><strong>${fmt(step)} ${esc(uni)}${plural(step)}</strong></div><div><span>To 5 full stars</span><strong>${fmt(toMax)} shard${plural(toMax)} in total</strong></div>`:'<div><span>Star Up</span><strong>All 5 stars complete</strong></div>'}${planned?`<div><span>Your plan: ${from} → ${st.steps} pieces</span><strong>${fmt(planned)} shard${plural(planned)}</strong></div>`:''}</section>
+      <small>Each Star Up costs the same number of shards either way, so the totals count ${esc(weapon)} shards and universal shards together. Plan totals list them as ${esc(own)}s.</small>
+    </article>`;
+  }
   const POWER_LINES={level:'Hero level',star:'Stars',skill:'Skills',equip:'Equipment',exclusive:'Exclusive weapon',outfit:'Outfits',structure:'Faction building',techs:'Research',vehicle:'Vehicle',hoh:'Hall of Honor'};
   function heroDetail(id) {
     const h=hero(id),lv=heroLevel(id);if(!h)return;
@@ -612,7 +652,7 @@
       <h3>Equipment</h3>
       <div class="p-gear-grid">${['weapon','helmet','armor','boots'].map((slot,i)=>gearCard(id,slot,i)).join('')}</div>
       <p class="p-note">Item power, max enhancement, promotion stats and promotion costs match the game's Promote screen (checked against a D5 Submachine Gun at enhancement 65, +1 mythic, 3 promotion stars).</p>
-      ${raw.ex.star?.length||raw.ex.bt?.length?`<h3>Exclusive weapon</h3><div class="p-detail-grid">${raw.ex.star?.length?field('Exclusive weapon level','exclusive','Needs 3 stars (rank 11) and HQ 12. It opens on the game’s release schedule.'):''}${raw.ex.bt?.length?field('Exclusive breakthrough','breakthrough'):''}</div>`:''}
+      ${raw.ex.star?.length||raw.ex.bt?.length?`<h3>Exclusive weapon</h3>${raw.ex.star?.length?exclusiveCard(id,raw):''}${raw.ex.bt?.length?`<div class="p-detail-grid">${field('Exclusive breakthrough','breakthrough')}</div>`:''}`:''}
       <h3>Hall of Honor and outfits</h3>
       <div class="p-detail-grid">${field('Hall of Honor','honor')}</div>
       <div class="p-outfits">${raw.outfits.filter(o=>!o.default).map(o=>`<label><input type="checkbox" data-outfit="${heroKey(id,'outfit-'+o.key)}" ${value(heroKey(id,'outfit-'+o.key))?'checked':''} ${mode==='plan'&&current(heroKey(id,'outfit-'+o.key))?'disabled':''}><span><strong>${esc(o.name)}</strong><small>Owned bonus: +${o.atk} ATK · +${o.def} DEF</small></span></label>`).join('')||'<p class="planner-muted">No extra outfit for this hero yet.</p>'}</div>
@@ -755,7 +795,7 @@
       root=el; const ticket=++mountId; document.title='POW Planner | POW 713';
       root.classList.add('pow-planner');root.innerHTML='<p role="status">Loading your planner…</p>';
       try {
-        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-6`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
+        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-7`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
         if(ticket!==mountId || !el.isConnected)return;
         load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
         el.addEventListener('input',e=>{if(e.target.hasAttribute('data-search')){query=e.target.value;el.querySelector('[data-rows]').innerHTML=rows();}});
