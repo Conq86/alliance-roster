@@ -116,5 +116,56 @@ test('combat catalogue keeps its 36 heroes', function () {
   assert.strictEqual(combat.heroes.length, 36);
 });
 
+// Figures read from the in-game Promote screen for a D5 Submachine Gun (Lv.65, +1 mythic, 3 of 5 promotion stars).
+var SMG = combat.equip.find(function (e) { return e.name === 'D5-Submachine Gun'; });
+var CAP = combat.heroGates.gearCap;
+
+test('hero stars: 5 pieces per star, then awakening and red stars', function () {
+  assert.deepStrictEqual([C.heroStars(1).stars, C.heroStars(1).pieces], [0, 0]);
+  assert.deepStrictEqual([C.heroStars(18).stars, C.heroStars(18).pieces], [3, 2]);
+  assert.deepStrictEqual([C.heroStars(26).stars, C.heroStars(26).pieces, C.heroStars(26).awakened], [5, 0, false]);
+  assert.strictEqual(C.heroStars(27).awakened, true);
+  assert.deepStrictEqual([C.heroStars(52).redStars, C.heroStars(52).redPieces], [5, 0]);
+});
+
+test('equipment promotion: 6 pieces per star, 18 steps = 3 stars', function () {
+  assert.deepStrictEqual(C.gearStars(18), {stars: 3, pieces: 0, steps: 18});
+  assert.deepStrictEqual(C.gearStars(19), {stars: 3, pieces: 1, steps: 19});
+  assert.strictEqual(CAP.promoteMax / 5, 6);
+});
+
+test('equipment matches the game Promote screen', function () {
+  var g = C.gearState(SMG, CAP, {level: 65, promote: 18, mythic: 1});
+  assert.strictEqual(Math.floor(g.power), 582491);
+  assert.strictEqual(g.maxEnhance, 65);
+  assert.strictEqual(g.promo[0], 4810);
+  assert.strictEqual(g.effects[0].value, 11);
+  var next = C.gearState(SMG, CAP, {level: 65, promote: 19, mythic: 1});
+  assert.strictEqual(next.maxEnhance, 65);
+  assert.strictEqual(next.promo[0], 4984);
+  assert.strictEqual(next.effects[0].value, 11.3);
+  assert.strictEqual(combat.effectNames[g.effects[0].id][0], 'Troop DMG');
+  var cost = Object.fromEntries(combat.costs.promote[18]);
+  assert.deepStrictEqual([cost.zent, cost['power-core']], [2500000, 1000]);
+});
+
+test('enhancement above the max for the promotion is clamped', function () {
+  var g = C.gearState(SMG, CAP, {level: 80, promote: 0, mythic: 0});
+  assert.strictEqual(g.maxEnhance, 50);
+  assert.strictEqual(g.level, 50);
+  assert.strictEqual(g.clamped, true);
+});
+
+test('hero power from equipment matches the gear helper', function () {
+  var engine = require('../planner-combat.js').create(combat);
+  var base = {heroId: 'nyx', level: 160, rank: 26, skills: [1, 1, 1, 1], gear: [], ex: {}, intensify: 0, outfits: []};
+  var withGun = Object.assign({}, base, {gear: [{id: 'd5-submachine-gun', level: 65, promote: 18, mythic: 1}]});
+  var a = engine.hero(base, {}), b = engine.hero(withGun, {});
+  assert.strictEqual(Math.round(b.lines.equip - a.lines.equip), Math.round(C.gearState(SMG, CAP, {level: 65, promote: 18, mythic: 1}).power));
+  var over = engine.hero(Object.assign({}, base, {gear: [{id: 'd5-submachine-gun', level: 90, promote: 0, mythic: 0}]}), {});
+  var capped = engine.hero(Object.assign({}, base, {gear: [{id: 'd5-submachine-gun', level: 50, promote: 0, mythic: 0}]}), {});
+  assert.strictEqual(over.power, capped.power, 'engine must not count enhancement above the cap');
+});
+
 console.log('\n' + passed + ' passed, ' + failures + ' failed');
 process.exit(failures ? 1 : 0);

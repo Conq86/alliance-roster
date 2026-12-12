@@ -38,7 +38,7 @@
       });
       for(const g of h.gear||[]){
         const e=d.equip.find(e=>d.keys.equip[e.id]===g.id);if(!e)continue;
-        const en=Math.max(0,Math.min(g.level||0,e.lv.length-1)),pr=Math.max(0,Math.min(g.promote||0,e.pr?.length||0)),my=Math.max(0,Math.min(g.mythic||0,6));
+        const pr=Math.max(0,Math.min(g.promote||0,e.pr?.length||0)),my=Math.max(0,Math.min(g.mythic||0,e.my?.length||0)),gc=d.heroGates.gearCap,cap=(gc.base[e.quality]||0)+(e.quality===5?(gc.promoteBonus[pr]||0)+(gc.mythicBonus[my]||0):0),en=Math.max(0,Math.min(g.level||0,cap,e.lv.length-1));
         const multiplier=1+(get(e.my,my-1)||0)/100,st=[...(e.lvs[en]||[0,0,0,0,0,0])];st.forEach((n,i)=>st[i]=n*multiplier);
         sumStats(st);sumStats(e.prs?.[pr-1]);add(fx,effects(e.lvx,en+1));add(fx,effects(e.prx,pr));
         lines.equip+=get(e.lv,en)*multiplier+get(e.pr,pr-1)+get(e.myp,my-1);

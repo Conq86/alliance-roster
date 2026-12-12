@@ -100,5 +100,42 @@
     return Math.max(...q);
   }
 
-  return {formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish};
+  /* Hero stars. Rank 1 is a fresh hero. Each gold star has 5 pieces (ranks 2-26).
+     Rank 27 is the awakening, then 5 red stars of 5 pieces (ranks 28-52). */
+  function heroStars(rank) {
+    var r = Math.max(1, Math.floor(rank) || 1), gold = Math.min(25, r - 1), red = Math.max(0, r - 27);
+    return {
+      stars: Math.floor(gold / 5), pieces: gold % 5, goldPieces: gold,
+      awakened: r >= 27, redStars: Math.floor(red / 5), redPieces: red % 5, redTotal: red
+    };
+  }
+
+  /* Equipment promotion: 30 steps shown as 5 stars of 6 pieces. 18 steps = 3 full stars. */
+  function gearStars(promote) {
+    var p = Math.max(0, Math.min(30, Math.floor(promote) || 0));
+    return {stars: Math.floor(p / 6), pieces: p % 6, steps: p};
+  }
+
+  function gearCap(cap, quality, promote, mythic) {
+    var base = (cap && cap.base && cap.base[quality]) || 0;
+    if (quality !== 5) return base;
+    return base + ((cap.promoteBonus || [])[promote || 0] || 0) + ((cap.mythicBonus || [])[mythic || 0] || 0);
+  }
+
+  /* One equipped item, using the same tables as the combat engine.
+     Stat rows are [Hero ATK, Hero DEF, ATK %, DEF %, Troop capacity, Troop capacity %]. */
+  function gearState(item, cap, g) {
+    var level = Math.max(0, Math.floor(g.level) || 0), promote = Math.max(0, Math.min(Math.floor(g.promote) || 0, (item.pr || []).length));
+    var mythic = Math.max(0, Math.min(Math.floor(g.mythic) || 0, (item.my || []).length));
+    var maxEnhance = gearCap(cap, item.quality, promote, mythic), en = Math.min(level, maxEnhance, item.lv.length - 1);
+    var mult = 1 + ((mythic ? item.my[mythic - 1] : 0) || 0) / 100;
+    var enhance = (item.lvs[en] || [0, 0, 0, 0, 0, 0]).map(function (n) { return n * mult; });
+    var promo = promote ? (item.prs[promote - 1] || [0, 0, 0, 0, 0, 0]).slice() : [0, 0, 0, 0, 0, 0];
+    var effects = Object.keys(item.prx || {}).map(function (id) { return {id: id, value: promote ? item.prx[id][promote - 1] || 0 : 0}; });
+    var power = (item.lv[en] || 0) * mult + (promote ? item.pr[promote - 1] || 0 : 0) + (mythic ? (item.myp || [])[mythic - 1] || 0 : 0);
+    return {level: en, maxEnhance: maxEnhance, promote: promote, mythic: mythic, power: power, enhance: enhance, promo: promo,
+      stats: enhance.map(function (n, i) { return n + promo[i]; }), effects: effects, clamped: level > en};
+  }
+
+  return {formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearState};
 });
