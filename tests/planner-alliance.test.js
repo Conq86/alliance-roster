@@ -64,5 +64,66 @@ test("POW's levels add troop ATK and DEF to squad power for each troop type", fu
   });
 });
 
+// The collector's file (data/alliance-tech-p0w.json) is used when present; extras.json is only the fallback.
+var Core = require('../planner-core.js');
+var fs = require('fs');
+var TECH_FILE = path.resolve(__dirname, '..', 'data', 'alliance-tech-p0w.json');
+// Each node's [row, column] on the game's Combat tab, from the client's alliance tech table (alScienceTab).
+var POSITION = {2030100: [6, 1], 2030200: [6, 4], 2030300: [6, 7], 2050100: [7, 1], 2050200: [7, 4], 2050300: [7, 7],
+  2070100: [9, 1], 2070200: [9, 4], 2070300: [9, 7], 2090100: [10, 1], 2090200: [10, 4], 2090300: [10, 7]};
+function techFile(levels, over) {
+  var ids = extras.alliance.gameIds, nodes = Object.keys(ids).map(function (slug) {
+    return {id: ids[slug], level: levels[slug], maxLevel: byId[slug].max, tab: 'Combat', position: POSITION[ids[slug]]};
+  });
+  nodes.push({id: 1010100, level: 1, maxLevel: 1, tab: 'Develop'});  // nodes the planner doesn't use are ignored
+  return Object.assign({schema: 1, alliance: {key: 'p0w', tag: 'P0W'}, collectedAt: '2026-12-20T07:00:00Z',
+    validation: {ok: true}, nodes: nodes}, over || {});
+}
+var maxed = {}; Object.keys(byId).forEach(function (id) { maxed[id] = byId[id].max; });
+
+test('every planner tech has its game node ID, and the rows follow the game screen (top to bottom, left to right)', function () {
+  var ids = extras.alliance.gameIds;
+  assert.deepStrictEqual(Object.keys(ids).sort(), Object.keys(byId).sort());
+  var order = extras.alliance.rows.reduce(function (all, r) { return all.concat(r.ids); }, []).map(function (slug) { return POSITION[ids[slug]]; });
+  var sorted = order.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+  assert.deepStrictEqual(order, sorted);
+  extras.alliance.rows.forEach(function (r) { assert.strictEqual(new Set(r.ids.map(function (s) { return POSITION[ids[s]][0]; })).size, 1, r.label); });
+});
+
+test("with the collector's file, POW's levels come from it", function () {
+  var got = Core.allianceLevels(extras.alliance, techFile(maxed), 'P0W');
+  assert.strictEqual(got.source, 'game');
+  assert.strictEqual(got.asOf, '2026-12-20');
+  assert.deepStrictEqual(got.levels, maxed);
+});
+
+test('without the file, or with a file that is not good, the hard-coded levels are the fallback', function () {
+  var bad = [null, undefined, {}, techFile(maxed, {validation: {ok: false}}), techFile(maxed, {alliance: {tag: 'P0WX'}}),
+    techFile(Object.assign({}, maxed, {'melee-combat': 6})), techFile(Object.assign({}, maxed, {'alloy-plate': -1})),
+    techFile(maxed, {nodes: techFile(maxed).nodes.slice(1)}), techFile(maxed, {nodes: 'x'})];
+  bad.forEach(function (file, i) {
+    var got = Core.allianceLevels(extras.alliance, file, 'P0W');
+    assert.strictEqual(got.source, 'saved', 'case ' + i);
+    assert.deepStrictEqual(got.levels, extras.alliance.pow, 'case ' + i);
+    assert.strictEqual(got.asOf, extras.alliance.asOf);
+  });
+});
+
+test('the committed file, if the collector has saved one, is good and for P0W', function () {
+  if (!fs.existsSync(TECH_FILE)) return;  // the observer account can't read P0W's tech yet
+  var file = JSON.parse(fs.readFileSync(TECH_FILE, 'utf8'));
+  assert.strictEqual(Core.allianceLevels(extras.alliance, file, 'P0W').source, 'game');
+});
+
+test("levels from the file give the same squad power as the same levels typed in, and Alma's hero power is unchanged", function () {
+  var fromFile = {levels: {alliance: Core.allianceLevels(extras.alliance, techFile(maxed), 'P0W').levels}};
+  var typed = {levels: {alliance: maxed}};
+  assert.strictEqual(engine.hero(alma, fromFile).power, engine.hero(alma, {}).power);
+  [1, 2, 3].forEach(function (line) {
+    assert.strictEqual(engine.squad([alma], fromFile, 1, line, 10, true).power, engine.squad([alma], typed, 1, line, 10, true).power);
+    assert.ok(engine.squad([alma], fromFile, 1, line, 10, true).power > engine.squad([alma], powAccount, 1, line, 10, true).power);
+  });
+});
+
 console.log('\n' + passed + ' passed, ' + failures + ' failed');
 process.exit(failures ? 1 : 0);

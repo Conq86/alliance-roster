@@ -15,14 +15,15 @@ Reads the member lists of P0W and its sister alliance P0WX from the official Las
    - each alliance's member list by alliance ID (`al.rank`),
    - each member's profile (`get.new.user.info`; moved-in players answer as `migrate.user.info`),
    - the server's alliance list (once per server per run), to read each alliance's member count and to find an alliance whose ID isn't known yet,
-   - leaderboards listed in `config.json` (currently server 713 player power, top 150).
+   - leaderboards listed in `config.json` (server 713 player power, top 150; server 713 alliance kills),
+   - each alliance's info screen (`get.al.info`), and alliance tech only for an alliance the account is in (see Alliance reads).
 3. It copies the replies as they arrive in the game's reply handler (`GameMain.Protocal`). It changes nothing in the game and sends nothing the game couldn't send itself.
 4. It checks the result, saves it, adds any new exact-name artwork links to `data/artwork/links.json`, and with `--publish` commits only those data files and pushes them to `main`. A problem with artwork links is logged and never blocks the roster.
 
 ### Rules it keeps
 
 - **Observer account only.** Run it on a spare Last Z account, never on a main account.
-- **Spread out, not in bursts.** Each daily run sends one member-list request per alliance, one server alliance list request and at most 20 profile requests in total, shared by all alliances, with a random 4 to 12 second gap before each one after the first (`pacing` in `config.json`). Profiles rotate: members with no profile yet first (taking turns between alliances), then the oldest. With P0W and P0WX sharing the 20, each member's profile is refreshed less often than the 5 days P0W alone had; raising `max_per_run` is the owner's call. The others keep their last profile, with its own date. The daily start time also moves by up to 3 hours.
+- **Spread out, not in bursts.** Each daily run sends one member-list request per alliance, one server alliance list request, at most 20 profile requests in total, shared by all alliances, one alliance info request per alliance, the configured leaderboards (two today) and alliance tech only for an alliance the account is in (none today), with a random 4 to 12 second gap before each one after the first (`pacing` in `config.json`). Profiles rotate: members with no profile yet first (taking turns between alliances), then the oldest. With P0W and P0WX sharing the 20, each member's profile is refreshed less often than the 5 days P0W alone had; raising `max_per_run` is the owner's call. The others keep their last profile, with its own date. The daily start time also moves by up to 3 hours.
 - **No getting around limits.** It stops asking for profiles after 5 members in a row get no reply, and it never touches logins, captchas or the game's anti-cheat. If the game refuses the member list, the run fails and says so.
 - **No AI model in the daily run.** It is a plain Python program run by Windows Task Scheduler. Nothing is sent to a local or paid model.
 - **No guessing.** A reply only counts if it arrived after its own request, carries that alliance's ID, and passes every check below.
@@ -138,6 +139,40 @@ cd collector && python -m pytest -q
 ```
 
 The site's player directory (live roster + artwork join) has its own dependency-free check: `node tests/directory.test.js` from the repo root.
+
+## Alliance reads (December 12)
+
+Each daily run also sends:
+
+| Read | Request | Requests per run | Saved to |
+|---|---|---|---|
+| Alliance info: power, members, leader (R5), gift level and EXP, power and HQ entry requirements | `get.al.info [allianceId]` (works for any alliance) | 1 per alliance (2) | `data/<dir>/info.json` (`data/roster/info.json`, `data/alliances/p0wx/info.json`) |
+| Server 713 alliance kill ranking (top 66 on 2026-12-12) | `kill.al.rank [0, 713]` | 1 | board `server713-alliance-kills` in `data/rankings/` |
+| Server 713 alliance power ranking | the server alliance list the run already reads (`alliance.rank.limit`) | 0 | board `server713-alliance-power` in `data/rankings/` |
+| Alliance tech (every node: ID, name, tab, level, max level, effect, value) | `science.data.refresh` (no arguments) | 0 today; at most 1 per alliance per UTC day | `data/alliance-tech-<key>.json` |
+
+- The in-game intro and announcement text are not saved (diplomacy notes live there).
+- **Alliance tech is members-only.** The game's request has no alliance argument and its reply no alliance ID: it always answers for the logged-in account's own alliance. So before and after asking, the run reads the account's alliance from the client (no request). Tech is sent and saved only when the account is a member of that alliance both times, and checked against the client's tech table (every node present, known, within its max level). On 2026-12-12 the observer account is in another alliance on server 864, so nothing is sent and no tech file exists for P0W or P0WX. The planner then uses its saved levels (see `data/planner/SOURCES.md`).
+- A failed check never replaces a good file; the raw reply stays in `collector/runs/<time>/`. A missing reply is a warning, not a failed run.
+- `--no-alliance-reads` skips alliance info and tech for one run.
+
+### What the observer account can and can't read (checked 2026-12-12)
+
+| Item | Request | Reply | Cost | Daily? |
+|---|---|---|---|---|
+| Alliance power, member count, state rank | `alliance.rank.limit [713]` (already read) | every listed alliance's power, rank, members | 0 extra | yes, already |
+| R4/R5 | `al.rank [id]` (already read) | each member's rank 1 to 5, officer list | 0 extra | yes, already |
+| Leader, gift level, entry requirements | `get.al.info [id]` | as above | 1 per alliance | yes, added |
+| Territory (cities held) | `world.get.alliance.city.info [713]` | city list as protobuf bytes (base64), about 21 KB | 1 | safe, not built: needs a decoder for the game's message format |
+| Every board's leader | `rank.get.preview [0, 713]` | the top entry of 17 boards | 1 | safe, not built (top 1 only) |
+| Member power breakdown (hero, vehicle, research, army, building), kills, HQ, VIP, battles won/lost | `get.new.user.info [uid]` (already read) | as listed | already within the 20 profiles per run | yes, already |
+| Member hero line-ups and squad power | none found | the game has no request to view another player's formations | - | can't read |
+| Vehicle level | none found | only vehicle power, in the profile | - | power only |
+| Member arena power | `al.arena.power [id]` | empty for an alliance the account isn't in | 1 | no use |
+| Alliance glory / member scores | `al.fight.act.member.score [id]` | `success` only, no data, for another alliance | 1 | no use |
+| VS / Alliance Duel scores and results, donations (day/week/all), season rank and score, duel group | `al.battle.*`, `al.donate.rank.*`, `get.alliance.season.*`, `get.alliance.duel.*` | all take no alliance argument: they answer for the account's own alliance | - | can't read for P0W or P0WX |
+| Hall of Honor | none found | no such request in the client's message list | - | can't read |
+| Last online | `al.rank` `online`/`offLineTime` | not real activity for this feed (see above) | - | can't read |
 
 ## Additional statistics (December 11)
 

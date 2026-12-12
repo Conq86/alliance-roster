@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
+from .alliance_reads import public_alliance_board, tech_due
 from .link import BaseLink, LinkError, Reply, ReplyTimeout
 from .config import alliances
 from .normalize import as_uid, find_alliance_entry, find_alliance_id, find_alliances_by_tag, find_member_list
@@ -33,6 +34,10 @@ class AllianceCollection:
     alliance_entry: Optional[dict] = None
     profiles: Dict[str, Reply] = field(default_factory=dict)
     profiles_requested: int = 0
+    info: Optional[Reply] = None  # get.al.info
+    tech: Optional[Reply] = None  # science.data.refresh, only when the observer account is a member
+    tech_membership: Dict[str, str] = field(default_factory=dict)  # own alliance ID before/after the tech read
+    tech_note: Optional[str] = None  # why tech was not read this run
     warnings: List[str] = field(default_factory=list)
     error: Optional[str] = None
 
@@ -46,6 +51,7 @@ class Collection:
     stored_profiles: Dict[str, dict] = field(default_factory=dict)  # uid -> newest stored profile, any alliance
     rankings: Dict[str, Reply] = field(default_factory=dict)
     ranking_errors: Dict[str, str] = field(default_factory=dict)
+    tech_table: Optional[List[dict]] = None  # the client's alliance tech table, read only when tech was read
     warnings: List[str] = field(default_factory=list)  # run-wide, shown on every alliance's snapshot
 
 
@@ -57,6 +63,9 @@ class Options:
     all_profiles: bool = False  # refresh every member's profile this run (still paced), e.g. the first fill
     previous: Dict[str, Optional[dict]] = field(default_factory=dict)  # alliance key -> last good snapshot
     only: Optional[List[str]] = None  # alliance keys to collect; None = all configured
+    alliance_info: bool = True  # get.al.info once per alliance (cfg alliance_info.enabled)
+    alliance_tech: bool = True  # science.data.refresh, own alliance only (cfg alliance_tech.enabled)
+    tech_previous: Dict[str, Optional[dict]] = field(default_factory=dict)  # alliance key -> last good tech file
 
 
 def pause(cfg: dict, rng: random.Random) -> float:
@@ -276,16 +285,79 @@ def fetch_rankings(link: BaseLink, cfg: dict, collection: Collection, sleep: Cal
                    rng: Optional[random.Random] = None) -> None:
     rng = rng or random.Random()
     for board in cfg.get("rankings") or []:
+        if board.get("from") == "server-alliance-list":
+            # Built from the server alliance list this run already read: no request.
+            source = collection.server_lists.get(int(board["server"]))
+            try:
+                if source is None:
+                    raise ValueError(f"the server {board['server']} alliance list was not read this run")
+                data = public_alliance_board(source.data, int(board["server"]), board.get("value", "fightpower"))
+                collection.rankings[board["key"]] = Reply(cmd=source.cmd, data=data, received_at=source.received_at)
+            except ValueError as exc:
+                collection.ranking_errors[board["key"]] = str(exc)
+            continue
         spec = {k: board[k] for k in ("define", "cmd", "args") if k in board}
         sleep(pause(cfg, rng))
         try:
             reply = _request_and_wait(link, spec, board.get("reply_cmds"), None, float(board.get("timeout_s", 20)))
             if board["key"] == "server713-power":
                 reply.data = public_power_board(reply.data, int(board["args"][1]))
+            elif board.get("kind") == "alliances":
+                try:
+                    reply.data = public_alliance_board(reply.data, int(board["args"][1]), board["value"])
+                except ValueError as exc:
+                    raise LinkError(str(exc)) from exc
             collection.rankings[board["key"]] = reply
         except LinkError as exc:
             collection.ranking_errors[board["key"]] = str(exc)
             break  # No further leaderboard requests after a refusal or missing reply.
+
+
+def fetch_alliance_info(link: BaseLink, cfg: dict, ac: AllianceCollection) -> None:
+    """The alliance's info screen (get.al.info): power, members, leader, gift level. One request."""
+    icfg = cfg["alliance_info"]
+    aid = ac.alliance["id"]
+    try:
+        ac.info = _request_and_wait(link, dict(icfg["request"], args=[aid]), None,
+                                    lambda r: isinstance(r.data, dict) and str(r.data.get("uid") or "") == aid,
+                                    float(icfg.get("timeout_s", 20)))
+    except LinkError as exc:
+        ac.warnings.append(f"alliance info: {exc}")
+
+
+def fetch_alliance_tech(link: BaseLink, cfg: dict, collection: Collection, opts: Options,
+                        gap: Callable[[], None]) -> None:
+    """Alliance tech (science.data.refresh) has no alliance argument: it answers for the observer
+    account's own alliance. Each alliance is read only if the account is in it (checked in the client,
+    no request) and its last good file is not from today. Otherwise nothing is sent."""
+    tcfg = cfg["alliance_tech"]
+    for ac in collection.alliances.values():
+        aid = ac.alliance.get("id")
+        if ac.error or not aid:
+            continue
+        if not tech_due(opts.tech_previous.get(ac.alliance["key"]), utc_now()):
+            ac.tech_note = "already read today"
+            continue
+        try:
+            before = link.own_alliance_id()
+        except (LinkError, NotImplementedError) as exc:
+            ac.tech_note = f"could not read the observer account's alliance: {exc}"
+            continue
+        if before != aid:
+            ac.tech_note = (f"the observer account is not in {ac.alliance['tag']} (its alliance is {before or 'none'}); "
+                            "the game only shows alliance tech to members")
+            log.info("%s alliance tech: %s; nothing sent", ac.alliance["tag"], ac.tech_note)
+            continue
+        try:
+            if collection.tech_table is None:
+                collection.tech_table = link.alliance_tech_table()
+            gap()
+            reply = _request_and_wait(link, dict(tcfg["request"]), None, None, float(tcfg.get("timeout_s", 20)))
+            after = link.own_alliance_id()
+        except LinkError as exc:
+            ac.warnings.append(f"alliance tech: {exc}")
+            continue
+        ac.tech, ac.tech_membership = reply, {"before": before, "after": after}
 
 
 def _member_uids(reply: Reply) -> List[str]:
@@ -376,6 +448,13 @@ def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[fl
         if due:
             gap()
         fetch_profiles(link, cfg, collection, due, sleep, rng)
+    if opts.alliance_info and (cfg.get("alliance_info") or {}).get("enabled"):
+        for ac in collection.alliances.values():
+            if ac.roster is not None:
+                gap()
+                fetch_alliance_info(link, cfg, ac)
+    if opts.alliance_tech and (cfg.get("alliance_tech") or {}).get("enabled"):
+        fetch_alliance_tech(link, cfg, collection, opts, gap)
     if opts.rankings:
         fetch_rankings(link, cfg, collection, sleep, rng)
     collection.finished_at = utc_now()

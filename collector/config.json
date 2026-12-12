@@ -76,6 +76,22 @@
     "timeout_s": 8,
     "attempts": 2
   },
+  "alliance_info": {
+    "enabled": true,
+    "request": {
+      "define": "GetAllianceInfo",
+      "cmd": "get.al.info"
+    },
+    "timeout_s": 20
+  },
+  "alliance_tech": {
+    "enabled": true,
+    "request": {
+      "define": "AllScienceRefresh",
+      "cmd": "science.data.refresh"
+    },
+    "timeout_s": 20
+  },
   "rankings": [
     {
       "key": "server713-power",
@@ -87,6 +103,26 @@
       "reply_cmds": [
         "server.rank"
       ],
+      "timeout_s": 20
+    },
+    {
+      "key": "server713-alliance-power",
+      "from": "server-alliance-list",
+      "server": 713,
+      "value": "fightpower"
+    },
+    {
+      "key": "server713-alliance-kills",
+      "cmd": "kill.al.rank",
+      "args": [
+        0,
+        713
+      ],
+      "reply_cmds": [
+        "kill.al.rank"
+      ],
+      "kind": "alliances",
+      "value": "armyKill",
       "timeout_s": 20
     }
   ],

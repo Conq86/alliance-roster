@@ -11,7 +11,7 @@
   const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const fresh = () => ({version: 3, settings: {}, squads: emptySquads(), current: {}, inventory: {}, plans: [{id: uid(), name: 'My next upgrades', targets: {}}], selected: null});
   let data, loading, entries = [], byKey = new Map(), store, root, section = 'research', tree = null, query = '', changedOnly = false, message = '', storageProblem = '', loadNote = '', oldSave = '', freshStart = false, undo;
-  let combatData, extras, engine;
+  let combatData, extras, engine, allianceTechFile = null;
   let mountId = 0, heroData, art, mode = 'progress', faction = '', rosterOnly = false, tableView = false, hideMax = false, zoom = 1, selectedSquad = 0, battleMode = 'field';
   let heroSeen = null;
   const emptySquads = () => ({field: Array.from({length:4},()=>({slots:Array(5).fill(null),type:'shooters',tier:1})),arena:Array.from({length:4},()=>({slots:Array(5).fill(null),type:'shooters',tier:1})),other:Array.from({length:4},()=>({slots:Array(5).fill(null),type:'shooters',tier:1}))});
@@ -179,11 +179,13 @@
     const rows=extras.alliance?.rows||[],at=new Map();rows.forEach((r,i)=>r.ids.forEach((id,j)=>at.set(id,{i,j,label:r.label})));
     return {order:e=>{const p=at.get(e.raw.id);return p?p.i*10+p.j:999;},label:e=>at.get(e.raw.id)?.label||''};
   }
-  const allianceDay=()=>new Date((extras.alliance?.asOf||'')+'T12:00:00').toLocaleDateString('en',{month:'short',day:'numeric'});
+  // POW's levels: the collector's data/alliance-tech-p0w.json when present and checked, else the saved ones in extras.json.
+  const powTech=()=>Core.allianceLevels(extras.alliance,allianceTechFile,'P0W');
+  const allianceDay=()=>new Date((powTech().asOf||'')+'T12:00:00').toLocaleDateString('en',{month:'short',day:'numeric'});
   function allianceIntro(){
     const a=extras.alliance;if(!a)return '';
-    const day=allianceDay();
-    return `<div class="p-alliance-intro"><p class="p-note">Alliance Tech adds troop ATK and DEF to squad power for the troop type each squad uses. It does not change hero power, the same as the game's hero power screen. Speed, tent, Develop and Dominator techs are not counted, because the game data has no numbers for them yet.</p><button class="btn" data-action="alliance-pow">Use POW's levels (${esc(day)})</button></div>`;
+    const day=allianceDay(),fromGame=powTech().source==='game';
+    return `<div class="p-alliance-intro"><p class="p-note">Alliance Tech adds troop ATK and DEF to squad power for the troop type each squad uses. It does not change hero power, the same as the game's hero power screen. Speed, tent, Develop and Dominator techs are not counted, because the game data has no numbers for them yet.</p><button class="btn" data-action="alliance-pow">Use POW's levels (${esc(day)}${fromGame?', read from the game':''})</button></div>`;
   }
   function accountView(){
     const seasonNames={0:'Pre-season',1:'S1 · Clash of Thrones',3:'S2 · Everfrost Era',4:'S3 · Dinosaur Origin',5:'S4 · Moonlit Elegy'},season=value('cfg:season');
@@ -914,7 +916,7 @@
       checkpoint();for(const e of entries.filter(e=>e.group===tree))(mode==='progress'?store.current:plan().targets)[e.key]=action==='tree-complete'?e.max:mode==='plan'?current(e.key):0;save();render();return;
     }
     if(action==='mods-upto'){const nodes=data.vehicle_modifications.nodes,stop=nodes.findIndex(n=>n.node===Number(b.dataset.node));checkpoint();const side=mode==='progress'?store.current:plan().targets;for(const n of nodes.slice(0,stop))side['m:'+n.node]=n.maxLevel;if(value('v:level')<nodes[stop].needCarLevel)message=`Earlier modifications marked done. ${nodes[stop].name} needs vehicle Lv.${nodes[stop].needCarLevel}.`;save();render();return;}
-    if(action==='alliance-pow'){const pow=extras.alliance?.pow||{};checkpoint();const side=mode==='progress'?store.current:plan().targets;let n=0;for(const [id,lv] of Object.entries(pow)){const key='a:alliance:'+id;if(!byKey.has(key))continue;side[key]=mode==='plan'?Math.max(current(key),target(key),lv):lv;n++;}message=`Alliance Tech set to POW's levels from ${allianceDay()} (${n} techs).`;save();render();return;}
+    if(action==='alliance-pow'){const pow=powTech().levels;checkpoint();const side=mode==='progress'?store.current:plan().targets;let n=0;for(const [id,lv] of Object.entries(pow)){const key='a:alliance:'+id;if(!byKey.has(key))continue;side[key]=mode==='plan'?Math.max(current(key),target(key),lv):lv;n++;}message=`Alliance Tech set to POW's levels from ${allianceDay()} (${n} techs).`;save();render();return;}
     if(action==='squad-clear'){checkpoint();editableSquads()[selectedSquad].slots.fill(null);save();render();return;}
     if (action === 'export') return exportBackup();
     if (action === 'oldsave') return downloadOldSave();
@@ -982,7 +984,7 @@
       root=el; const ticket=++mountId; document.title='POW Planner | POW 713';
       root.classList.add('pow-planner');root.innerHTML='<p role="status">Loading your planner…</p>';
       try {
-        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-12`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();}))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
+        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-13`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();})).concat(fetch('data/alliance-tech-p0w.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras,allianceTechFile]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
         if(ticket!==mountId || !el.isConnected)return;
         load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
         el.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details[data-keep]'))openState.set(d.dataset.keep,d.open);},true);

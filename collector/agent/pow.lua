@@ -227,6 +227,53 @@ function P.logOutbound(on)
   return { ok = true, logging = false }
 end
 
+-- Read-only, sends nothing: the logged-in account's own alliance ID, from the client's memory.
+-- Alliance tech (science.data.refresh) has no alliance argument and always answers for this
+-- alliance, so the collector checks it before and after asking.
+function P.ownAlliance()
+  local ok, id = pcall(function()
+    local player = LuaEntry.Player
+    if type(player.GetAllianceUid) == "function" then return player:GetAllianceUid() end
+    return player.allianceId
+  end)
+  if ok and (type(id) == "string" or id == nil) then return { ok = true, id = id or "" } end
+  return { ok = false, error = tostring(id) }
+end
+
+-- Read-only, sends nothing: the alliance tech table shipped with the client (LuaDatatable.alScienceTab),
+-- with each node's name and effect in the client's language. Columns come from the table's own index.
+function P.allianceTechTable()
+  local t = package.loaded["LuaDatatable.alScienceTab"]
+  if type(t) ~= "table" then
+    local ok, loaded = pcall(require, "LuaDatatable.alScienceTab")
+    t = ok and loaded or nil
+  end
+  if type(t) ~= "table" or type(t.index) ~= "table" or type(t.data) ~= "table" then
+    return { ok = false, error = "the alliance tech table (alScienceTab) is not loaded" }
+  end
+  local cols = {}
+  for name, spec in pairs(t.index) do
+    if type(spec) == "table" and type(spec[1]) == "number" then cols[spec[1]] = name end
+  end
+  local function text(id)
+    local ok, s = pcall(function() return Localization:GetString(tostring(id)) end)
+    if ok and type(s) == "string" and s ~= "" then return s end
+    return nil
+  end
+  local rows = {}
+  for _, raw in pairs(t.data) do
+    local row = {}
+    for i, v in ipairs(raw) do
+      local name = cols[i]
+      if name then row[name] = v end
+    end
+    row.nameText = text(row.name)
+    row.effectText = text(row.description)
+    rows[#rows + 1] = row
+  end
+  return { ok = true, rows = rows }
+end
+
 function P.drainOutbound()
   local log = P.outLog
   P.outLog = {}
