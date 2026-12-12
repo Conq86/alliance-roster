@@ -249,6 +249,10 @@ def cmd_collect(cfg: dict, args) -> int:
     if collection.rankings or collection.ranking_errors:
         write_json(run_dir / "rankings.json", {"boards": boards, "errors": collection.ranking_errors})
     changed += Store(repo_path(cfg, "data_dir")).save_rankings(boards, collection.ranking_errors)
+    changed += Store(repo_path(cfg, "data_dir")).save_territories(collection.territories)
+    if collection.territories or collection.territory_errors:
+        write_json(run_dir / 'territory.json', {'documents': collection.territories,
+                                              'errors': collection.territory_errors})
     changed += write_site_index(cfg)
     if args.publish:
         publish(repo, changed, f"Roster: {', '.join(summary)}, {iso(collection.started_at)}",

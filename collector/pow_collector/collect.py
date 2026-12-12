@@ -14,8 +14,9 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from .alliance_reads import public_alliance_board, tech_due
 from .link import BaseLink, LinkError, Reply, ReplyTimeout
 from .config import alliances
-from .normalize import as_uid, find_alliance_entry, find_alliance_id, find_alliances_by_tag, find_member_list
+from .normalize import as_int, as_uid, find_alliance_entry, find_alliance_id, find_alliances_by_tag, find_member_list
 from .timeutil import parse_iso, utc_now
+from .tracker_fields import public_player_board, build_territory
 
 log = logging.getLogger("pow.collect")
 
@@ -51,6 +52,8 @@ class Collection:
     stored_profiles: Dict[str, dict] = field(default_factory=dict)  # uid -> newest stored profile, any alliance
     rankings: Dict[str, Reply] = field(default_factory=dict)
     ranking_errors: Dict[str, str] = field(default_factory=dict)
+    territories: Dict[int, dict] = field(default_factory=dict)
+    territory_errors: Dict[int, str] = field(default_factory=dict)
     tech_table: Optional[List[dict]] = None  # the client's alliance tech table, read only when tech was read
     warnings: List[str] = field(default_factory=list)  # run-wide, shown on every alliance's snapshot
 
@@ -248,6 +251,15 @@ def fetch_profiles(link: BaseLink, cfg: dict, collection: Collection, due: List[
                     lambda r, uid=uid: isinstance(r.data, dict) and as_uid(r.data.get("uid")) == uid,
                     float(pcfg["timeout_s"]),
                 )
+                if reply.error or reply.data.get('errorCode') not in (None, 0, '0', ''):
+                    # An error code can be the game refusing requests: stop asking, as for any refusal.
+                    raise LinkError(f"profile {uid} returned error {reply.error or reply.data.get('errorCode')!r}")
+                power = as_int(reply.data.get('power'))
+                if power is None or power < 0:
+                    # One odd reply: keep this member's previous profile and go on with the others.
+                    log.info("profile %s: reply has no valid power; previous profile kept", uid)
+                    ac.warnings.append(f"profile {uid}: reply had no valid power, previous profile kept")
+                    break
                 ac.profiles[uid] = reply
                 break
             except ReplyTimeout:
@@ -300,8 +312,16 @@ def fetch_rankings(link: BaseLink, cfg: dict, collection: Collection, sleep: Cal
         sleep(pause(cfg, rng))
         try:
             reply = _request_and_wait(link, spec, board.get("reply_cmds"), None, float(board.get("timeout_s", 20)))
+            if reply.error or (isinstance(reply.data, dict) and reply.data.get('errorCode') not in (None, 0, '0', '')):
+                raise LinkError('leaderboard returned an error')
             if board["key"] == "server713-power":
                 reply.data = public_power_board(reply.data, int(board["args"][1]))
+            elif board.get("kind") == "players":
+                try:
+                    reply.data = public_player_board(reply.data, board["server"], board["value"],
+                                                     board.get("strongest", False))
+                except ValueError as exc:
+                    raise LinkError(str(exc)) from exc
             elif board.get("kind") == "alliances":
                 try:
                     reply.data = public_alliance_board(reply.data, int(board["args"][1]), board["value"])
@@ -368,6 +388,22 @@ def _member_uids(reply: Reply) -> List[str]:
         if uid and uid not in uids:
             uids.append(uid)
     return uids
+
+
+def fetch_territories(link: BaseLink, cfg: dict, collection: Collection, gap: Callable[[], None]) -> None:
+    """One read per distinct target server, shared between alliances; no retry after failure."""
+    servers = sorted({ac.alliance['server'] for ac in collection.alliances.values() if ac.roster is not None})
+    for server in servers:
+        gap()
+        try:
+            reply = _request_and_wait(link, {'cmd': 'world.get.alliance.city.info', 'args': [server]},
+                                      None, None, 20)
+            if reply.error:
+                raise ValueError(reply.error)
+            collection.territories[server] = build_territory(reply.data, server, reply.received_at)
+        except (LinkError, ValueError) as exc:
+            collection.territory_errors[server] = str(exc)
+            break
 
 
 def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[float], None] = time.sleep,
@@ -457,5 +493,7 @@ def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[fl
         fetch_alliance_tech(link, cfg, collection, opts, gap)
     if opts.rankings:
         fetch_rankings(link, cfg, collection, sleep, rng)
+    if opts.alliance_info and cfg.get('territory', {}).get('enabled') and not collection.ranking_errors:
+        fetch_territories(link, cfg, collection, gap)
     collection.finished_at = utc_now()
     return collection

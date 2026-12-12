@@ -42,7 +42,8 @@ local function encodeString(s)
     -- Not valid UTF-8: replace high bytes so the agent can always read the text.
     s = (s:gsub("[\128-\255]", "?"))
   end
-  local out = s:gsub('[%c"\\]', function(c)
+  -- %c is locale-sensitive on Windows and can match a byte inside valid UTF-8.
+  local out = s:gsub('[\000-\031\127"\\]', function(c)
     return escapes[c] or sformat("\\u%04x", c:byte())
   end)
   return '"' .. out .. '"'
