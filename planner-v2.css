@@ -528,6 +528,7 @@
 .pow-planner .p-veh-split div{min-width:0}
 .pow-planner .p-veh-split dt{font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--p-muted)}
 .pow-planner .p-veh-split dd{margin:0;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.pow-planner .p-part-detail header .p-gear-power{display:flex;flex-direction:column;line-height:1.2}
 .pow-planner .p-part-detail header .p-gear-power strong{font-size:18px}
 .pow-planner .p-part-detail .p-gear-row{margin-top:12px}
 .pow-planner .p-part-detail .p-gear-stats{width:calc(100% - 32px);margin:6px 16px 0}
@@ -545,5 +546,7 @@
 .pow-planner .p-excl>small{padding:0 12px 12px}
 @media(max-width:700px){
   .pow-planner .p-veh-split{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .pow-planner .p-part-detail header{flex-wrap:wrap}
+  .pow-planner .p-part-detail header{flex-wrap:wrap;row-gap:10px}
+  .pow-planner .p-part-detail header>div:nth-child(2){flex:1 1 calc(100% - 72px)}
+  .pow-planner .p-part-detail header .p-gear-power{flex:1 1 auto;text-align:left}
 }
