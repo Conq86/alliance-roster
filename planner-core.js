@@ -191,6 +191,55 @@
     return {exp: Math.max(0, need), parts: Math.ceil(Math.max(0, need) / parts.worth[0])};
   }
 
+  /* Exterior module stats and power. mods.levels[L-1] is [power, slot %, main %, HP %, DMG %] at the start
+     of level L. Inside the EXP bar (Lv.8 to 14) the slot and main stats grow in a straight line with the bar
+     percent the game shows; that matches the game's Tactical Radar Lv.8 at 66% exactly (33.2% and 26.6%).
+     How the third stat (HP or DMG) grows inside the bar is not confirmed, so it stays at the level-start value
+     and thirdExact is false. Power is 3,000 per slot %, 6,000 per main % and 30,000 per HP % (DEF modules)
+     or 12,000 per DMG % (ATK modules), which gives every power value in the table. */
+  function moduleStats(mods, kind, level, pct) {
+    var max = mods.levels.length, lv = Math.max(0, Math.min(max, Math.floor(level) || 0));
+    if (!lv) return {level: 0, slot: 0, main: 0, third: 0, power: 0, thirdExact: true};
+    var row = mods.levels[lv - 1], nxt = lv < max ? mods.levels[lv] : null, col = kind === 'atk' ? 4 : 3;
+    var f = nxt && lv >= 8 ? Math.max(0, Math.min(99, Math.floor(pct) || 0)) / 100 : 0;
+    var r1 = function (x) { return Math.round(x * 10) / 10; };
+    var slot = r1(row[1] + f * (nxt ? nxt[1] - row[1] : 0)), main = r1(row[2] + f * (nxt ? nxt[2] - row[2] : 0)), third = row[col];
+    var per = mods.powerPer, power = f ? Math.round(slot * per.slot + main * per.main + third * (kind === 'atk' ? per.atk : per.def)) : row[0];
+    return {level: lv, slot: slot, main: main, third: third, power: power, thirdExact: !f || !nxt || nxt[col] === row[col]};
+  }
+
+  /* Tactical Plugin power. table[quality] lists power at 0, 1, 2 ... stars; a plugin between stars
+     (grade > 0) is worth statFactor x its hero ATK or DEF for qualities I to III, which matches all 18 star
+     values. Quality IV between stars is not known: we show the last full star and exact is false. */
+  function pluginPower(pp, quality, star, grade, stat) {
+    var rows = pp.byQuality[String(quality)];
+    if (!rows) return {power: 0, exact: false};
+    var s = Math.max(0, Math.min(rows.length - 1, star || 0));
+    if (!grade || s >= rows.length - 1) return {power: rows[s], exact: true};
+    if (quality < 5) return {power: Math.round(pp.statFactor * (stat || 0)), exact: true};
+    return {power: rows[s], exact: false};
+  }
+
+  /* Exclusive weapon. ex.star[n-1] is item power after n Star Up steps, ex.starSt[n-1] the hero stats
+     ([ATK, DEF, ...]) and ex.starX[effect][n-1] its troop bonus. Five steps fill one pentagon star.
+     Matches the game's Ms. Wrecker screen at 2 stars and 1 piece: 146,164 power, ATK/DEF +2,150, HP +3%. */
+  function exclusiveState(ex, steps) {
+    var max = (ex.star || []).length, n = Math.max(0, Math.min(max, Math.floor(steps) || 0));
+    var at = function (k) {
+      var st = k ? ex.starSt[k - 1] || [0, 0] : [0, 0];
+      return {power: k ? ex.star[k - 1] || 0 : 0, atk: st[0] || 0, def: st[1] || 0,
+        extra: Object.keys(ex.starX || {}).map(function (id) { return {id: id, value: k ? ex.starX[id][k - 1] || 0 : 0}; })};
+    };
+    var now = at(n);
+    return {steps: n, max: max, stars: Math.floor(n / 5), pieces: n % 5, power: now.power, atk: now.atk, def: now.def, extra: now.extra, next: n < max ? at(n + 1) : null};
+  }
+  /* Shards for Star Up steps from..to. rows[i] is the cost of step i to i+1 as [[item, amount]]. */
+  function exclusiveShards(rows, from, to) {
+    var total = 0;
+    for (var i = Math.max(0, from || 0); i < Math.min((rows || []).length, to || 0); i++) (rows[i] || []).forEach(function (p) { total += p[1]; });
+    return total;
+  }
+
   /* Tactical Plugin formation: four plugins of one faction make a set, and the set level is the lowest
      star among them. list items are {type, rank} or null for an empty slot. */
   function formationSet(list) {
@@ -201,5 +250,5 @@
     return {type: type, level: Math.min.apply(null, items.map(function (x) { return x.rank || 0; }))};
   }
 
-  return {formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet};
+  return {formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet, moduleStats, pluginPower, exclusiveState, exclusiveShards};
 });
