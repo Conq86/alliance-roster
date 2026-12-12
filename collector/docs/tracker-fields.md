@@ -30,7 +30,7 @@ Statuses refer to what this spare account can actually supply, not what another 
 | Nation | Built in this PR | Same profile `countryflag` -> `profile.nation`. This is the selected flag, not proof of residence. Zero added. |
 | Kills | Collected now | R `kills` from `armyKill`; also added state board below. Zero added profile requests. |
 | Player level | Not reachable from the spare account | The profile's `level` field is 1 for all 198 POW and POWX members read on Dec 12, so it is not the player level and is not shown. No verified player-level board either (see below). |
-| Last seen / online | Not reachable from the spare account | Current `al.rank` presence is unreliable (all online/zero offline); profile provides no verified last-login timestamp. UI stays Unknown. `collectedAt` is not last seen. |
+| Last seen / online | Not reachable from the spare account | Current `al.rank` presence is unreliable (all online/zero offline); profile provides no verified last-login timestamp. Not shown on the site (no Unknown placeholder). `collectedAt` is not last seen. |
 | State power rank | Collected now | `server.rank [0,713]`, preview type 4; B `server713-power`. Existing 1/run, top 150. |
 | State kill rank | Built in this PR | `kill.rank [0,713]`, preview type 3; B `server713-kills`. +1/run, 150 rows. |
 | State HQ rank | Built in this PR | `rank.get.by.range [5,0,713]`; B `server713-hq`. +1/run, 150 rows. Client enum is `CommanderBase`, not player level. |
@@ -104,3 +104,7 @@ Territory seed is the already completed Job 1 read at 07:39:26 UTC, decoded offl
 ## Local evidence (not published raw)
 
 `C:/POW713/explore/requests.log`, `probe-reads.json`, `probe-reads2.json`, `rankargs.json`, `job3-trains.json`; the current chat's tool receipts capture the read-only client enum, protobuf descriptors, constructor signatures and cache inspection. `tracker_fields.py` records the exact protobuf fields used. Earlier README wording saying there is no formation request is superseded here: formations are observable in truck/map data, but not a complete profile roster and not available for these target members in the current observation pool.
+
+## Site placeholders
+
+The site shows only data the collector actually reads. There is no "not connected yet" or "Unknown" line for VS scores, events, donations, alliance tech, vehicle boards, truck line-ups, online status or last seen, and a state board that was never read is left out of a member's State rankings. If one of these becomes readable later, add it to the site when its data exists.
