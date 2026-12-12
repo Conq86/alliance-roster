@@ -35,6 +35,48 @@
     if(['weapon','helmet','armor','boots'].includes(f))return Core.gearMax(combatData.heroGates.gearCap,value(heroKey(id,f+'Quality')));
     return e.max;
   }
+  /* The highest value the limits entered right now allow, for the Max button, with the reason when that is
+     below the absolute max. Max never lowers a value: the button is off once the value reaches it. */
+  function maxFor(e){
+    const cap=capFor(e),out=(to,why='',hint='')=>({to:Math.max(0,Math.min(cap,to)),why:to<e.max?why:'',hint});
+    if(e.kind!=='heroes')return out(cap);
+    const id=e.raw.id,f=e.field,g=combatData.heroGates,rank=value(heroKey(id,'rank'))||1,hq=value('b:headquarters');
+    if(f==='level'){
+      if(!hq)return out(cap,'','Enter your HQ level under Buildings and Max will stop where your HQ allows.');
+      const top=g.heroLevelHq.reduce((n,need,i)=>need<=hq?i+1:n,0);
+      return out(top,`HQ ${hq} allows hero level ${top}.`);
+    }
+    if(f.startsWith('skill'))return out(cap,`Your stars allow skill level ${cap}.`);
+    if(f==='rank'){
+      const raw=combatData.heroes.find(h=>h.key===id);
+      return raw.maxRank>26&&rank<27?out(26,'Awakening is its own step. Mark the hero awakened first.'):out(cap);
+    }
+    const slot=['weapon','helmet','armor','boots'].find(s=>f===s||f===s+'Promotion'||f===s+'Mythic');
+    if(slot){
+      const i=['weapon','helmet','armor','boots'].indexOf(slot),q=value(heroKey(id,slot+'Quality')),item=combatData.equip.find(x=>x.slot===i+1&&x.quality===q);
+      if(!item)return out(0,'Choose an item first.');
+      const gv={level:value(heroKey(id,slot)),promote:value(heroKey(id,slot+'Promotion')),mythic:value(heroKey(id,slot+'Mythic'))},st=Core.gearState(item,g.gearCap,gv);
+      if(f===slot)return out(st.maxEnhance,`Your promotion allows enhancement ${st.maxEnhance}.`);
+      if(f===slot+'Promotion')return st.promote===0&&st.level<g.gearCap.promoteNeedsEnhance?out(0):out(cap); /* the card already warns why */
+      let m=0;while(m<g.gearCap.mythicNeeds.length&&st.level>=g.gearCap.mythicNeeds[m][0]&&st.promote>=g.gearCap.mythicNeeds[m][1])m++;
+      const need=g.gearCap.mythicNeeds[m];
+      return out(m,need&&m>st.mythic?`Mythic +${m+1} needs enhancement ${need[0]} and ${Core.gearStars(need[1]).stars} promotion stars.`:''); /* the card states the next step */
+    }
+    if(f==='exclusive'){
+      /* The card already says it needs 3 hero stars and HQ 12. */
+      if(rank<g.exGate.rank||(hq&&hq<g.exGate.hq))return out(0);
+    }
+    return out(cap);
+  }
+  /* Max sits in the shared steppers, so every hero section gets the same button. */
+  function maxButton(e,lv){
+    if(e.kind!=='heroes')return '';
+    return `<button class="p-max" data-p-max="${esc(e.key)}" aria-label="Set ${esc(e.name)} to the highest allowed" ${lv>=maxFor(e).to?'disabled':''}>Max</button>`;
+  }
+  function maxNote(e){
+    if(e.kind!=='heroes')return '';const m=maxFor(e),t=m.why||m.hint;
+    return t?`<small class="p-max-why">${esc(t)}</small>`:'';
+  }
   function changeLevel(key, level) {
     const e=byKey.get(key); if(!e)return;
     if(key.startsWith('mastery:')&&level>value(key)){
@@ -369,7 +411,7 @@
   }
   function stepper(e) {
     const lv=value(e.key),cap=capFor(e),min=mode==='plan'?current(e.key):0;
-    return `<div class="p-stepper"><button data-p-step="${esc(e.key)}" data-delta="-1" aria-label="Lower ${esc(e.name)}" ${lv<=min?'disabled':''}>−</button><input type="number" inputmode="numeric" min="${min}" max="${cap}" step="1" value="${lv}" data-level="${esc(e.key)}" data-side="${mode==='progress'?'current':'target'}" aria-label="${esc(e.name.endsWith('level')?e.name:e.name+' level')}"><button data-p-step="${esc(e.key)}" data-delta="1" aria-label="Raise ${esc(e.name)}" ${lv>=cap?'disabled':''}>+</button><small>/ ${cap}</small></div>`;
+    return `<div class="p-stepper"><button data-p-step="${esc(e.key)}" data-delta="-1" aria-label="Lower ${esc(e.name)}" ${lv<=min?'disabled':''}>−</button><input type="number" inputmode="numeric" min="${min}" max="${cap}" step="1" value="${lv}" data-level="${esc(e.key)}" data-side="${mode==='progress'?'current':'target'}" aria-label="${esc(e.name.endsWith('level')?e.name:e.name+' level')}"><button data-p-step="${esc(e.key)}" data-delta="1" aria-label="Raise ${esc(e.name)}" ${lv>=cap?'disabled':''}>+</button><small>/ ${cap}</small>${maxButton(e,lv)}</div>${maxNote(e)}`;
   }
   const treeArt = id => `research/trees/${id==='age-of-steel'?'steel-age':id}.avif`;
   function entryArt(e) {
@@ -653,7 +695,7 @@
   }
   function pieceStep(key,label){
     const e=byKey.get(key),lv=value(key),min=mode==='plan'?current(key):0,cap=capFor(e);
-    return `<div class="p-piece-step"><button data-p-step="${esc(key)}" data-delta="-1" ${lv<=Math.max(min,key.endsWith(':rank')?1:0)?'disabled':''} aria-label="Remove one ${esc(label)} piece">− piece</button><button data-p-step="${esc(key)}" data-delta="1" ${lv>=cap?'disabled':''} aria-label="Add one ${esc(label)} piece">+ piece</button></div>`;
+    return `<div class="p-piece-step"><button data-p-step="${esc(key)}" data-delta="-1" ${lv<=Math.max(min,key.endsWith(':rank')?1:0)?'disabled':''} aria-label="Remove one ${esc(label)} piece">− piece</button><button data-p-step="${esc(key)}" data-delta="1" ${lv>=cap?'disabled':''} aria-label="Add one ${esc(label)} piece">+ piece</button>${maxButton(e,lv)}</div>${maxNote(e)}`;
   }
   const STAT_NAMES=['Hero ATK','Hero DEF','Hero ATK %','Hero DEF %','Troop capacity','Troop capacity %'];
   const statText=(n,i)=>i===2||i===3||i===5?`+${n.toFixed(1)}%`:`+${fmt(Math.round(n))}`;
@@ -724,11 +766,11 @@
     drawer(`<div class="p-detail-head p-hero-head">${heroPic(id)}<div><h2>${esc(h.name)}</h2><p>${title(h.faction)} · ${title(h.rarity)}${h.season?` · Season ${h.season}`:''}</p>${lv?`<div class="p-head-stars">${shape('star',5)}<strong>${hs.awakened?`Awakened +${hs.redStars}`:`${hs.stars}`}</strong><span>Lv.${lv}</span></div>`:'<strong>Not activated</strong>'}</div></div>${powerPanel}${!lv?`<button class="btn primary" data-activate="${id}">Activate ${esc(h.name)}</button>`:`
       <h3>Level and stars</h3>
       <div class="p-detail-grid">
-        <div class="p-card"><h4>Level</h4>${stepper(byKey.get(heroKey(id)))}<small>${levelCost?`Next level: ${esc(levelCost)}`:'Max level'} · needs HQ ${combatData.heroGates.heroLevelHq[lv-1]}</small><small>The game shows the hero level under the power number (Lv.160, say). The Lv. on each gear piece is its enhancement.</small></div>
+        <div class="p-card"><h4>Level</h4>${stepper(byKey.get(heroKey(id)))}<small>${levelCost?`Next level: ${esc(levelCost)} · needs HQ ${combatData.heroGates.heroLevelHq[lv]}`:'Max level'}</small><small>The game shows the hero level under the power number (Lv.160, say). The Lv. on each gear piece is its enhancement.</small></div>
         <div class="p-card p-star-card"><div class="p-gear-row"><h4>Stars</h4><span>${starText}</span></div>${pieceRow(rankKey,Math.min(25,rank-1),5,{offset:1})}${awakenable&&rank>=26?`<div class="p-awaken"><small>Awakening</small>${pieceRow(rankKey,Math.max(0,rank-27),5,{tone:'red',offset:27,name:'red star'})}${rank===26?`<button class="p-text-button" data-set="${rankKey}" data-value="27">Mark awakened</button>`:''}</div>`:''}${pieceStep(rankKey,'star')}<small>${rankCost?`Next piece: ${esc(rankCost)}`:'All stars complete'}. Each star has 5 pieces, like the game's Star Up screen. Tap a star to fill it.</small></div>
       </div>
       <h3>Skills</h3>
-      <div class="p-detail-grid">${raw.skills.map((sk,i)=>{const locked=lv<sk.level||rank<sk.unlock,k=heroKey(id,'skill'+(i+1)),capNow=capFor(byKey.get(k));return `<div class="p-card ${locked?'locked':''}"><h4>${esc(sk.name)}</h4>${locked?`<small>🔒 Unlocks at hero level ${sk.level}${sk.unlock>1?` and ${Core.heroStars(sk.unlock).stars} stars`:''}</small>`:`${stepper(byKey.get(k))}<small>Your stars allow skill level ${capNow}</small>`}</div>`;}).join('')}</div>
+      <div class="p-detail-grid">${raw.skills.map((sk,i)=>{const locked=lv<sk.level||rank<sk.unlock,k=heroKey(id,'skill'+(i+1)),capNow=capFor(byKey.get(k));return `<div class="p-card ${locked?'locked':''}"><h4>${esc(sk.name)}</h4>${locked?`<small>🔒 Unlocks at hero level ${sk.level}${sk.unlock>1?` and ${Core.heroStars(sk.unlock).stars} stars`:''}</small>`:`${stepper(byKey.get(k))}${capNow>=byKey.get(k).max?`<small>Your stars allow skill level ${capNow}.</small>`:''}<small>Stars set how high a skill can go. Hero level only unlocks it.</small>`}</div>`;}).join('')}</div>
       <h3>Equipment</h3>
       <div class="p-gear-grid">${['weapon','helmet','armor','boots'].map((slot,i)=>gearCard(id,slot,i)).join('')}</div>
       <p class="p-note">Item power, max enhancement, promotion stats and promotion costs match the game's Promote screen (checked against a D5 Submachine Gun at enhancement 65, +1 mythic, 3 promotion stars).</p>
@@ -820,7 +862,7 @@
     });
   }
   async function onClick(event) {
-    const special=event.target.closest('[data-mode],[data-tree],[data-detail],[data-p-step],[data-set],[data-zoom],[data-hero],[data-close],[data-activate],[data-deactivate],[data-battle],[data-squad],[data-slot],[data-pick],[data-remove],[data-vtab],[data-vmod],[data-vpart],[data-formation]');
+    const special=event.target.closest('[data-mode],[data-tree],[data-detail],[data-p-step],[data-p-max],[data-set],[data-zoom],[data-hero],[data-close],[data-activate],[data-deactivate],[data-battle],[data-squad],[data-slot],[data-pick],[data-remove],[data-vtab],[data-vmod],[data-vpart],[data-formation]');
     if(special && root.contains(special)) {
       const d=special.dataset;
       if(d.close!==undefined){closeDrawer();return;}
@@ -830,9 +872,9 @@
       if(d.hero){heroSeen=null;heroDetail(d.hero);return;}
       if(d.activate){changeLevel(heroKey(d.activate),1);heroDetail(d.activate);return;}
       if(d.deactivate){changeLevel(heroKey(d.deactivate),0);heroDetail(d.deactivate);return;}
-      if(d.pStep||d.set) {
-        const key=d.pStep||d.set,wasDrawer=!!special.closest('.p-drawer');
-        changeLevel(key,d.pStep?value(key)+Number(d.delta):Number(d.value));
+      if(d.pStep||d.set||d.pMax) {
+        const key=d.pStep||d.set||d.pMax,wasDrawer=!!special.closest('.p-drawer');
+        changeLevel(key,d.pMax?Math.max(value(key),maxFor(byKey.get(key)).to):d.pStep?value(key)+Number(d.delta):Number(d.value));
         if(wasDrawer){if(key.startsWith('h:'))heroDetail(key.split(':')[1]);else detail(key);}return;
       }
       if(d.vtab){vtab=d.vtab;render();return;}
