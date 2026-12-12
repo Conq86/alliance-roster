@@ -1,18 +1,20 @@
 # P0W 713 roster collector
 
-Reads P0W's member list from the official Last Z PC client and publishes it to the site's Live Roster tab.
+Reads the member lists of P0W and its sister alliance P0WX from the official Last Z PC client and publishes them to the site's Members tab.
 
-- Alliance: P0W (iCe), server 713, ID `6e999ab705b6409b81d480b0b27c7718`.
-- Output: `data/roster/latest.json`, `data/roster/status.json`, `data/roster/history/YYYY-MM-DD.json`.
-- Runs once a day on the PC, from Windows Task Scheduler.
+- Alliances: listed under `alliances` in `config.json` (see Alliances below).
+  - P0W (iCe), server 713, ID `6e999ab705b6409b81d480b0b27c7718`. Output: `data/roster/` (`latest.json`, `status.json`, `history/YYYY-MM-DD.json`).
+  - P0WX, server 713. Its ID is found by tag on the server's alliance list (see Alliances). Output: `data/alliances/p0wx/`, same files.
+- `data/alliances.json` tells the site which alliances exist and where their files are. It is written from `config.json`.
+- Runs once a day on the PC, from Windows Task Scheduler. One run reads every alliance.
 
 ## How it works
 
 1. The game client (`Survival.exe`) runs its game logic in Lua (xLua). The collector attaches to it with [Frida](https://frida.re) and runs on the game's own Lua thread (`collector/agent/agent.js`).
 2. It loads a few helper functions (`collector/agent/pow.lua`) and asks the game to send the same requests its own screens send:
-   - the alliance member list by alliance ID (`al.rank`),
+   - each alliance's member list by alliance ID (`al.rank`),
    - each member's profile (`get.new.user.info`; moved-in players answer as `migrate.user.info`),
-   - the server's alliance list, to read P0W's member count,
+   - the server's alliance list (once per server per run), to read each alliance's member count and to find an alliance whose ID isn't known yet,
    - leaderboards listed in `config.json` (currently server 713 player power, top 150).
 3. It copies the replies as they arrive in the game's reply handler (`GameMain.Protocal`). It changes nothing in the game and sends nothing the game couldn't send itself.
 4. It checks the result, saves it, adds any new exact-name artwork links to `data/artwork/links.json`, and with `--publish` commits only those data files and pushes them to `main`. A problem with artwork links is logged and never blocks the roster.
@@ -20,10 +22,11 @@ Reads P0W's member list from the official Last Z PC client and publishes it to t
 ### Rules it keeps
 
 - **Observer account only.** Run it on a spare Last Z account, never on a main account.
-- **Spread out, not in bursts.** Each daily run sends one member-list request, one member-count request and at most 20 profile requests, with a random 4 to 12 second gap before each one after the first (`pacing` in `config.json`). Profiles rotate: new joiners first, then the oldest, so each member's profile is refreshed about every 5 days. The others keep their last profile, with its own date. The daily start time also moves by up to 3 hours.
+- **Spread out, not in bursts.** Each daily run sends one member-list request per alliance, one server alliance list request and at most 20 profile requests in total, shared by all alliances, with a random 4 to 12 second gap before each one after the first (`pacing` in `config.json`). Profiles rotate: members with no profile yet first (taking turns between alliances), then the oldest. With P0W and P0WX sharing the 20, each member's profile is refreshed less often than the 5 days P0W alone had; raising `max_per_run` is the owner's call. The others keep their last profile, with its own date. The daily start time also moves by up to 3 hours.
 - **No getting around limits.** It stops asking for profiles after 5 members in a row get no reply, and it never touches logins, captchas or the game's anti-cheat. If the game refuses the member list, the run fails and says so.
 - **No AI model in the daily run.** It is a plain Python program run by Windows Task Scheduler. Nothing is sent to a local or paid model.
-- **No guessing.** A reply only counts if it arrived after its own request, carries P0W's alliance ID, and passes every check below.
+- **No guessing.** A reply only counts if it arrived after its own request, carries that alliance's ID, and passes every check below.
+- **One alliance's problem stays its own.** If P0WX's list can't be read, P0W is still saved and published, and P0WX gets a failed `status.json`.
 - **"Read from the game" is not "last login".** `collectedAt` is when the member list reply arrived.
 - **Activity is unknown.** Every member has `"activity": "unknown"`. The member list's `online`/`offLineTime` fields are kept only as raw evidence in `presenceRaw`: on 2026-12-11 all 98 rows read `online: true, offLineTime: 0`, so they do not show real activity for this feed. Why the game sends them that way is not confirmed. Snapshots with this change are `"schema": 2`; older `online`/`lastOfflineAt` values are ignored by the site.
 
@@ -44,6 +47,26 @@ Reads P0W's member list from the official Last Z PC client and publishes it to t
 
 A failed run never replaces `latest.json`. It writes `status.json` only, and the site shows the last good list with a note.
 
+## Alliances
+
+Each entry under `alliances` in `config.json`:
+
+| Field | Meaning |
+|---|---|
+| `key` | short name used in file names, `--alliance` and site links (`p0w`, `p0wx`) |
+| `label` | name shown on the site (`POW`, `POWX`) |
+| `id` | the game's 32-character alliance ID, or `null` to find it by tag |
+| `tag` | the in-game tag, exactly (`P0WX` is a zero) |
+| `server` | server number |
+| `dir` | folder under `data/` (`roster` for P0W, kept where it always was) |
+| `artwork` | `true` for the one alliance the artwork library (`ROSTER.md`, `characters/`, `badges/`) was drawn for. Artwork joins by exact name only there; other alliances get art only through saved player-ID links in `data/artwork/links.json`. |
+
+The first entry is the main alliance. A legacy `alliance` block in `config.local.json` still overrides the first entry.
+
+**Finding an ID by tag.** When `id` is `null`, the run reads the server's alliance list and takes the one alliance whose tag matches exactly. After a good run, the ID is reused from that alliance's last good `latest.json`, so a later tag change doesn't lose it. The run refuses to guess: if the tag isn't on the list (the list holds the server's top alliances only) or matches more than one alliance, that alliance fails with a message, and its 32-character ID has to be set in `config.json`.
+
+After changing `alliances`, run `python -m pow_collector site-index` and commit `data/alliances.json` (`collect` also rewrites it when it is out of date).
+
 ## Commands
 
 Run from the repo root with `PYTHONPATH=collector` (the Windows scripts set this).
@@ -52,9 +75,11 @@ Run from the repo root with `PYTHONPATH=collector` (the Windows scripts set this
 |---|---|
 | `python -m pow_collector check` | Attaches and confirms the game is ready. Sends nothing to the game server. |
 | `python -m pow_collector discover --roster --minutes 5` | Records the game's own requests and replies while you click around (leaderboards, profiles). Writes `collector/runs/<time>/summary.json` with leaderboard suggestions. |
-| `python -m pow_collector collect` | Collects and checks. Saves to `data/roster/` and keeps the raw replies in `collector/runs/<time>/`. |
-| `python -m pow_collector collect --publish` | Same, then commits and pushes `data/roster/` to `main`. |
-| `python -m pow_collector validate FILE` | Runs the checks on a saved snapshot. |
+| `python -m pow_collector collect` | Collects and checks every alliance. Saves each to its own folder and keeps the raw replies in `collector/runs/<time>/`. |
+| `python -m pow_collector collect --alliance p0wx` | Only the alliances named (repeat the flag for more). |
+| `python -m pow_collector collect --publish` | Same, then commits and pushes the data files to `main`. |
+| `python -m pow_collector validate FILE [--alliance KEY]` | Runs the checks on a saved snapshot. |
+| `python -m pow_collector site-index` | Writes `data/alliances.json` from `config.json`. |
 | `python -m pow_collector link-art [--dry-run]` | Adds artwork links for exact, unique name matches between `ROSTER.md` and `data/roster/latest.json`. Files only; never touches the game. |
 | `python -m pow_collector link-art --manual SLUG PLAYER_ID` | Adds one hand-checked link (see the main README, Player directory). |
 | `python -m pow_collector link-art --alias SLUG SAME_AS` | Groups one person's files saved under two names (e.g. `honeybee` with `xhoneybeex`); files keep their paths. |
@@ -63,7 +88,9 @@ Run from the repo root with `PYTHONPATH=collector` (the Windows scripts set this
 
 Extra `collect` flags: `--launch` (start the game first, needs `game.launch`), `--no-profiles`, `--all-profiles` (ask for every member's profile once, still spaced out; for the first fill, about 15 minutes for 98 members), `--no-rankings`, `--accept-drop`.
 
-Exit codes: `0` good, `1` setup or config error, `2` game not ready, `3` collection failed, `4` rejected by the checks.
+Exit codes: `0` good, `1` setup or config error, `2` game not ready, `3` collection failed, `4` rejected by the checks. With several alliances, the worst result counts.
+
+The daily script (`windows/run-daily.ps1`) first pulls `main` when the checkout is on `main`, so a change merged on GitHub (like a new alliance) is used by the same morning's run. A failed pull is logged and the run goes on with the code it has.
 
 ## PC setup (once)
 
@@ -99,7 +126,7 @@ If the game refuses the member list for an account outside P0W, the run fails wi
 - `agent/agent.js`: Frida agent (finds the Lua functions in `xlua.dll`, runs jobs on the game's Lua thread, copies watched replies).
 - `agent/pow.lua`: helper functions loaded into the game (JSON encoder, requests, reply watch, outbound log).
 - `pow_collector/`: the Python side (link, collection, normalising, checks, storage, publishing, CLI).
-- `config.json`: alliance, game, request and path settings. Put local overrides in `config.local.json`.
+- `config.json`: alliances, game, request and path settings. Put local overrides in `config.local.json`.
 - `windows/`: the daily run and the task installer.
 - `tests/`: unit tests plus an end-to-end test that attaches real Frida to a small Lua 5.4 game stand-in (`tests/e2e/`).
 

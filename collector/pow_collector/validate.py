@@ -13,6 +13,15 @@ def _check(checks: List[dict], name: str, ok: bool, detail: str, blocking: bool 
     return ok
 
 
+def expected_alliance(snapshot: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """The configured alliance a snapshot is for (by key; older snapshots have none: the main one)."""
+    key = (snapshot.get("alliance") or {}).get("key")
+    for a in cfg["alliances"]:
+        if a["key"] == key:
+            return a
+    return cfg["alliances"][0]
+
+
 def validate(snapshot: Dict[str, Any], previous: Optional[Dict[str, Any]], cfg: Dict[str, Any],
              accept_drop: bool = False, now=None) -> Dict[str, Any]:
     """Return {"ok", "completeness", "uniqueMembers", "checks"}.
@@ -22,13 +31,15 @@ def validate(snapshot: Dict[str, Any], previous: Optional[Dict[str, Any]], cfg: 
     """
     now = now or utc_now()
     checks: List[dict] = []
-    alliance = cfg["alliance"]
+    alliance = expected_alliance(snapshot, cfg)
+    # The ID asked for: the configured one, or for an alliance found by its tag, the one found.
+    expected_id = alliance.get("id") or (snapshot.get("alliance") or {}).get("id")
     run = snapshot.get("run") or {}
     members = snapshot.get("members") or []
 
     reply_id = run.get("replyAllianceId")
-    _check(checks, "alliance_id", reply_id == alliance["id"],
-           f"reply alliance ID {reply_id!r}, expected {alliance['id']}")
+    _check(checks, "alliance_id", bool(expected_id) and reply_id == expected_id,
+           f"reply alliance ID {reply_id!r}, expected {expected_id}")
 
     _check(checks, "members_present", len(members) > 0, f"{len(members)} members in the reply")
 

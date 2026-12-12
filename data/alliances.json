@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "note": "Written by the collector from collector/config.json (python -m pow_collector site-index). Edit the config, not this file.",
+ "alliances": [
+  {
+   "key": "p0w",
+   "label": "POW",
+   "tag": "P0W",
+   "name": "iCe",
+   "server": 713,
+   "dir": "data/roster",
+   "main": true,
+   "artwork": true
+  },
+  {
+   "key": "p0wx",
+   "label": "POWX",
+   "tag": "P0WX",
+   "name": null,
+   "server": 713,
+   "dir": "data/alliances/p0wx",
+   "main": false,
+   "artwork": false
+  }
+ ]
+}

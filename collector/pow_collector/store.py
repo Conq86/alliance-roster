@@ -50,10 +50,28 @@ def compute_changes(previous: Optional[Dict[str, Any]], current: Dict[str, Any])
     }
 
 
+def site_index(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """data/alliances.json: which alliances the website shows and where each one's files are.
+    Written from collector/config.json, so the site never hard-codes an alliance."""
+    data_dir = cfg["paths"]["data_dir"].strip("/")
+    return {
+        "schema": 1,
+        "note": "Written by the collector from collector/config.json (python -m pow_collector site-index). "
+                "Edit the config, not this file.",
+        "alliances": [
+            {"key": a["key"], "label": a["label"], "tag": a["tag"], "name": a.get("name"), "server": a["server"],
+             "dir": f"{data_dir}/{a['dir']}", "main": i == 0, "artwork": bool(a.get("artwork"))}
+            for i, a in enumerate(cfg["alliances"])
+        ],
+    }
+
+
 class Store:
-    def __init__(self, data_dir: Path):
+    """One alliance's roster files under data/<dir>/, plus the server leaderboards in data/rankings/."""
+
+    def __init__(self, data_dir: Path, roster_dir: str = "roster"):
         self.data_dir = Path(data_dir)
-        self.roster_dir = self.data_dir / "roster"
+        self.roster_dir = self.data_dir / roster_dir
         self.rankings_dir = self.data_dir / "rankings"
         self.latest = self.roster_dir / "latest.json"
         self.status = self.roster_dir / "status.json"

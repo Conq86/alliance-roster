@@ -1,5 +1,6 @@
-"""The collection run: ask the game for P0W's member list, the member count, member profiles and
-any configured leaderboards, the same requests the game's own screens make."""
+"""The collection run: for each configured alliance, ask the game for its member list, its entry
+on the server's alliance list (member count, power, rank), member profiles, then any configured
+leaderboards. These are the same requests the game's own screens make."""
 
 from __future__ import annotations
 
@@ -8,10 +9,11 @@ import random
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from .link import BaseLink, LinkError, Reply, ReplyTimeout
-from .normalize import as_uid, find_alliance_entry, find_alliance_id, find_member_list
+from .config import alliances
+from .normalize import as_uid, find_alliance_entry, find_alliance_id, find_alliances_by_tag, find_member_list
 from .timeutil import parse_iso, utc_now
 
 log = logging.getLogger("pow.collect")
@@ -22,52 +24,99 @@ class CollectError(RuntimeError):
 
 
 @dataclass
-class Collection:
-    started_at: datetime
-    finished_at: Optional[datetime] = None
+class AllianceCollection:
+    """What one run gathered for one alliance. error is set when its member list could not be
+    read; the other alliances in the run are still collected and saved."""
+    alliance: Dict[str, Any]  # the config entry, with "id" filled in once it is known
+    id_source: Optional[str] = None  # "config", "previous run" or "server list"
     roster: Optional[Reply] = None
     alliance_entry: Optional[dict] = None
     profiles: Dict[str, Reply] = field(default_factory=dict)
     profiles_requested: int = 0
+    warnings: List[str] = field(default_factory=list)
+    error: Optional[str] = None
+
+
+@dataclass
+class Collection:
+    started_at: datetime
+    finished_at: Optional[datetime] = None
+    alliances: Dict[str, AllianceCollection] = field(default_factory=dict)  # config order
+    server_lists: Dict[int, Reply] = field(default_factory=dict)
+    stored_profiles: Dict[str, dict] = field(default_factory=dict)  # uid -> newest stored profile, any alliance
     rankings: Dict[str, Reply] = field(default_factory=dict)
     ranking_errors: Dict[str, str] = field(default_factory=dict)
-    warnings: List[str] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)  # run-wide, shown on every alliance's snapshot
 
 
 @dataclass
 class Options:
     profiles: bool = True
     rankings: bool = True
-    extended_wait_s: float = 0.0  # extra time to keep retrying the roster while the game logs in
+    extended_wait_s: float = 0.0  # extra time to keep retrying the first roster while the game logs in
     all_profiles: bool = False  # refresh every member's profile this run (still paced), e.g. the first fill
-    previous: Optional[dict] = None  # the last good snapshot, to see whose profile is due
+    previous: Dict[str, Optional[dict]] = field(default_factory=dict)  # alliance key -> last good snapshot
+    only: Optional[List[str]] = None  # alliance keys to collect; None = all configured
 
 
 def pause(cfg: dict, rng: random.Random) -> float:
-    """A random gap between profile and leaderboard requests (pacing.gap_min_s to gap_max_s),
-    so they are spread out rather than sent in a burst or on an even beat."""
+    """A random gap between requests (pacing.gap_min_s to gap_max_s), so they are spread out
+    rather than sent in a burst or on an even beat."""
     pacing = cfg["pacing"]
     return rng.uniform(float(pacing["gap_min_s"]), float(pacing["gap_max_s"]))
 
 
-def profiles_due(uids: List[str], previous: Optional[dict], cfg: dict, now: datetime, everyone: bool) -> List[str]:
-    """Which members' profiles to ask for this run. Members with no stored profile come first
-    (new joiners), then the oldest stored profiles past refresh_after_hours. At most max_per_run,
-    unless everyone is set. Profiles not asked for are carried forward from the last good run."""
-    stored: Dict[str, datetime] = {}
-    for member in (previous or {}).get("members") or []:
+def stored_profiles(snapshots: Iterable[Optional[dict]]) -> Dict[str, dict]:
+    """Every stored profile in the given snapshots by player ID, the newest one when a player
+    appears in more than one (someone who moved between the alliances keeps their profile)."""
+    out: Dict[str, dict] = {}
+    when: Dict[str, datetime] = {}
+    for snap in snapshots:
+        for member in (snap or {}).get("members") or []:
+            prof = member.get("profile")
+            uid = member.get("uid")
+            if not uid or not isinstance(prof, dict):
+                continue
+            try:
+                at = parse_iso(prof.get("collectedAt") or "")
+            except (TypeError, ValueError):
+                continue
+            if uid not in when or at > when[uid]:
+                out[uid], when[uid] = prof, at
+    return out
+
+
+def plan_profiles(groups: List[Tuple[str, List[str]]], stored: Dict[str, dict], cfg: dict, now: datetime,
+                  everyone: bool) -> List[Tuple[str, str]]:
+    """Which (alliance key, player ID) profiles to ask for this run, across all alliances.
+
+    max_per_run is one budget for the whole run, not per alliance, so adding an alliance never
+    adds game requests. Members with no stored profile come first (new joiners), taken in turn
+    from each alliance so one alliance's first fill can't hold back another's joiners; then the
+    oldest stored profiles past refresh_after_hours. Profiles not asked for are carried forward."""
+    if everyone:
+        return [(key, uid) for key, uids in groups for uid in uids]
+    times: Dict[str, datetime] = {}
+    for uid, prof in stored.items():
         try:
-            when = parse_iso((member.get("profile") or {}).get("collectedAt") or "")
+            times[uid] = parse_iso(prof.get("collectedAt") or "")
         except (TypeError, ValueError):
             continue
-        if member.get("uid"):
-            stored[member["uid"]] = when
-    if everyone:
-        return list(uids)
+    queues = [[(key, u) for u in uids if u not in times] for key, uids in groups]
+    missing: List[Tuple[str, str]] = []
+    while any(queues):
+        for q in queues:
+            if q:
+                missing.append(q.pop(0))
     refresh = timedelta(hours=float(cfg["refresh_after_hours"]))
-    missing = [u for u in uids if u not in stored]
-    stale = sorted((u for u in uids if u in stored and now - stored[u] >= refresh), key=lambda u: stored[u])
+    stale = sorted(((key, u) for key, uids in groups for u in uids if u in times and now - times[u] >= refresh),
+                   key=lambda item: times[item[1]])
     return (missing + stale)[: int(cfg["max_per_run"])]
+
+
+def profiles_due(uids: List[str], previous: Optional[dict], cfg: dict, now: datetime, everyone: bool) -> List[str]:
+    """plan_profiles for a single alliance's member list."""
+    return [u for _, u in plan_profiles([("", uids)], stored_profiles([previous]), cfg, now, everyone)]
 
 
 def wait_until_ready(link: BaseLink, timeout: float, sleep: Callable[[float], None] = time.sleep) -> dict:
@@ -101,12 +150,13 @@ def _request_and_wait(link: BaseLink, spec: dict, reply_cmds: Optional[List[str]
     return link.wait_reply(wanted, accept, timeout)
 
 
-def fetch_roster(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[float], None] = time.sleep) -> Reply:
+def fetch_roster(link: BaseLink, cfg: dict, alliance: dict, extended_wait_s: float = 0.0,
+                 sleep: Callable[[float], None] = time.sleep) -> Reply:
     rcfg = cfg["roster"]
-    alliance_id = cfg["alliance"]["id"]
+    alliance_id = alliance["id"]
     spec = dict(rcfg["request"], args=[alliance_id])
     attempts = int(rcfg["attempts"])
-    deadline = time.monotonic() + opts.extended_wait_s
+    deadline = time.monotonic() + extended_wait_s
     problem = "no attempt made"
     attempt = 0
     while True:
@@ -126,43 +176,61 @@ def fetch_roster(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[floa
             elif members is None:
                 problem = "reply had no member list"
             else:
-                log.info("roster reply: %d member rows at %s", len(members), reply.received_at)
+                log.info("%s roster reply: %d member rows at %s", alliance["tag"], len(members), reply.received_at)
                 return reply
-        log.warning("roster attempt %d: %s", attempt, problem)
+        log.warning("%s roster attempt %d: %s", alliance["tag"], attempt, problem)
         if attempt >= attempts and time.monotonic() >= deadline:
-            raise CollectError(f"could not get P0W's member list after {attempt} tries: {problem}")
+            raise CollectError(f"could not get {alliance['tag']}'s member list after {attempt} tries: {problem}")
         sleep(float(rcfg["retry_wait_s"]))
 
 
-def fetch_alliance_entry(link: BaseLink, cfg: dict, collection: Collection) -> None:
+def fetch_server_list(link: BaseLink, cfg: dict, server: int, collection: Collection) -> Optional[Reply]:
+    """The server's alliance list (the game's alliance ranking screen for one server). It gives
+    each alliance's member count, power and rank, and lets an alliance be found by its tag."""
     mcfg = cfg["member_count"]
-    if not mcfg.get("enabled"):
-        return
-    alliance_id = cfg["alliance"]["id"]
+    spec = dict(mcfg["request"], args=[server])
     try:
-        reply = _request_and_wait(link, dict(mcfg["request"]), None, None, float(mcfg["timeout_s"]))
+        reply = _request_and_wait(link, spec, None, None, float(mcfg["timeout_s"]))
     except LinkError as exc:
-        collection.warnings.append(f"member count: {exc}")
-        return
-    entry = find_alliance_entry(reply.data, alliance_id)
-    if entry is None:
-        collection.warnings.append("member count: P0W was not in the server alliance list reply")
-        return
-    collection.alliance_entry = entry
+        collection.warnings.append(f"server {server} alliance list: {exc}")
+        return None
+    collection.server_lists[server] = reply
+    return reply
 
 
-def fetch_profiles(link: BaseLink, cfg: dict, collection: Collection, uids: List[str],
+def resolve_by_tag(ac: AllianceCollection, reply: Optional[Reply], taken: Iterable[str]) -> None:
+    """Find an alliance with no known ID on its server's alliance list by its exact tag."""
+    a = ac.alliance
+    if reply is None:
+        ac.error = (f"{a['tag']} has no saved alliance ID and the server {a['server']} alliance list could not be "
+                    "read to find it")
+        return
+    found = find_alliances_by_tag(reply.data, a["tag"])
+    if len(found) != 1:
+        what = "was not on" if not found else f"matched {len(found)} alliances on"
+        ac.error = (f"the tag {a['tag']} {what} the server {a['server']} alliance list; set its 32-character id in "
+                    "collector/config.json")
+        return
+    if found[0] in set(taken):
+        ac.error = f"the tag {a['tag']} led to an alliance that is already configured under another key"
+        return
+    a["id"], ac.id_source = found[0], "server list"
+    log.info("%s: found alliance ID %s on the server %s alliance list", a["tag"], a["id"], a["server"])
+
+
+def fetch_profiles(link: BaseLink, cfg: dict, collection: Collection, due: List[Tuple[str, str]],
                    sleep: Callable[[float], None] = time.sleep, rng: Optional[random.Random] = None) -> None:
     pcfg = cfg["profiles"]
     reply_cmds = list(pcfg["reply_cmds"])
     rng = rng or random.Random()
     misses = 0
-    for uid in uids:
+    for key, uid in due:
+        ac = collection.alliances[key]
         if misses >= int(pcfg["stop_after_misses"]):
             collection.warnings.append(
                 f"profiles stopped after {misses} members in a row gave no reply; the rest wait for the next run")
             break
-        collection.profiles_requested += 1
+        ac.profiles_requested += 1
         for attempt in range(1, int(pcfg["attempts"]) + 1):
             spec = dict(pcfg["request"], args=[uid])
             try:
@@ -171,7 +239,7 @@ def fetch_profiles(link: BaseLink, cfg: dict, collection: Collection, uids: List
                     lambda r, uid=uid: isinstance(r.data, dict) and as_uid(r.data.get("uid")) == uid,
                     float(pcfg["timeout_s"]),
                 )
-                collection.profiles[uid] = reply
+                ac.profiles[uid] = reply
                 break
             except ReplyTimeout:
                 log.info("profile %s: no reply (try %d)", uid, attempt)
@@ -180,10 +248,11 @@ def fetch_profiles(link: BaseLink, cfg: dict, collection: Collection, uids: List
                 return
             finally:
                 sleep(pause(cfg, rng))
-        misses = 0 if uid in collection.profiles else misses + 1
-    missing = collection.profiles_requested - len(collection.profiles)
-    if missing:
-        collection.warnings.append(f"profiles: {missing} of {collection.profiles_requested} did not reply")
+        misses = 0 if uid in ac.profiles else misses + 1
+    for ac in collection.alliances.values():
+        missing = ac.profiles_requested - len(ac.profiles)
+        if missing:
+            ac.warnings.append(f"profiles: {missing} of {ac.profiles_requested} did not reply")
 
 
 def public_power_board(data: dict, server: int) -> dict:
@@ -212,32 +281,100 @@ def fetch_rankings(link: BaseLink, cfg: dict, collection: Collection, sleep: Cal
         try:
             reply = _request_and_wait(link, spec, board.get("reply_cmds"), None, float(board.get("timeout_s", 20)))
             if board["key"] == "server713-power":
-                reply.data = public_power_board(reply.data, cfg["alliance"]["server"])
+                reply.data = public_power_board(reply.data, int(board["args"][1]))
             collection.rankings[board["key"]] = reply
         except LinkError as exc:
             collection.ranking_errors[board["key"]] = str(exc)
             break  # No further leaderboard requests after a refusal or missing reply.
 
 
+def _member_uids(reply: Reply) -> List[str]:
+    members, _ = find_member_list(reply.data)
+    uids: List[str] = []
+    for member in members or []:
+        uid = as_uid(member.get("uid"))
+        if uid and uid not in uids:
+            uids.append(uid)
+    return uids
+
+
 def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[float], None] = time.sleep,
                    rng: Optional[random.Random] = None) -> Collection:
+    """One paced pass over every configured alliance (or opts.only). Order: member lists of the
+    alliances whose ID is known, each server's alliance list once, member lists of alliances found
+    there by tag, then profiles (one shared budget) and leaderboards. Every request after the
+    first waits a random gap. One alliance failing never stops the others."""
     collection = Collection(started_at=utc_now())
     rng = rng or random.Random()
-    collection.roster = fetch_roster(link, cfg, opts, sleep)
-    if cfg["member_count"].get("enabled"):
-        sleep(pause(cfg, rng))
-    fetch_alliance_entry(link, cfg, collection)
-    if opts.profiles and cfg["profiles"].get("enabled"):
-        members, _ = find_member_list(collection.roster.data)
-        uids = []
-        for member in members or []:
-            uid = as_uid(member.get("uid"))
-            if uid and uid not in uids:
-                uids.append(uid)
-        due = profiles_due(uids, opts.previous, cfg["profiles"], utc_now(), opts.all_profiles)
-        log.info("profiles: asking for %d of %d this run", len(due), len(uids))
-        if due:
+    previous = opts.previous or {}
+    collection.stored_profiles = stored_profiles(previous.values())
+    for a in alliances(cfg, opts.only):
+        ac = AllianceCollection(alliance=dict(a))
+        if a.get("id"):
+            ac.id_source = "config"
+        else:
+            prev = previous.get(a["key"]) or {}
+            prev_id = (prev.get("alliance") or {}).get("id")
+            if prev_id and (prev.get("validation") or {}).get("ok"):
+                ac.alliance["id"], ac.id_source = prev_id, "previous run"
+        collection.alliances[a["key"]] = ac
+
+    sent = [False]
+
+    def gap() -> None:
+        if sent[0]:
             sleep(pause(cfg, rng))
+        sent[0] = True
+
+    def roster(ac: AllianceCollection) -> None:
+        wait = opts.extended_wait_s if not sent[0] else 0.0
+        gap()
+        try:
+            ac.roster = fetch_roster(link, cfg, ac.alliance, wait, sleep)
+        except CollectError as exc:
+            ac.error = str(exc)
+            log.error("%s: %s", ac.alliance["tag"], exc)
+
+    for ac in collection.alliances.values():
+        if ac.alliance.get("id"):
+            roster(ac)
+
+    unresolved = [ac for ac in collection.alliances.values() if not ac.alliance.get("id")]
+    servers: List[int] = []
+    for ac in collection.alliances.values():
+        wanted = (cfg["member_count"].get("enabled") and ac.roster is not None) or ac in unresolved
+        if wanted and ac.alliance["server"] not in servers:
+            servers.append(ac.alliance["server"])
+    for server in servers:
+        gap()
+        fetch_server_list(link, cfg, server, collection)
+
+    known = [ac.alliance["id"] for ac in collection.alliances.values() if ac.alliance.get("id")]
+    for ac in unresolved:
+        resolve_by_tag(ac, collection.server_lists.get(ac.alliance["server"]), known)
+        if ac.alliance.get("id"):
+            known.append(ac.alliance["id"])
+            roster(ac)
+
+    for ac in collection.alliances.values():
+        reply = collection.server_lists.get(ac.alliance["server"])
+        if ac.roster is None or not cfg["member_count"].get("enabled"):
+            continue
+        if reply is None:
+            ac.warnings.append(f"member count: the server {ac.alliance['server']} alliance list was not read")
+            continue
+        entry = find_alliance_entry(reply.data, ac.alliance["id"])
+        if entry is None:
+            ac.warnings.append(f"member count: {ac.alliance['tag']} was not in the server alliance list reply")
+        else:
+            ac.alliance_entry = entry
+
+    if opts.profiles and cfg["profiles"].get("enabled"):
+        groups = [(key, _member_uids(ac.roster)) for key, ac in collection.alliances.items() if ac.roster is not None]
+        due = plan_profiles(groups, collection.stored_profiles, cfg["profiles"], utc_now(), opts.all_profiles)
+        log.info("profiles: asking for %d of %d this run", len(due), sum(len(u) for _, u in groups))
+        if due:
+            gap()
         fetch_profiles(link, cfg, collection, due, sleep, rng)
     if opts.rankings:
         fetch_rankings(link, cfg, collection, sleep, rng)

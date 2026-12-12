@@ -11,8 +11,15 @@ from pow_collector.timeutil import utc_now
 AID = "6e999ab705b6409b81d480b0b27c7718"
 
 
-def cfg(**over):
+XID = "0123456789abcdef0123456789abcdef"  # a stand-in P0WX alliance ID
+
+
+def cfg(multi=False, **over):
+    """The real config. Without multi, only the main alliance (P0W), as the older single-alliance
+    tests expect; with multi, every configured alliance (P0W, and P0WX found by its tag)."""
     c = load_config(local=False)
+    if not multi:
+        c["alliances"] = c["alliances"][:1]
     for path, value in over.items():
         node = c
         keys = path.split("__")

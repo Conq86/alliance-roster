@@ -48,7 +48,8 @@ def game(members=MEMBERS, count=None, aid=AID):
 def collect_snapshot(g, c=None, previous=None, opts=None):
     c = c or cfg()
     collection = run_collection(g, c, opts or Options(), sleep=no_sleep)
-    snap = build_snapshot(collection, c, "test")
+    assert not collection.alliances["p0w"].error, collection.alliances["p0w"].error
+    snap = build_snapshot(collection, c, "test", previous)
     snap["validation"] = validate(snap, previous, c)
     return snap
 
@@ -75,6 +76,8 @@ def test_full_run_with_verified_count():
     assert snap["alliance"]["memberCountSource"] == "server alliance list field curMember"
     assert snap["alliance"]["power"] == 999
     assert g.sent[0] == ("al.rank", [AID])
+    assert ("alliance.rank.limit", [713]) in g.sent
+    assert snap["alliance"]["key"] == "p0w" and snap["alliance"]["idSource"] == "config"
     assert snap["run"]["profilesRequested"] == 3 and snap["run"]["profilesReceived"] == 3
 
 
@@ -91,15 +94,16 @@ def test_count_unknown_is_accepted_but_marked():
 
 def test_wrong_alliance_reply_is_retried_then_fails():
     g = game(aid="ffffffffffffffffffffffffffffffff")
-    with pytest.raises(CollectError, match="not 6e999"):
-        run_collection(g, cfg(), Options(), sleep=no_sleep)
+    col = run_collection(g, cfg(), Options(), sleep=no_sleep)
+    assert "not 6e999" in col.alliances["p0w"].error and col.alliances["p0w"].roster is None
     assert len([s for s in g.sent if s[0] == "al.rank"]) == 3
+    assert not any(s[0] == "get.new.user.info" for s in g.sent)  # no profiles without a member list
 
 
 def test_no_reply_fails():
     g = FakeGame({})
-    with pytest.raises(CollectError, match="after 3 tries"):
-        run_collection(g, cfg(), Options(), sleep=no_sleep)
+    col = run_collection(g, cfg(), Options(), sleep=no_sleep)
+    assert "after 3 tries" in col.alliances["p0w"].error
 
 
 def test_stale_reply_is_not_taken():
@@ -171,6 +175,12 @@ def test_wait_until_ready():
     assert wait_until_ready(FakeGame({}), 1, sleep=no_sleep)["handler"]
     with pytest.raises(CollectError):
         wait_until_ready(FakeGame({}, ready=False), 0, sleep=no_sleep)
+
+
+def test_validate_refuses_a_reply_for_the_wrong_alliance():
+    snap = collect_snapshot(game(count=3), opts=Options(profiles=False))
+    snap["run"]["replyAllianceId"] = "ffffffffffffffffffffffffffffffff"
+    assert not validate(snap, None, cfg())["ok"]
 
 
 def test_store_keeps_last_good_on_failure(tmp_path):

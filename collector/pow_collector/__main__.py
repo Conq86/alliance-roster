@@ -1,11 +1,13 @@
 """Command line: python -m pow_collector {check,collect,discover,validate,link-art}.
 
   check     attach to the running game and load the helpers. Sends nothing to the game server.
-  collect   read P0W's roster (plus member count, profiles and configured rankings), check it,
-            save it under data/, and with --publish commit and push it.
+  collect   read every configured alliance's roster (plus member count, profiles and configured
+            rankings), check each one, save it under data/, and with --publish commit and push it.
+            --alliance KEY (repeatable) limits the run to some alliances.
   discover  record which requests the game's own screens send and every reply they get, for a
             set number of minutes, into collector/runs/. Used to confirm field and request names.
   validate  run the checks on a saved snapshot file.
+  site-index  write data/alliances.json (the website's list of alliances) from the config.
   link-art  save new artwork links (exact unique names only), one hand-checked link with
             --manual SLUG PLAYER_ID, or group two file names of one person with --alias SLUG SAME_AS.
             Reads files only; never talks to the game.
@@ -25,11 +27,11 @@ from typing import List, Optional
 from . import __version__
 from . import artlinks
 from .collect import CollectError, Options, run_collection, wait_until_ready
-from .config import REPO_ROOT, ConfigError, load_config, repo_path
+from .config import REPO_ROOT, ConfigError, alliance_dir, alliances, load_config, main_alliance, repo_path
 from .link import GameLink, LinkError
 from .normalize import build_snapshot
 from .publish import PublishError, publish, sync
-from .store import Store, read_json, write_json
+from .store import Store, read_json, site_index, write_json
 from .timeutil import iso, utc_now
 from .validate import validate
 
@@ -114,37 +116,46 @@ def _board(reply) -> dict:
     return {"cmd": reply.cmd, "receivedAt": iso(reply.received_at), "data": reply.data}
 
 
+def store_for(cfg: dict, alliance: dict) -> Store:
+    return Store(repo_path(cfg, "data_dir"), alliance["dir"])
+
+
+def write_site_index(cfg: dict) -> List[Path]:
+    path = repo_path(cfg, "data_dir") / "alliances.json"
+    doc = site_index(cfg)
+    if read_json(path) == doc:
+        return []
+    write_json(path, doc)
+    return [path]
+
+
 def cmd_collect(cfg: dict, args) -> int:
     from . import game
 
     repo = REPO_ROOT
-    store = Store(repo_path(cfg, "data_dir"))
     pub = cfg["publish"]
+    targets = alliances(cfg, args.alliance)
+    stores = {a["key"]: store_for(cfg, a) for a in cfg["alliances"]}
     run_dir = new_run_dir(cfg)
     with RunLock(repo_path(cfg, "runs_dir") / "collector.lock"):
         if args.publish:
             sync(repo, pub["remote"], pub["branch"])
         launched = game.ensure_running(cfg["game"], allow_launch=args.launch)
         link: Optional[GameLink] = None
-        snapshot = None
         try:
             ready_timeout = float(cfg["game"]["ready_timeout_s"])
             link = connect(cfg, timeout=ready_timeout if launched else 60)
             wait_until_ready(link, ready_timeout if launched else 60)
-            previous = store.previous()
+            # Every alliance's last good list, not just this run's: an alliance found by its tag
+            # keeps its ID, and a player who moved between alliances keeps their profile.
+            previous = {key: st.previous() for key, st in stores.items()}
             opts = Options(profiles=not args.no_profiles, rankings=not args.no_rankings,
                            extended_wait_s=ready_timeout if launched else 0,
-                           all_profiles=args.all_profiles, previous=previous)
+                           all_profiles=args.all_profiles, previous=previous, only=[a["key"] for a in targets])
             collection = run_collection(link, cfg, opts)
-            write_json(run_dir / "roster-reply.json", collection.roster.data)
-            snapshot = build_snapshot(collection, cfg, __version__, previous)
-            snapshot["validation"] = validate(snapshot, previous, cfg, accept_drop=args.accept_drop)
-            boards = {k: _board(r) for k, r in collection.rankings.items()}
-            if collection.rankings or collection.ranking_errors:
-                write_json(run_dir / "rankings.json", {"boards": boards, "errors": collection.ranking_errors})
         except (CollectError, LinkError) as exc:
             log.error("collection failed: %s", exc)
-            changed = store.save_failed(str(exc))
+            changed = [p for a in targets for p in stores[a["key"]].save_failed(str(exc))]
             if args.publish:
                 publish(repo, changed, f"Roster: collection failed ({utc_now():%Y-%m-%d})", pub["remote"], pub["branch"], pub["attempts"])
             return 3
@@ -154,27 +165,64 @@ def cmd_collect(cfg: dict, args) -> int:
             if launched and cfg["game"]["close_if_launched"]:
                 game.close(cfg["game"])
 
-    write_json(run_dir / "snapshot.json", snapshot)
-    for check in snapshot["validation"]["checks"]:
-        log.info("check %-16s %s  %s", check["name"], "ok  " if check["ok"] else "FAIL", check["detail"])
-    if not snapshot["validation"]["ok"]:
-        failed = [c["detail"] for c in snapshot["validation"]["checks"] if c["blocking"] and not c["ok"]]
-        reason = "checks failed: " + "; ".join(failed)
-        log.error("%s. The published roster was not changed. Rejected snapshot: %s", reason, run_dir / "snapshot.json")
-        changed = store.save_failed(reason)
-        if args.publish:
-            publish(repo, changed, f"Roster: run rejected by checks ({utc_now():%Y-%m-%d})", pub["remote"], pub["branch"], pub["attempts"])
-        return 4
+    changed: List[Path] = []
+    codes: List[int] = []
+    summary: List[str] = []
+    for a in targets:
+        key, store = a["key"], stores[a["key"]]
+        ac = collection.alliances[key]
+        if ac.error:
+            log.error("%s: collection failed: %s. Its published roster was not changed.", a["tag"], ac.error)
+            changed += store.save_failed(ac.error)
+            codes.append(3)
+            summary.append(f"{a['tag']} failed")
+            continue
+        write_json(run_dir / f"{key}-roster-reply.json", ac.roster.data)
+        snapshot = build_snapshot(collection, cfg, __version__, previous[key], key)
+        snapshot["validation"] = validate(snapshot, previous[key], cfg, accept_drop=args.accept_drop)
+        write_json(run_dir / f"{key}-snapshot.json", snapshot)
+        for check in snapshot["validation"]["checks"]:
+            log.info("%s check %-16s %s  %s", a["tag"], check["name"], "ok  " if check["ok"] else "FAIL", check["detail"])
+        if not snapshot["validation"]["ok"]:
+            failed = [c["detail"] for c in snapshot["validation"]["checks"] if c["blocking"] and not c["ok"]]
+            reason = "checks failed: " + "; ".join(failed)
+            log.error("%s: %s. Its published roster was not changed. Rejected snapshot: %s",
+                      a["tag"], reason, run_dir / f"{key}-snapshot.json")
+            changed += store.save_failed(reason)
+            codes.append(4)
+            summary.append(f"{a['tag']} rejected by checks")
+            continue
+        changed += store.save_good(snapshot)
+        if a.get("artwork"):
+            changed += update_art_links(cfg, snapshot)
+        v = snapshot["validation"]
+        log.info("%s: saved %d members (%s), collected %s", a["tag"], v["uniqueMembers"], v["completeness"],
+                 snapshot["collectedAt"])
+        if snapshot["alliance"]["idSource"] == "server list":
+            log.info("%s: alliance ID %s was found by its tag; later runs reuse it from %s. To pin it, set it as "
+                     "this alliance's id in collector/config.json.", a["tag"], snapshot["alliance"]["id"], store.latest)
+        summary.append(f"{v['uniqueMembers']} {a['tag']} members ({v['completeness']})")
+        codes.append(0)
 
-    changed = store.save_good(snapshot)
-    changed += store.save_rankings(boards, collection.ranking_errors)
-    changed += update_art_links(cfg, snapshot)
-    v = snapshot["validation"]
-    log.info("saved %d members (%s), collected %s", v["uniqueMembers"], v["completeness"], snapshot["collectedAt"])
+    boards = {k: _board(r) for k, r in collection.rankings.items()}
+    if collection.rankings or collection.ranking_errors:
+        write_json(run_dir / "rankings.json", {"boards": boards, "errors": collection.ranking_errors})
+    changed += Store(repo_path(cfg, "data_dir")).save_rankings(boards, collection.ranking_errors)
+    changed += write_site_index(cfg)
     if args.publish:
-        message = f"Roster: {v['uniqueMembers']} P0W members ({v['completeness']}), {snapshot['collectedAt']}"
-        publish(repo, changed, message, pub["remote"], pub["branch"], pub["attempts"])
+        publish(repo, changed, f"Roster: {', '.join(summary)}, {iso(collection.started_at)}",
+                pub["remote"], pub["branch"], pub["attempts"])
+    return max(codes) if codes else 0
+
+
+def cmd_site_index(cfg: dict, args) -> int:
+    changed = write_site_index(cfg)
+    print(f"wrote {changed[0]}" if changed else "data/alliances.json is already up to date")
     return 0
+
+
+def artwork_alliance(cfg: dict) -> Optional[dict]:
+    return next((a for a in cfg["alliances"] if a.get("artwork")), None)
 
 
 def links_path(cfg: dict) -> Path:
@@ -214,14 +262,17 @@ def cmd_link_art(cfg: dict, args) -> int:
             problems = []
         elif args.manual:
             slug, uid = args.manual
-            known = artlinks.known_players(repo_path(cfg, "data_dir") / "roster")
+            known = {}
+            for a in cfg["alliances"]:
+                known.update(artlinks.known_players(alliance_dir(cfg, a)))
             doc = artlinks.add_manual(read_json(path), slug, uid, assets, known, rows, now)
             added = [{"slug": slug, "uid": uid}]
             problems: List[str] = []
         else:
-            snapshot = read_json(repo_path(cfg, "data_dir") / "roster" / "latest.json")
+            art = artwork_alliance(cfg)
+            snapshot = read_json(alliance_dir(cfg, art) / "latest.json") if art else None
             if not snapshot:
-                print("no data/roster/latest.json yet; nothing to link")
+                print("no artwork alliance roster (latest.json) yet; nothing to link")
                 return 1
             doc, added, problems = artlinks.update_links(read_json(path), snapshot, rows, assets, now)
     except ValueError as exc:
@@ -252,7 +303,7 @@ def cmd_discover(cfg: dict, args) -> int:
         link.set_watch([], watch_all=True)
         link.eval("__pow.logOutbound(true)")
         if args.roster:
-            link.request({**cfg["roster"]["request"], "args": [cfg["alliance"]["id"]]})
+            link.request({**cfg["roster"]["request"], "args": [main_alliance(cfg)["id"]]})
         print(f"Recording for {args.minutes} minutes. Open the screens you want to learn about "
               "(alliance members, rankings, a player's profile).")
         deadline = time.monotonic() + args.minutes * 60
@@ -294,6 +345,8 @@ def cmd_validate(cfg: dict, args) -> int:
         print(f"{args.file} not found")
         return 1
     previous = read_json(Path(args.previous)) if args.previous else None
+    if args.alliance:
+        snapshot = dict(snapshot, alliance=dict(snapshot.get("alliance") or {}, key=alliances(cfg, [args.alliance])[0]["key"]))
     result = validate(snapshot, previous, cfg, accept_drop=args.accept_drop, now=utc_now() if not args.ignore_age else None)
     if args.ignore_age:
         result["checks"] = [c for c in result["checks"] if c["name"] != "collection_time"]
@@ -327,6 +380,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="ask for every member's profile this run (still spaced out); for the first fill")
     p.add_argument("--no-rankings", action="store_true", help="skip leaderboards")
     p.add_argument("--accept-drop", action="store_true", help="accept a large member drop this once")
+    p.add_argument("--alliance", action="append", metavar="KEY",
+                   help="collect only this alliance (a key from config.json, e.g. p0wx); repeat for more")
     p = sub.add_parser("discover", parents=common, help="record the game's own requests and replies")
     p.add_argument("--minutes", type=float, default=5)
     p.add_argument("--roster", action="store_true", help="also send one roster request at the start")
@@ -335,6 +390,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--previous")
     p.add_argument("--accept-drop", action="store_true")
     p.add_argument("--ignore-age", action="store_true", help="skip the collection-time freshness check")
+    p.add_argument("--alliance", metavar="KEY", help="the alliance the file is for, if the file does not say")
+    sub.add_parser("site-index", parents=common, help="write data/alliances.json from the config")
     p = sub.add_parser("link-art", parents=common, help="save artwork-to-player links (data/artwork/links.json)")
     p.add_argument("--manual", nargs=2, metavar=("SLUG", "PLAYER_ID"),
                    help="add one hand-checked link, e.g. --manual jessyivs 1234567890000713")
@@ -355,10 +412,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
     setup_logging(cfg, args.verbose)
     handlers = {"check": cmd_check, "collect": cmd_collect, "discover": cmd_discover, "validate": cmd_validate,
-                "link-art": cmd_link_art}
+                "link-art": cmd_link_art, "site-index": cmd_site_index}
     try:
         return handlers[args.command](cfg, args)
-    except (LinkError, PublishError, RuntimeError) as exc:
+    except (LinkError, PublishError, RuntimeError, ConfigError) as exc:
         log.error("%s", exc)
         return 1
 

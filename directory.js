@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  // Shared player directory: joins the live roster (who is in P0W now) with the artwork library
+  // Shared player directory: joins an alliance's live roster (who is in it now) with the artwork library
   // (characters/ and badges/, named in ROSTER.md) through data/artwork/links.json (artwork slug ->
   // player ID). Used by the Characters, Badges and Live Roster views. Everything is fetched once
   // and cached. Names and IDs from the files are only ever put on the page as text.
@@ -134,7 +134,9 @@
   function pct(part, whole) { return whole ? Math.round(part / whole * 100) : null; }
 
   // input: { library: gallery-data.json or null, fallbackCards: [{name, file}], links, roster (latest.json),
-  //          status (status.json), now: Date }
+  //          status (status.json), now: Date,
+  //          artworkLibrary: false when the artwork library was not drawn for this roster (a sister
+  //          alliance): art joins only through saved player-ID links, and only roster members are listed }
   function build(input) {
     var now = input.now || new Date();
     var dir = { people: [], byUid: Object.create(null), bySlug: Object.create(null), counts: null,
@@ -182,7 +184,7 @@
       } else if (!collected || (now - collected) / 36e5 > STALE_HOURS) {
         dir.membership = 'stale'; dir.staleReason = 'old';
       }
-      var byName = nameMatches(lib, links, members);
+      var byName = input.artworkLibrary === false ? {} : nameMatches(lib, links, members);
       var uidToSlug = Object.create(null), via = Object.create(null);
       Object.keys(links.byUid).forEach(function (uid) {
         var slug = links.byUid[uid];
@@ -200,7 +202,7 @@
       });
     }
     lib.order.forEach(function (slug) {
-      if (links.notMembers[slug] || dir.bySlug[slug]) return;
+      if (input.artworkLibrary === false || links.notMembers[slug] || dir.bySlug[slug]) return;
       var art = lib.files[slug], link = links.bySlug[slug] || null;
       var name = artNameFor(slug) || (link && link.nameAtLink) || slug;
       // Former = a saved link to a real player ID who is not in the current list. Artwork that was
@@ -301,10 +303,30 @@
     defaultFilter: defaultFilter, filterNames: filterNames, naturalFilter: naturalFilter, artOf: artOf
   };
 
+  // The alliances the site shows (data/alliances.json, written by the collector from its config).
+  // Each entry: key, label, tag, server, dir (its roster folder), main, artwork. Without the file,
+  // the site falls back to the main alliance alone at its original folder.
+  var FALLBACK_INDEX = [{ key: 'p0w', label: 'POW', tag: 'P0W', server: 713, dir: 'data/roster', main: true, artwork: true }];
+  var KEY = /^[a-z0-9][a-z0-9_-]*$/, DIR = /^data(\/[a-z0-9_-]+)+$/;
+  function readIndex(doc) {
+    var list = doc && doc.schema === 1 && Array.isArray(doc.alliances) ? doc.alliances.filter(function (a) {
+      return a && typeof a.key === 'string' && KEY.test(a.key) && typeof a.dir === 'string' && DIR.test(a.dir) &&
+        typeof a.label === 'string' && a.label;
+    }) : [];
+    if (!list.length) return FALLBACK_INDEX.slice();
+    var main = list.filter(function (a) { return a.main; })[0] || list[0];
+    return [main].concat(list.filter(function (a) { return a !== main; })).map(function (a, i) {
+      return { key: a.key, label: a.label, tag: typeof a.tag === 'string' ? a.tag : '', server: a.server,
+               dir: a.dir, main: i === 0, artwork: !!a.artwork };
+    });
+  }
+  api.readIndex = readIndex;
+
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
-  // Browser: fetch once, build once, share between views.
-  var fallbackCards = [], raw = null, built = null;
+  // Browser: fetch once, build once, share between views. Calls without a key mean the main alliance.
+  var fallbackCards = [], shared = null, index = null, raws = {}, builts = {};
+  function bust() { return '?t=' + Math.floor(Date.now() / 60000); }
   function get(url) {
     return fetch(url, { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) return { status: r.status, data: null };
@@ -312,24 +334,38 @@
     }).catch(function () { return { status: 0, data: null }; });
   }
   api.setFallback = function (cards) { fallbackCards = cards || []; };
-  api.raw = function () {
-    if (!raw) {
-      var bust = '?t=' + Math.floor(Date.now() / 60000);
-      raw = Promise.all([get('gallery-data.json'), get('data/artwork/links.json' + bust),
-        get('data/roster/latest.json' + bust), get('data/roster/status.json' + bust)]).then(function (r) {
-        return { library: r[0], links: r[1], roster: r[2], status: r[3] };
-      });
-    }
-    return raw;
+  api.alliances = function () {
+    if (!index) index = get('data/alliances.json' + bust()).then(function (r) { return readIndex(r.data); });
+    return index;
   };
-  api.get = function () {
-    if (!built) {
-      built = api.raw().then(function (r) {
-        return build({ library: r.library.data, fallbackCards: fallbackCards, links: r.links.data,
-                       roster: r.roster.data, status: r.status.data, now: new Date() });
-      });
-    }
-    return built;
+  function allianceFor(key) {
+    return api.alliances().then(function (list) {
+      var found = key ? list.filter(function (a) { return a.key === key; })[0] : list[0];
+      if (!found) throw new Error('unknown alliance ' + key);
+      return found;
+    });
+  }
+  // { alliance, library, links, roster, status }: the raw files for one alliance.
+  api.raw = function (key) {
+    return allianceFor(key).then(function (alliance) {
+      if (!raws[alliance.key]) {
+        if (!shared) shared = Promise.all([get('gallery-data.json'), get('data/artwork/links.json' + bust())]);
+        raws[alliance.key] = Promise.all([shared, get(alliance.dir + '/latest.json' + bust()),
+          get(alliance.dir + '/status.json' + bust())]).then(function (r) {
+          return { alliance: alliance, library: r[0][0], links: r[0][1], roster: r[1], status: r[2] };
+        });
+      }
+      return raws[alliance.key];
+    });
+  };
+  api.get = function (key) {
+    return api.raw(key).then(function (r) {
+      if (!builts[r.alliance.key]) {
+        builts[r.alliance.key] = build({ library: r.library.data, fallbackCards: fallbackCards, links: r.links.data,
+          roster: r.roster.data, status: r.status.data, now: new Date(), artworkLibrary: !!r.alliance.artwork });
+      }
+      return builts[r.alliance.key];
+    });
   };
   root.AllianceDirectory = api;
 })(this);
