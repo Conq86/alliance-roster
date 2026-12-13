@@ -27,7 +27,21 @@ test('MED’s Team 2 plan reads back whole', () => {
   assert.deepEqual(C.findName(plan, 'fawaz o').map(f => [f.phase, f.place]), [[1, 'enemy-military-base']]);
   assert.deepEqual(C.findName(plan, 'STATON').map(f => [f.phase, f.place]), [[2, 'core']]);
   assert.deepEqual(C.findName(plan, 'nobody here'), []);
-  assert.equal(C.isEmpty(C.clean(plans.teams['1'], ids).plan), true);
+});
+
+test('Team 1’s May 8 plan reads back whole and every order fits the editor', () => {
+  const plan = C.clean(plans.teams['1'], ids).plan;
+  assert.equal(plan.team, 1);
+  assert.deepEqual(plan.phases.map(p => p.label), ['0 to 5 min', '5 to 10 min', '10 to 15 min', '15 to 20 min']);
+  for (const ph of plan.phases) {
+    assert.deepEqual(ph.orders.map(o => o.squad), ['A', 'B', 'C', 'D'], ph.title);
+    // The editor offers two places per order, so a starting plan must not hold more, or a save would drop them.
+    for (const o of ph.orders) assert.ok(o.places.length >= 1 && o.places.length <= 2, ph.title + ' ' + o.squad);
+  }
+  assert.deepEqual(plan.phases[1].orders.filter(o => o.places[0] === 'captain').map(o => o.squad), ['A', 'D']);
+  assert.deepEqual(plan.phases[3].orders.filter(o => o.places[0] === 'captain').map(o => o.squad), ['A', 'D']);
+  assert.deepEqual(plan.phases.map(p => p.timers[0].at), ['00:00', '05:00', '10:00', '15:00']);
+  assert.match(plan.notes.join(' '), /3 minute cooldown/);
 });
 
 test('bad entries are dropped, not fatal, and text is cut to size', () => {

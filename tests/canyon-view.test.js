@@ -7,8 +7,10 @@ const root = path.join(__dirname, '..');
 const read = f => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
 const map = read('data/canyon/map.json'), plans = read('data/canyon/plans.json');
 const ENDPOINT = 'https://script.google.com/macros/s/TEST/exec';
+// The site file with Team 1 left blank, for the pages a team sees before any plan exists.
+const blankTeam1 = { ...plans, teams: { ...plans.teams, 1: { schema: 1, team: 1, title: 'Canyon Clash plan', updatedAt: null, updatedBy: '', phases: [], notes: [] } } };
 
-function setup({ service, stored = {} } = {}) {
+function setup({ service, stored = {}, seed } = {}) {
   const storage = { ...stored }, asked = [];
   const ctx = { Date, Intl, String, Number, Math, JSON, Error, Object, Array, Promise, console, AbortController, setTimeout, clearTimeout,
     localStorage: { getItem: k => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); }, removeItem: k => { delete storage[k]; } },
@@ -16,7 +18,7 @@ function setup({ service, stored = {} } = {}) {
     fetch: async url => {
       asked.push(url);
       if (url === 'data/canyon/map.json') return { ok: true, json: async () => JSON.parse(JSON.stringify(map)) };
-      if (url === 'data/canyon/plans.json') return { ok: true, json: async () => JSON.parse(JSON.stringify(plans)) };
+      if (url === 'data/canyon/plans.json') return { ok: true, json: async () => JSON.parse(JSON.stringify(seed || plans)) };
       if (url.startsWith(ENDPOINT)) { if (!service) throw Error('offline'); return { ok: true, json: async () => service(url) }; }
       throw Error('unexpected ' + url);
     } };
@@ -62,7 +64,7 @@ test('an old service that knows nothing of plans counts as down, not as “nothi
 });
 
 test('Team 1 with no plan says so and points to the editor', async () => {
-  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }), seed: blankTeam1 });
   await s.K.mount(s.el, { team: 1, onRoute: s.onRoute });
   const t = text(s.el.innerHTML);
   assert.match(t, /No plan posted yet\./);
@@ -70,7 +72,7 @@ test('Team 1 with no plan says so and points to the editor', async () => {
 });
 
 test('Team 1 with the service down says the plan could not be loaded, not that none was posted', async () => {
-  const s = setup();
+  const s = setup({ seed: blankTeam1 });
   await s.K.mount(s.el, { team: 1, onRoute: s.onRoute });
   const t = text(s.el.innerHTML);
   assert.match(t, /Couldn’t load the plan\./);
@@ -111,4 +113,16 @@ test('the editor opens on the current plan with a row per squad and the save for
   assert.match(h, /id="ccKey" type="password"/);
   assert.match(text(h), /Team 2 editor key/);
   assert.match(h, /data-names="1\.0" rows="2">KelGris, Conq86, MED, ceinna</);
+});
+
+test('Team 1 shows its May 8 plan until a leader saves a newer one', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 1, onRoute: s.onRoute });
+  const t = text(s.el.innerHTML);
+  assert.match(t, /This week’s plan\./);
+  assert.match(t, /Find your name, then check your phase on the map\./);
+  assert.doesNotMatch(t, /No plan posted yet|didn&#39;t answer/);
+  assert.match(t, /0 to 5 min/);
+  assert.match(t, /Take the Enemy Hospital and its water buildings/);
+  assert.match(t, /This is Team 1&#39;s plan from May 8\./);
 });
