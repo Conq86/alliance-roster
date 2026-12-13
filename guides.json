@@ -71,6 +71,7 @@
         "pdfLabel": "Download the warbook (PDF, 6 MB)",
         "width": 1280,
         "height": 1920,
+        "highlights": [4, 8, 9, 18, 23, 33],
         "pages": [
           {
             "title": "Season 3: Dinosaur Origin",

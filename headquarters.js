@@ -1,92 +1,427 @@
-(async()=>{'use strict';
-try {
-const json=async p=>{const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw Error('Could not load '+p);return r.json()};
-// Every alliance the site shows comes from data/alliances.json (written by the collector from its
-// config); the first is the main alliance. Each gets the same context: roster, status, growth,
-// artwork join and people. The HQ, Artwork and Resources pages are the main alliance's; the
-// Members page switches between alliances.
-const index=await AllianceDirectory.alliances(),MAIN=index[0];
-const loadCtx=async a=>{const [d,r]=await Promise.all([AllianceDirectory.get(a.key),AllianceDirectory.raw(a.key)]);const g=r.roster.data?await json(a.dir+'/growth.json').catch(()=>({days:[]})):{days:[]};return makeCtx(a,d,r,g)};
-function makeCtx(a,d,r,g){const roster=r.roster.data||{},status=r.status.data||{},people=d.people.map(p=>({uid:p.uid,slug:p.slug,name:p.name,artName:p.artName,alias:p.aliasNames,status:p.status,ch:p.character&&p.character.src,bd:p.badge&&p.badge.src,renamed:p.renamed,search:p.search,ctx:a.key,m:p.member?{r:p.member.allianceRank,p:p.member.power,k:p.member.kills,hq:p.member.hq}:null}));const at=roster.collectedAt?new Date(roster.collectedAt).toLocaleString():'Unavailable';
-return {a,dir:d,roster,status,growth:g,published:!!r.roster.data,P:people,live:people.filter(p=>p.status==='current'),C:d.counts||{members:0,characters:0,badges:0,both:0,characterPct:0,badgePct:0},freshness:d.membership==='live'?'Daily snapshot · '+at:r.roster.data?'Roster outdated · last snapshot: '+at:'Not read from the game yet'}}
-const [guides,media,fanart,...ctxList]=await Promise.all([json('guides.json'),json('media.json'),json('fanart.json'),...index.map(loadCtx)]);
-const CTX=Object.fromEntries(ctxList.map(c=>[c.a.key,c])),M=CTX[MAIN.key],dir=M.dir,roster=M.roster,growth=M.growth;
-const rankingDoc=await json('data/rankings/latest.json').catch(()=>({boards:{}})),powerBoard=rankingDoc.boards['server713-power'],powerRows=powerBoard?.data?.serverRanking||[];
-const territoryDoc=await json('data/territory/server713.json').catch(()=>null),heroNames=(await json('data/hero-names.json').catch(()=>null))?.heroes||{};
-const D={snapshot:{collectedAt:roster.collectedAt,alliance:roster.alliance||{},changes:roster.changes||{},membership:dir.membership},guides,media,fanart};
-const BASE='./',C=M.C,P=M.P,live=M.live,book=guides.seasons.find(s=>s.id==='s3').book;
-const freshness=M.freshness;
-const names={hq:'Headquarters',members:'Members',artwork:'Artwork',resources:'Resources',community:'Community'},icons={hq:'⌂',members:'♟',artwork:'◇',resources:'▤',community:'▷'};
-const state={view:'hq',alliance:MAIN.key,query:'',sort:'power',role:'all',art:'ch',filter:'completed',artQuery:'',display:'grid',showIndex:0,community:'videos'},page=document.getElementById('page'),scroll=document.getElementById('content'),dlg=document.getElementById('dialog'),db=document.getElementById('dialogBody');
-const cur=()=>CTX[state.alliance]||M;
-const slugOf=a=>a.label.toLowerCase().replace(/[^a-z0-9]/g,'');
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),num=v=>typeof v==='number'?new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(v):'—',id=p=>p.uid||p.slug,asset=p=>BASE+p;
-// A person by ID: the alliance on screen first, then the main alliance (artwork), then the rest.
-const person=k=>{for(const c of [cur(),M,...ctxList]){const f=c.P.find(p=>id(p)===k);if(f)return f}return null};
-const image=(src,alt,cls='',lazy=true)=>src?`<img class="${cls}" src="${esc(asset(src))}" alt="${esc(alt)}" ${lazy?'loading="lazy"':''} decoding="async">`:'';
-const btn=(text,action,value='',cls='btn')=>`<button class="${cls}" data-${action}="${esc(value)}">${text}</button>`;
-const badge=p=>p.bd?image(p.bd,'','badge'):`<span class="badge empty-badge" aria-hidden="true">${esc(p.name.slice(0,1))}</span>`;
-function appInstalled(){return !!(window.POWApp&&window.POWApp.installed())}
-function appPanel(){return appInstalled()?'':`<section class="panel app-panel"><div><div class="eyebrow">POW 713 app · Free</div><h3 style="margin-top:12px">Keep your planner progress safe.</h3><p>Install POW 713 on your phone or computer. It opens like a normal app, and your planner progress stays put. Progress saved in a browser can be cleared by the browser, or lost in links opened inside other apps.</p></div><button class="btn primary" data-appinstall>Get the app</button></section>`}
-function nav(){for(const el of document.querySelectorAll('nav'))el.innerHTML=Object.entries(names).map(([k,n])=>`<button data-go="${k}" ${(state.view===k||(state.view==='planner'&&k==='resources'))?'aria-current="page"':''} aria-label="${n}">${el.classList.contains('bottom-nav')?`<span aria-hidden="true">${icons[k]}</span>${k==='hq'?'HQ':n}`:n}</button>`).join('')+(el.classList.contains('mobile-links')&&!appInstalled()?'<button class="menu-app" data-appinstall>Get the app</button>':'');document.getElementById('mobileTitle').textContent=state.view==='planner'?'Planner':names[state.view]}
-function go(v){AllianceSubmit.hide();page.hidden=false;history.replaceState(null,"","?view="+v+(v==='members'&&state.alliance!==MAIN.key?'&alliance='+encodeURIComponent(state.alliance):''));document.title=(v==='planner'?'Planner':v==='members'&&state.alliance!==MAIN.key?cur().a.label+' members':names[v])+" | POW 713";document.querySelector(".mobile-menu").open=false;state.view=v;nav();render();scroll.scrollTop=0}
-function head(k,title,sub){return `<div class="eyebrow">${k}</div><h1 class="heading">${title}</h1><p class="subhead">${sub}</p>`}
-function hq(){const featured=P.find(p=>p.slug==='conq86')||live[0];return `<section class="hero"><div class="hero-copy"><span class="eyebrow">One alliance. Our people.</span><h1>THIS IS<br>POW.</h1><p>Your alliance, your artwork.<br>Everything in one place.</p>${btn('Meet the alliance ↗','go','members','btn primary')}</div>${image(featured.ch,featured.name+' character','hero-art',false)}<span class="hero-caption">${esc(featured.name)} · POW original</span></section><div class="stats"><div class="stat"><strong>${C.members}</strong><span>POW members</span></div><div class="stat"><strong>${num(D.snapshot.alliance.power)}</strong><span>Alliance power</span></div><div class="stat"><strong>#${D.snapshot.alliance.serverRank}</strong><span>Alliance · server 713</span></div></div><div class="freshness">${esc(freshness)}</div><section class="planner-launch panel"><div class="eyebrow">Made for POW · Upgrade planner</div><h2>Your next move, planned.</h2><p>Save your progress, set upgrade targets and see the resources you need. Research, buildings and vehicles, right here.</p>${btn('Open POW Planner →','go','planner','btn primary')}</section>${appPanel()}${sisterCards()}<div class="section-head"><h2>Your next stop</h2></div><div class="hq-grid"><section class="panel"><h3>Find your player</h3><p>Stats, character and badge — connected by player ID.</p><form class="find-form" id="findForm"><input id="hqSearch" aria-label="Find a POW member" placeholder="Search a member…" autocomplete="off"><button class="btn primary">Find →</button></form><div class="section-head"><h2>Made for our members</h2>${btn('Artwork ↗','go','artwork','link-button')}</div><div class="progress-pair"><div><strong>${C.characters} / ${C.members}</strong><span>Characters completed</span><div class="track"><i style="width:${C.characterPct}%"></i></div></div><div><strong>${C.badges} / ${C.members}</strong><span>Badges completed</span><div class="track"><i style="width:${C.badgePct}%"></i></div></div></div></section><section class="panel"><div class="eyebrow">Field guide · Season 3</div><h3 style="margin-top:12px">Know the next move.</h3><div class="mini-art">${image(book.pages[0].thumb,'Season 3 warbook cover')}<div><p>Dinosaur Origin<br>37 pages, built for POW.</p>${btn('Open the warbook →','go','resources','btn')}</div></div></section></div><div class="section-head"><h2>Membership update</h2>${btn('View members →','go','members','link-button')}</div><p class="small muted">${esc(D.snapshot.changes.since?`${(D.snapshot.changes.joined||[]).length} joined · ${(D.snapshot.changes.left||[]).length} left · ${(D.snapshot.changes.renamed||[]).length} renamed since ${new Date(D.snapshot.changes.since).toLocaleString()}`:"Membership changes will appear after the next verified comparison.")}</p>`}
-function sisterCards(){const others=ctxList.filter(c=>c.a.key!==MAIN.key);if(!others.length)return '';return `<div class="section-head"><h2>Sister alliance${others.length>1?'s':''}</h2></div><div class="${others.length>1?'hq-grid':'sister-one'}">${others.map(x=>{const al=x.roster.alliance||{},seen=boardRows(x.a.tag).length;return `<section class="panel sister"><div class="eyebrow">Server ${esc(x.a.server)} · ${esc(x.a.tag)}</div><h3 style="margin-top:12px">${esc(x.a.label)}</h3>${x.published?`<div class="detail-grid"><div><b>${x.C.members}</b><span>Members</span></div><div><b>${num(al.power)}</b><span>Alliance power</span></div><div><b>${al.serverRank?'#'+esc(al.serverRank):'—'}</b><span>Server rank</span></div></div><p class="small muted">${esc(x.freshness)}</p>`:`<p>Member list, power and profiles arrive with the next daily read from the game, the same way as POW’s.${seen?` ${seen} ${esc(x.a.tag)} players are on the server ${esc(x.a.server)} power board now.`:''}</p>`}${btn('Open '+esc(x.a.label)+' →','alliancego',x.a.key,'btn primary')}</section>`}).join('')}</div>`}
-// Alliances without artwork yet (artwork:false in data/alliances.json) say so instead of listing art as missing.
-function artCell(p){if(!CTX[p.ctx].a.artwork&&!p.ch&&!p.bd)return '<span class="missing">Character and badge coming later</span>';return `${p.ch?btn('Character ↗','openart',id(p)+'|ch',''):'<span class="missing">Character needed</span>'}${p.bd?btn('Badge ↗','openart',id(p)+'|bd',''):'<span class="missing">Badge needed</span>'}`}
-function memberRows(){const x=cur(),C=x.C;let rows=x.live.filter(p=>(p.search+' '+p.name).toLowerCase().includes(state.query.toLowerCase())&&(state.role==='all'||(state.role==='lead'?p.m.r>=4:String(p.m.r)===state.role)));rows.sort((a,b)=>state.sort==='name'?a.name.localeCompare(b.name):state.sort==='rank'?(b.m.r-a.m.r||b.m.p-a.m.p):b.m.p-a.m.p);return `<div class="info-line">${rows.length} of ${C.members} ${esc(x.a.label)} members · daily snapshot, not real-time presence</div><div class="member-head"><span>Member</span><div class="metrics"><span>Power</span><span>Kills</span><span>HQ</span></div><span>Artwork</span></div><div class="member-list">${rows.map(p=>`<article class="member-row"><button class="who" data-member="${id(p)}">${badge(p)}<span class="identity"><b>${esc(p.name)}</b><small>View member details</small></span><span class="role">R${p.m.r}</span></button><div class="metrics"><div class="metric"><strong>${num(p.m.p)}</strong><label>Power</label></div><div class="metric"><strong>${num(p.m.k)}</strong><label>Kills</label></div><div class="metric"><strong>${p.m.hq??'—'}</strong><label>HQ</label></div></div><div class="art-actions">${artCell(p)}</div></article>`).join('')||'<div class="empty">No member matches this search.</div>'}</div>`}
-function allianceSwitch(){return index.length>1?`<div class="alliance-switch segmented" role="group" aria-label="Choose an alliance">${index.map(a=>`<button data-alliance="${esc(a.key)}" aria-pressed="${state.alliance===a.key}">${esc(a.label)}</button>`).join('')}</div>`:''}
-function boardRows(tag){return tag?powerRows.filter(x=>x.abbr===tag):[]}
-function pendingMembers(x){const seen=boardRows(x.a.tag),failed=x.status&&x.status.result==='failed';return `<section class="panel"><h3>${failed?'The first read did not finish':'Waiting for the first read'}</h3><p>${esc(x.a.label)}’s member list is read from the game once a day, the same way as POW’s. It appears here after the next daily read.</p>${failed?`<p class="small muted">Last try ${esc(new Date(x.status.lastAttemptAt).toLocaleString())}: it did not finish, so nothing is shown yet.</p>`:''}</section>${seen.length?`<div class="section-head"><h2>On the server ${esc(x.a.server)} power board</h2></div><div class="info-line">${seen.length} ${esc(x.a.tag)} player${seen.length===1?'':'s'} in the top 150 · ${powerBoard?'read '+esc(new Date(powerBoard.receivedAt).toLocaleString()):''}</div><ul class="board-list">${seen.map(r=>`<li><span>#${r.rank} · ${esc(r.name)}</span><b>${num(r.power)}</b></li>`).join('')}</ul>`:''}`}
-function territoryPanel(x){const t=POWTracker.territory(territoryDoc,x.roster.alliance||{});if(!t)return '';return `<section class="panel"><h3>Reported alliance cities</h3><p>${t.cities.length} cities · read ${esc(new Date(t.at).toLocaleString())}</p><p>${t.cities.map(c=>esc(c.name||('City '+c.cityId))).join(' · ')||'None reported.'}</p></section>`}
-function members(){const x=cur(),C=x.C,main=x.a.key===MAIN.key;if(!x.published)return head('Sister alliance · server '+esc(x.a.server),esc(x.a.label)+'.','Find a player, see their stats.')+allianceSwitch()+pendingMembers(x);return head(main?'The alliance':'Sister alliance · server '+esc(x.a.server),main?'Our people.':esc(x.a.label)+'.',`${C.members} members. Find a player, see their stats${main?', open their artwork':''}.`)+allianceSwitch()+`<div class="search-row"><input id="memberSearch" aria-label="Search ${esc(x.a.label)} members" placeholder="Name or previous artwork name…" value="${esc(state.query)}"><select id="memberSort" aria-label="Sort members"><option value="power">Power ↓</option><option value="name">Name A–Z</option><option value="rank">Rank ↓</option></select></div><div class="filters">${[['all','Everyone'],['lead','Leadership'],['3','R3'],['2','R2'],['1','R1']].map(([v,t])=>`<button class="chip" data-role="${v}" aria-pressed="${state.role===v}">${t}</button>`).join('')}</div><section class="panel"><h3>Growth & rankings</h3>${btn('Server 713 power leaderboard →','serverboard','','btn')}<p>${x.growth.days.length} daily snapshot${x.growth.days.length===1?'':'s'} saved. Open a member to see power history, kill changes and their power breakdown.</p></section>${territoryPanel(x)}<div id="memberResults">${memberRows()}</div>`}
-function artList(){return P.filter(p=>{const a=p[state.art];return (state.filter==='current'?p.status==='current':state.filter==='completed'?p.status==='current'&&a:state.filter==='needed'?p.status==='current'&&!a:state.filter==='both-missing'?p.status==='current'&&!p.ch&&!p.bd:p.status===state.filter&&a)&&(p.search+' '+p.name).toLowerCase().includes(state.artQuery.toLowerCase())}).sort((a,b)=>a.name.localeCompare(b.name))}
-function artCard(p){return p[state.art]?`<button class="art-card ${state.art==='bd'?'badge-card':''}" data-artdetail="${esc(id(p))}|${state.art}"><div class="picture">${image(p[state.art],p.name+' '+(state.art==='bd'?'badge':'character'))}</div><b>${esc(p.name)}</b><small>${p.status==='current'?esc((CTX[p.ctx]||M).a.label)+' member':p.status==='former'?'Former member':'Unmatched artwork'} · view artwork ↗</small></button>`:`<article class="needed-card"><button data-member="${esc(id(p))}">${esc(p.name)}<small>${state.art==='ch'?'Character':'Badge'} still needed →</small></button></article>`}
-function artResults(){const list=artList();if(!list.length)return '<div class="empty"><strong>No artwork in this filter.</strong>All saved artwork is retained when membership changes.</div>';if(state.display==='showcase'){state.showIndex=Math.min(state.showIndex,list.length-1);return `<div class="showcase">${artCard(list[state.showIndex])}<div class="showcase-controls">${btn('← Previous','step','-1','btn quiet')}<span class="small muted">${state.showIndex+1} / ${list.length}</span>${btn('Next →','step','1','btn quiet')}</div></div>`}return `<div class="art-grid">${list.map(artCard).join('')}</div>`}
-function artwork(){return head('Our identity','Made for POW.', 'Member-created artwork. Always connected to the current player name.')+`<div class="art-controls"><div class="segmented">${[['ch','Characters'],['bd','Badges']].map(([k,t])=>`<button data-arttype="${k}" aria-pressed="${state.art===k}">${t}</button>`).join('')}</div><select id="artDisplay" aria-label="Gallery layout"><option value="grid">Gallery grid</option><option value="showcase">Single showcase</option></select></div><div class="art-summary"><div><strong>${C.characters}<span class="muted"> / ${C.members}</span></strong><small>CHARACTERS · ${C.characterPct}%</small></div><div><strong>${C.badges}<span class="muted"> / ${C.members}</span></strong><small>BADGES · ${C.badgePct}%</small></div><div><strong>${C.both}</strong><small>HAVE BOTH</small></div></div><input id="artSearch" aria-label="Search artwork" placeholder="Find your character or badge…" value="${esc(state.artQuery)}"><div class="filters">${[['completed','Completed'],['needed','Still needed'],['current','All members'],['both-missing','Missing both'],['former','Former'],['unmatched','Unmatched']].map(([k,t])=>`<button class="chip" data-filter="${k}" aria-pressed="${state.filter===k}">${t}</button>`).join('')}</div><div id="artResults">${artResults()}</div>`}
-function resources(){return head('Knowledge & planning','Ready for what’s next.', 'Alliance guides and trusted tools, together.')+`<section class="planner-launch panel"><div class="eyebrow">Made for POW · Upgrade planner</div><h2>Your next move, planned.</h2><p>Save your progress, set upgrade targets and see the resources you need. Research, buildings and vehicles, right here.</p>${btn('Open POW Planner →','go','planner','btn primary')}</section>${appPanel()}<section class="resource-hero"><div><div class="eyebrow">Season 3 · Dinosaur Origin</div><h2>The POW<br>Warbook.</h2><p>37 illustrated pages.<br>Find the chapter you need.</p>${btn('Start reading →','guide','0','btn primary')}</div>${image(book.pages[0].thumb,'POW Season 3 Warbook cover')}</section><div class="section-head"><h2>Jump to a chapter</h2><a class="link-button" href="${asset(book.pdf)}" target="_blank" rel="noopener">Full PDF ↗</a></div><div class="chapter-grid">${[4,8,9,18,23,33].map(i=>{const p=book.pages[i];return `<button class="chapter" data-guide="${i}"><span class="num">${String(i+1).padStart(2,'0')}</span><span><b>${esc(p.title)}</b><small>${esc(p.chapter)}</small></span></button>`}).join('')}</div><div class="section-head"><h2>Tools & trackers</h2></div><section class="panel"><div class="eyebrow">Built by POW xD3V3LOP3Rx</div><h3 style="margin-top:12px">Plan your next upgrade.</h3><p>Research, buildings, heroes and vehicles. Keep your plans in one place.</p><a class="btn" href="https://lastztools.xd3v3lop3rx.dev/" target="_blank" rel="noopener">Open Last Z Tools ↗</a><p class="small" style="margin:10px 0 0">Opens the existing external tools website.</p></section>`}
-function communityContent(){if(state.community==='music'){const tracks=D.media.music.flatMap(c=>(c.tracks||[]).map(t=>({...t,creator:c.creator})));if(tracks.length)return tracks.map(t=>`<article class="panel"><h3>${esc(t.title)}</h3><p>${esc(t.creator)}</p><audio controls preload="none" src="${esc(t.src)}"></audio></article>`).join('');}if(state.community==='fanart'&&(D.fanart.art||[]).length)return `<div class="art-grid">${D.fanart.art.map(a=>`<a class="art-card" href="${esc(a.src)}" target="_blank" rel="noopener"><div class="picture">${image(a.src,a.title)}</div><b>${esc(a.title)}</b><small>By ${esc(a.creator)}</small></a>`).join('')}</div>`;if(state.community==='videos'){const vs=D.media.videos.flatMap(c=>(c.items||[]).map(v=>({...v,creator:c.creator,member:c.member}))).sort((a,b)=>String(b.published||'').localeCompare(String(a.published||'')));return `<div class="community-grid">${vs.map(v=>{const p=P.find(p=>p.slug===v.member);return `<article class="video"><div class="video-cover">${p?badge(p):''}<span class="playmark">▷</span></div><div class="video-text"><h3 dir="auto">${esc(v.title)}</h3><p>${esc(v.creator)} · ${esc(v.published)}</p><a class="link-button" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.youtubeId)}" target="_blank" rel="noopener">Watch on YouTube ↗</a></div></article>`}).join('')}</div>`}return `<div class="panel empty"><strong>${state.community==='music'?'The POW soundtrack.':'Made by our members.'}</strong>${state.community==='music'?'No published music tracks yet.':'No approved fan art yet.'}<p>Share something with the alliance.</p>${btn('Submit your work →','submit','','btn primary')}</div>`}
-function community(){return head('Beyond the battlefield','This is our community.', 'Videos, music and art from the people behind POW.')+`<div class="row" style="justify-content:space-between"><div class="segmented">${[['videos','Videos'],['music','Music'],['fanart','Fan art']].map(([k,t])=>`<button data-community="${k}" aria-pressed="${state.community===k}">${t}</button>`).join('')}</div>${btn('Submit +','submit','','btn quiet')}</div><div class="notice">Member-created. Owner-reviewed. Shared with the alliance.</div><div id="communityResults">${communityContent()}</div>`}
-function render(){if(state.view==='planner'){page.innerHTML='<div id="powPlanner"></div>';window.POWPlanner.mount(document.getElementById('powPlanner'));return;}page.innerHTML=({hq,members,artwork,resources,community}[state.view])();const sortBox=document.getElementById('memberSort'),artBox=document.getElementById('artDisplay');if(state.view==='members'&&sortBox)sortBox.value=state.sort;if(state.view==='artwork'&&artBox)artBox.value=state.display}
-function showDialog(label,html){document.getElementById('dialogLabel').textContent=label;db.innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
-function playerStats(p){const x=CTX[p.ctx]||M,full=(x.roster.members||[]).find(m=>m.uid===p.uid),profile=full&&full.profile;if(!full)return '';
-const points=(x.growth.days||[]).map(d=>({date:d.collectedAt,m:d.members.find(m=>m.uid===p.uid)})).filter(x=>x.m&&Number.isFinite(x.m.power));
-const current=points.at(-1),previous=points.at(-2);
-const diff=(v)=>v>0?'+'+num(v):num(v);
-const boards=POWTracker.playerBoards(rankingDoc,p.uid,x.a.server,heroNames);
-let html=boards.length?'<h3>State rankings</h3><div class="growth-history">'+boards.map(r=>`<div><span>${esc(r.label)}<small>${r.at?'Read '+esc(new Date(r.at).toLocaleString()):''}${r.failed?' · latest read failed; previous result shown':''}</small></span><strong>${esc(r.text)}</strong></div>`).join('')+'</div><p class="small muted">Captured boards only, not every player. Strongest hero is one observed hero, not a squad or full roster.</p>':'';
-html+='<h3>Power growth</h3>';
-if(previous){html+=`<p><strong>${diff(current.m.power-previous.m.power)}</strong> since ${esc(new Date(previous.date).toLocaleDateString())}</p>`;
-html+=`<div class="growth-history">${points.slice(-30).map(x=>`<div><span>${esc(new Date(x.date).toLocaleDateString())}</span><strong>${num(x.m.power)}</strong></div>`).join('')}</div>`;
-if(Number.isFinite(current.m.kills)&&Number.isFinite(previous.m.kills))html+=`<p class="small muted">Kills change: ${diff(current.m.kills-previous.m.kills)} over the same interval.</p>`;
-}else html+='<p class="small muted">Baseline saved. Growth appears after a second daily snapshot; no change is inferred from a single reading.</p>';
-if(profile){html+=`<h3>Power breakdown</h3><p class="small muted">Profile read ${esc(new Date(profile.collectedAt).toLocaleString())}. Profiles rotate separately from daily roster updates.</p><div class="growth-history">${Object.entries(profile.powerBreakdown||{}).filter(([,v])=>Number.isFinite(v)).map(([k,v])=>`<div><span>${esc(k[0].toUpperCase()+k.slice(1))}</span><strong>${num(v)}</strong></div>`).join('')}</div>`;if(Number.isFinite(profile.maxPower))html+=`<p class="small muted">Recorded peak power: ${num(profile.maxPower)}</p>`;}
-if(profile){html+='<h3>Profile details</h3><div class="growth-history">'+POWTracker.profileFields(profile).map(([label,value])=>`<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('')+'</div>';const extra=profile.extra||{};const known=v=>Number.isFinite(v)&&v>=0;
-const fields=[['Battles won',extra.battleWin],['Battles lost',extra.battleLose],['Troops lost',extra.armyDead],['Scouts',extra.scoutCount],['King wins',extra.kingWinNum],['Likes',extra.likecount],['Gift level',extra.giftLevel],['Career level',extra.careerLv],['Migration power',extra.migratePower]].filter(([,v])=>known(v));
-if(fields.length)html+=`<h3>Recorded player statistics</h3><p class="small muted">Lifetime counters from the profile read above.</p><div class="growth-history">${fields.map(([label,value])=>`<div><span>${esc(label)}</span><strong>${value.toLocaleString()}</strong></div>`).join('')}</div>`;
-if(known(extra.battleWin)&&known(extra.battleLose)&&extra.battleWin+extra.battleLose>0)html+=`<p class="small muted">Recorded battle win rate: ${(100*extra.battleWin/(extra.battleWin+extra.battleLose)).toFixed(1)}%</p>`;
-}
-return html;}
-function member(k){const p=person(k);if(!p)return;showDialog('MEMBER DETAILS',`<div class="profile-title">${p.bd?image(p.bd,''):''}<div><h2>${esc(p.name)}</h2><p>${p.status==='current'?'Current '+esc((CTX[p.ctx]||M).a.label)+' member · R'+p.m.r:esc(p.status)+' artwork'}${p.renamed?' · artwork kept through name changes':''}</p></div></div>${p.m?`<div class="detail-grid"><div><b>${num(p.m.p)}</b><span>Power</span></div><div><b>${num(p.m.k)}</b><span>Kills</span></div><div><b>${p.m.hq}</b><span>HQ level</span></div></div><p class="small muted">${esc((CTX[p.ctx]||M).freshness)}</p>`:''}${playerStats(p)}<div class="detail-art">${!CTX[p.ctx].a.artwork&&!p.ch&&!p.bd?'<div class="empty small">Character and badge coming later</div>':['ch','bd'].map(t=>p[t]?`<button data-openart="${esc(id(p))}|${t}">${image(p[t],p.name)}Open ${t==='ch'?'character':'badge'} →</button>`:`<div class="empty small">${t==='ch'?'Character':'Badge'} needed</div>`).join('')}</div>`)}
-function artdetail(k,t){const p=person(k);if(!p||!p[t])return;showDialog(t==='ch'?'CHARACTER ORIGINAL':'BADGE ORIGINAL',`${image(p[t],p.name+' artwork','full-art',false)}<h2 style="margin-bottom:8px">${esc(p.name)}</h2><p class="small muted">${p.status==='current'?'Current '+esc((CTX[p.ctx]||M).a.label)+' member':'Preserved artwork'} · original artwork</p><div class="row">${p.uid?btn('Member details','member',id(p),'btn primary'):''}${p[t==='ch'?'bd':'ch']?btn('See '+(t==='ch'?'badge':'character'),'artdetail',id(p)+'|'+(t==='ch'?'bd':'ch'),'btn'):''}<a class="btn quiet" href="${asset(p[t])}" target="_blank" rel="noopener">Full size ↗</a></div>`)}
-function guide(i){i=Math.max(0,Math.min(book.pages.length-1,i));const p=book.pages[i];showDialog('WARBOOK · PAGE '+(i+1)+' / '+book.pages.length,`<div class="row" style="justify-content:space-between;margin-bottom:14px">${btn('← Previous','guide',String(Math.max(0,i-1)),'btn quiet')}${btn('Next →','guide',String(Math.min(book.pages.length-1,i+1)),'btn quiet')}</div>${image(p.image,p.title,'guide-page',false)}<h3>${esc(p.title)}</h3><p class="small muted">${esc(p.chapter)}</p><select id="chapterSelect" aria-label="Jump to warbook page">${book.pages.map((p,j)=>`<option value="${j}" ${j===i?'selected':''}>${j+1}. ${esc(p.title)}</option>`).join('')}</select>`)}
-function submit(){go('community');page.hidden=true;AllianceSubmit.show();scroll.scrollTop=0;}
-document.addEventListener('click',e=>{if(e.target.closest('[data-serverboard]')){showDialog('SERVER 713 · TOP 150',`<h2>Power leaderboard</h2><p class="small muted">${powerBoard?esc(new Date(powerBoard.receivedAt).toLocaleString()):'Unavailable'}. This is a top-150 snapshot, not the complete server roster.</p><div class="growth-history">${powerRows.map(x=>`<div><span>#${x.rank} · ${esc(x.name)}<br><small>${esc(x.abbr||'')}</small></span><strong>${num(x.power)}</strong></div>`).join('')}</div>`);return;}const b=e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-submit]');if(!b)return;const a=b.dataset;if(a.go){if(dlg.open)dlg.close();go(a.go)}else if(a.alliance||a.alliancego){if(!CTX[a.alliance||a.alliancego])return;state.alliance=a.alliance||a.alliancego;state.query='';state.role='all';go('members')}else if(a.member)member(a.member);else if(a.openart){const [k,t]=a.openart.split('|');if(person(k)&&person(k).ctx!==MAIN.key){artdetail(k,t);return}if(dlg.open)dlg.close();state.art=t;state.artQuery=person(k).name;state.filter=person(k).status==='current'?'current':person(k).status;state.display='grid';go('artwork');artdetail(k,t)}else if(a.artdetail){const[k,t]=a.artdetail.split('|');artdetail(k,t)}else if(a.role){state.role=a.role;render()}else if(a.filter){state.filter=a.filter;state.showIndex=0;render()}else if(a.arttype){state.art=a.arttype;state.showIndex=0;render()}else if(a.step){const n=artList().length;state.showIndex=(state.showIndex+Number(a.step)+n)%n;document.getElementById('artResults').innerHTML=artResults()}else if(a.guide!==undefined)guide(Number(a.guide));else if(a.community){state.community=a.community;render()}else if(a.submit!==undefined)submit()});
-document.addEventListener('input',e=>{if(e.target.id==='memberSearch'){state.query=e.target.value;document.getElementById('memberResults').innerHTML=memberRows()}if(e.target.id==='artSearch'){state.artQuery=e.target.value;state.showIndex=0;document.getElementById('artResults').innerHTML=artResults()}});
-document.addEventListener('change',e=>{if(e.target.id==='memberSort'){state.sort=e.target.value;document.getElementById('memberResults').innerHTML=memberRows()}if(e.target.id==='artDisplay'){state.display=e.target.value;document.getElementById('artResults').innerHTML=artResults()}if(e.target.id==='chapterSelect')guide(Number(e.target.value))});
-document.addEventListener('submit',e=>{if(e.target.id==='findForm'){e.preventDefault();state.query=document.getElementById('hqSearch').value;go('members')}if(e.target.id==='previewForm'){e.preventDefault();document.getElementById('submitResult').hidden=false;document.getElementById('submitResult').textContent='Preview: your work would enter the owner’s review queue. Nothing has been submitted or published.'}});
-dlg.querySelector('.close').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
-document.addEventListener('error',e=>{if(e.target.tagName==='IMG'){e.target.classList.add('photo-error');e.target.alt='Artwork temporarily unavailable'}},true);
-const params=new URLSearchParams(location.search),requested=params.get('view');
-const aliases={characters:'artwork',badges:'artwork',guides:'resources',tools:'resources',media:'community',fanart:'community',submit:'community'};
-// ?alliance=p0wx, or a short view name per alliance (?view=powx or ?view=p0wx), opens its Members page.
-const byView=Object.fromEntries(index.filter(a=>a.key!==MAIN.key).flatMap(a=>[[a.key,a.key],[slugOf(a),a.key]]));
-if(CTX[params.get('alliance')])state.alliance=params.get('alliance');else if(byView[requested])state.alliance=byView[requested];
-state.view=(names[requested]||requested==='planner')?requested:byView[requested]?'members':(aliases[requested]||'hq');if(byView[requested])history.replaceState(null,'','?view=members&alliance='+encodeURIComponent(state.alliance));if(requested==='badges')state.art='bd';if(requested==='fanart')state.community='fanart';
-if(params.get('filter'))state.filter=params.get('filter');
-nav();render();if(requested==='submit')submit();
-const selected=[cur(),...ctxList].flatMap(c=>c.P).find(p=>(params.get('player')&&p.uid===params.get('player'))||(params.get('art')&&p.slug===params.get('art')));if(selected){if(state.view==='artwork')artdetail(id(selected),state.art);else member(id(selected));}
-} catch(error){document.getElementById('page').textContent='POW could not load right now. Please refresh to try again.';console.error(error);}
+(async () => {
+'use strict';
+// POW 713 Alliance Headquarters: the five pages (HQ, Members, Artwork, Resources, Community) and
+// the planner. Every page and pop-up has its own address (hq-route.js), so Back steps back through
+// what was opened and links can be shared. Each part loads its own data, so one file failing to
+// load only affects the part of the site that uses it.
 
-})();
+const page = document.getElementById('page');
+const dlg = document.getElementById('dialog'), db = document.getElementById('dialogBody');
+const Route = window.POWRoute;
+
+// ---------- small helpers ----------
+const json = async p => { const r = await fetch(p, { cache: 'no-cache' }); if (!r.ok) throw Error('Could not load ' + p); return r.json(); };
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => typeof v === 'number' ? new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(v) : '—';
+const full = v => typeof v === 'number' ? v.toLocaleString('en') : '—';
+const when = v => v ? new Date(v).toLocaleString() : '';
+const id = p => p.uid || p.slug;
+const asset = p => './' + p;
+const image = (src, alt, cls = '', lazy = true) => src ? `<img class="${cls}" src="${esc(asset(src))}" alt="${esc(alt)}" ${lazy ? 'loading="lazy"' : ''} decoding="async">` : '';
+const btn = (text, action, value = '', cls = 'btn') => `<button class="${cls}" data-${action}="${esc(value)}">${text}</button>`;
+const badge = p => p.bd ? image(p.bd, '', 'badge') : `<span class="badge empty-badge" aria-hidden="true">${esc(p.name.slice(0, 1))}</span>`;
+const unavailable = what => `<section class="panel load-error" role="status"><h3>${esc(what)} could not load right now.</h3><p>The rest of the site still works. Check your connection and try again.</p><button class="btn" data-retry>Try again</button></section>`;
+
+// ---------- data ----------
+// Every alliance comes from data/alliances.json (written by the collector); the first is the main one.
+const index = await AllianceDirectory.alliances(), MAIN = index[0];
+function makeCtx(a, d, r, g) {
+  const roster = r.roster.data || {}, status = r.status.data || {};
+  const people = d.people.map(p => ({ uid: p.uid, slug: p.slug, name: p.name, artName: p.artName, alias: p.aliasNames, status: p.status,
+    ch: p.character && p.character.src, bd: p.badge && p.badge.src, renamed: p.renamed, search: p.search, ctx: a.key,
+    m: p.member ? { r: p.member.allianceRank, p: p.member.power, k: p.member.kills, hq: p.member.hq } : null }));
+  const at = roster.collectedAt ? when(roster.collectedAt) : 'Unavailable';
+  return { a, dir: d, roster, status, growth: g, published: !!r.roster.data, P: people, live: people.filter(p => p.status === 'current'),
+    C: d.counts || { members: 0, characters: 0, badges: 0, both: 0, characterPct: 0, badgePct: 0 },
+    freshness: d.membership === 'live' ? 'Daily snapshot · ' + at : r.roster.data ? 'Roster outdated · last snapshot: ' + at : 'Not read from the game yet' };
+}
+async function loadCtx(a) {
+  try {
+    const [d, r] = await Promise.all([AllianceDirectory.get(a.key), AllianceDirectory.raw(a.key)]);
+    if (!d || !Array.isArray(d.people)) return null;
+    const g = r.roster.data ? await json(a.dir + '/growth.json').catch(() => ({ days: [] })) : { days: [] };
+    return makeCtx(a, d, r, g);
+  } catch (e) { console.error(e); return null; }
+}
+// The extra files load alongside the member lists; a missing one leaves only its own part out.
+const soft = (p, fallback) => json(p).catch(e => { console.error(e); return fallback; });
+const [ctxList, rankingDoc, territoryDoc, heroNamesDoc, guides, media, fanart] = await Promise.all([
+  Promise.all(index.map(loadCtx)).then(l => l.filter(Boolean)),
+  soft('data/rankings/latest.json', { boards: {} }), soft('data/territory/server713.json', null), soft('data/hero-names.json', null),
+  soft('guides.json', null), soft('media.json', null), soft('fanart.json', null)]);
+const CTX = Object.fromEntries(ctxList.map(c => [c.a.key, c]));
+const M = CTX[MAIN.key] || null;
+const heroNames = heroNamesDoc?.heroes || {};
+const powerBoard = rankingDoc.boards?.['server713-power'], powerRows = powerBoard?.data?.serverRanking || [];
+
+// ---------- state and the address bar ----------
+const names = { hq: 'Headquarters', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
+const icons = { hq: '⌂', members: '♟', artwork: '◇', resources: '▤', community: '▷' };
+const tabNames = { roster: 'Members', rankings: 'Rankings', cities: 'Cities' };
+const slugOf = a => a.label.toLowerCase().replace(/[^a-z0-9]/g, '');
+const routeOpts = { main: MAIN.key, alliances: Object.fromEntries(index.map(a => [a.key, true])),
+  shortNames: Object.fromEntries(index.filter(a => a.key !== MAIN.key).flatMap(a => [[a.key, a.key], [slugOf(a), a.key]])) };
+const state = { view: 'hq', alliance: MAIN.key, tab: 'roster', query: '', sort: 'power', role: 'all', art: 'ch', filter: 'completed',
+  artQuery: '', display: 'grid', showIndex: 0, community: 'videos' };
+// The pop-up on screen: { kind: 'member', key } | { kind: 'art', key, t } | { kind: 'page', season, i }
+let open = null;
+let quietCloses = 0; // closes made by the page itself, which must not step Back
+const cur = () => CTX[state.alliance] || M;
+
+function routeNow() {
+  const r = { view: state.view, alliance: state.alliance, tab: state.tab, community: state.community, art: state.art };
+  const p = open && (open.kind === 'member' || open.kind === 'art') ? person(open.key) : null;
+  if (open?.kind === 'member' && p) { if (p.uid) r.player = p.uid; else if (p.slug) { r.artwork = p.slug; r.art = p.ch ? 'ch' : 'bd'; } }
+  else if (open?.kind === 'art' && p) { if (p.slug) { r.artwork = p.slug; r.art = open.t; } else if (p.uid) r.player = p.uid; }
+  else if (open?.kind === 'page') { r.season = open.season; r.page = open.i + 1; }
+  return r;
+}
+function title() {
+  if (open?.kind === 'member' || open?.kind === 'art') { const p = person(open.key); if (p) return p.name + ' | POW 713'; }
+  if (open?.kind === 'page') return 'Warbook page ' + (open.i + 1) + ' | POW 713';
+  if (state.view === 'planner') return 'POW Planner | POW 713';
+  if (state.view === 'members') return (state.alliance !== MAIN.key ? cur().a.label + ' ' : '') + tabNames[state.tab] + ' | POW 713';
+  return names[state.view] + ' | POW 713';
+}
+// push: a new step that Back returns from. replace: the same step, updated.
+function writeUrl(mode, extra = {}) {
+  const url = Route.build(routeNow(), routeOpts);
+  const data = { pow: 1, dialog: !!open, ...extra };
+  if (mode === 'push') { history.replaceState({ ...(history.state || {}), y: window.scrollY }, '', location.href); history.pushState(data, '', url); }
+  else history.replaceState({ ...(history.state || {}), ...data }, '', url);
+  document.title = title();
+}
+
+// ---------- navigation ----------
+function appInstalled() { return !!(window.POWApp && window.POWApp.installed()); }
+function nav() {
+  for (const el of document.querySelectorAll('nav')) {
+    const bottom = el.classList.contains('bottom-nav');
+    el.innerHTML = Object.entries(names).map(([k, n]) => `<button data-go="${k}" ${(state.view === k || (state.view === 'planner' && k === 'resources')) ? 'aria-current="page"' : ''} aria-label="${n}">${bottom ? `<span aria-hidden="true">${icons[k]}</span>${k === 'hq' ? 'HQ' : n}` : n}</button>`).join('')
+      + (el.classList.contains('mobile-links') && !appInstalled() ? '<button class="menu-app" data-appinstall>Get the app</button>' : '');
+  }
+  document.getElementById('mobileTitle').textContent = state.view === 'planner' ? 'Planner' : names[state.view];
+}
+function dropDialog() { if (dlg.open) { quietCloses++; dlg.close(); } open = null; }
+function go(v, changes = {}) {
+  dropDialog();
+  AllianceSubmit.hide(); page.hidden = false;
+  document.querySelector('.mobile-menu').open = false;
+  Object.assign(state, changes, { view: v });
+  writeUrl('push');
+  nav(); render(); window.scrollTo(0, 0);
+}
+
+// ---------- pages ----------
+function head(k, t, sub) { return `<div class="eyebrow">${k}</div><h1 class="heading">${t}</h1><p class="subhead">${sub}</p>`; }
+function appPanel() { return appInstalled() ? '' : `<section class="panel app-panel"><div><div class="eyebrow">POW 713 app · Free</div><h3>Keep your planner progress safe.</h3><p>Install POW 713 on your phone or computer. It opens like a normal app, and your planner progress stays put. Progress saved in a browser can be cleared by the browser, or lost in links opened inside other apps.</p></div><button class="btn primary" data-appinstall>Get the app</button></section>`; }
+function plannerPanel() { return `<section class="planner-launch panel"><div class="eyebrow">Made for POW · Upgrade planner</div><h2>Your next move, planned.</h2><p>Save your progress, set upgrade targets and see the resources you need. Research, buildings and vehicles, right here.</p>${btn('Open POW Planner →', 'go', 'planner', 'btn primary')}</section>`; }
+// The newest season that has a warbook.
+const book = () => { const s = (guides?.seasons || []).filter(s => s.book?.pages?.length); return s.length ? s[s.length - 1] : null; };
+
+function hq() {
+  if (!M) return unavailable('The member list') + plannerPanel();
+  const C = M.C, P = M.P, live = M.live, alliance = M.roster.alliance || {}, changes = M.roster.changes || {};
+  const featured = P.find(p => p.slug === 'conq86' && p.ch) || live.find(p => p.ch);
+  const stats = M.published ? `<div class="stats"><div class="stat"><strong>${C.members}</strong><span>POW members</span></div><div class="stat"><strong>${num(alliance.power)}</strong><span>Alliance power</span></div><div class="stat"><strong>${alliance.serverRank ? '#' + esc(alliance.serverRank) : '—'}</strong><span>Alliance · server 713</span></div></div><div class="freshness">${esc(M.freshness)}</div>` : unavailable('The member list');
+  const warbook = book();
+  return `<section class="hero"><div class="hero-copy"><span class="eyebrow">One alliance. Our people.</span><h1>THIS IS<br>POW.</h1><p>Your alliance, your artwork.<br>Everything in one place.</p>${btn('Meet the alliance ↗', 'go', 'members', 'btn primary')}</div>${featured ? image(featured.ch, featured.name + ' character', 'hero-art', false) + `<span class="hero-caption">${esc(featured.name)} · POW original</span>` : ''}</section>`
+    + stats
+    + plannerPanel() + appPanel() + sisterCards()
+    + `<div class="section-head"><h2>Your next stop</h2></div><div class="hq-grid"><section class="panel"><h3>Find your player</h3><p>Stats, character and badge, connected by player ID.</p><form class="find-form" id="findForm"><input id="hqSearch" type="search" aria-label="Find a POW member" placeholder="Search a member…" autocomplete="off"><button class="btn primary">Find →</button></form><div class="section-head"><h2>Made for our members</h2>${btn('Artwork ↗', 'go', 'artwork', 'link-button')}</div><div class="progress-pair"><div><strong>${C.characters} / ${C.members}</strong><span>Characters completed</span><div class="track"><i style="width:${C.characterPct}%"></i></div></div><div><strong>${C.badges} / ${C.members}</strong><span>Badges completed</span><div class="track"><i style="width:${C.badgePct}%"></i></div></div></div></section>`
+    + (warbook ? `<section class="panel"><div class="eyebrow">Field guide · ${esc(warbook.label)}</div><h3>Know the next move.</h3><div class="mini-art">${image(warbook.book.pages[0].thumb, warbook.label + ' warbook cover')}<div><p>${esc(warbook.title || warbook.label)}<br>${warbook.book.pages.length} pages, built for POW.</p>${btn('Open the warbook →', 'go', 'resources', 'btn')}</div></div></section>` : '')
+    + `</div><div class="section-head"><h2>Membership update</h2>${btn('View members →', 'go', 'members', 'link-button')}</div><p class="small muted">${esc(changes.since ? `${(changes.joined || []).length} joined · ${(changes.left || []).length} left · ${(changes.renamed || []).length} renamed since ${when(changes.since)}` : 'Membership changes will appear after the next verified comparison.')}</p>`;
+}
+function sisterCards() {
+  const others = ctxList.filter(c => c.a.key !== MAIN.key);
+  if (!others.length) return '';
+  return `<div class="section-head"><h2>Sister alliance${others.length > 1 ? 's' : ''}</h2></div><div class="${others.length > 1 ? 'hq-grid' : 'sister-one'}">${others.map(x => {
+    const al = x.roster.alliance || {}, seen = boardRows(x.a.tag).length;
+    return `<section class="panel sister"><div class="eyebrow">Server ${esc(x.a.server)} · ${esc(x.a.tag)}</div><h3>${esc(x.a.label)}</h3>${x.published ? `<div class="detail-grid"><div><b>${x.C.members}</b><span>Members</span></div><div><b>${num(al.power)}</b><span>Alliance power</span></div><div><b>${al.serverRank ? '#' + esc(al.serverRank) : '—'}</b><span>Server rank</span></div></div><p class="small muted">${esc(x.freshness)}</p>` : `<p>Member list, power and profiles arrive with the next daily read from the game, the same way as POW’s.${seen ? ` ${seen} ${esc(x.a.tag)} players are on the server ${esc(x.a.server)} power board now.` : ''}</p>`}${btn('Open ' + esc(x.a.label) + ' →', 'alliancego', x.a.key, 'btn primary')}</section>`;
+  }).join('')}</div>`;
+}
+
+// Members: the list comes first; rankings and cities have their own tabs.
+function artCell(p) {
+  if (!CTX[p.ctx].a.artwork && !p.ch && !p.bd) return '<span class="missing">Character and badge coming later</span>';
+  return `${p.ch ? btn('Character ↗', 'openart', id(p) + '|ch', '') : '<span class="missing">Character needed</span>'}${p.bd ? btn('Badge ↗', 'openart', id(p) + '|bd', '') : '<span class="missing">Badge needed</span>'}`;
+}
+function memberRows() {
+  const x = cur(), C = x.C, q = state.query.toLowerCase();
+  const rows = x.live.filter(p => (p.search + ' ' + p.name).toLowerCase().includes(q) && (state.role === 'all' || (state.role === 'lead' ? p.m.r >= 4 : String(p.m.r) === state.role)));
+  rows.sort((a, b) => state.sort === 'name' ? a.name.localeCompare(b.name) : state.sort === 'rank' ? (b.m.r - a.m.r || b.m.p - a.m.p) : b.m.p - a.m.p);
+  return `<div class="info-line">${rows.length} of ${C.members} ${esc(x.a.label)} members · daily snapshot, not real-time presence</div><div class="member-head" aria-hidden="true"><span>Member</span><div class="metrics"><span>Power</span><span>Kills</span><span>HQ</span></div><span>Artwork</span></div><div class="member-list">${rows.map(p => `<article class="member-row"><button class="who" data-member="${esc(id(p))}">${badge(p)}<span class="identity"><b>${esc(p.name)}</b><small>View member details</small></span><span class="role">R${p.m.r}</span></button><div class="metrics"><div class="metric"><strong>${num(p.m.p)}</strong><label>Power</label></div><div class="metric"><strong>${num(p.m.k)}</strong><label>Kills</label></div><div class="metric"><strong>${p.m.hq ?? '—'}</strong><label>HQ</label></div></div><div class="art-actions">${artCell(p)}</div></article>`).join('') || '<div class="empty">No member matches this search.</div>'}</div>`;
+}
+function allianceSwitch() { return index.length > 1 ? `<div class="alliance-switch segmented" role="group" aria-label="Choose an alliance">${index.map(a => `<button data-alliance="${esc(a.key)}" aria-pressed="${state.alliance === a.key}">${esc(a.label)}</button>`).join('')}</div>` : ''; }
+function tabSwitch() { return `<div class="sub-tabs segmented" role="group" aria-label="Members sections">${Object.entries(tabNames).map(([k, t]) => `<button data-tab="${k}" aria-pressed="${state.tab === k}">${t}</button>`).join('')}</div>`; }
+function boardRows(tag) { return tag ? powerRows.filter(x => x.abbr === tag) : []; }
+function pendingMembers(x) {
+  const seen = boardRows(x.a.tag), failed = x.status && x.status.result === 'failed';
+  return `<section class="panel"><h3>${failed ? 'The first read did not finish' : 'Waiting for the first read'}</h3><p>${esc(x.a.label)}’s member list is read from the game once a day, the same way as POW’s. It appears here after the next daily read.</p>${failed ? `<p class="small muted">Last try ${esc(when(x.status.lastAttemptAt))}: it did not finish, so nothing is shown yet.</p>` : ''}</section>${seen.length ? `<div class="section-head"><h2>On the server ${esc(x.a.server)} power board</h2></div><div class="info-line">${seen.length} ${esc(x.a.tag)} player${seen.length === 1 ? '' : 's'} in the top 150${powerBoard ? ' · read ' + esc(when(powerBoard.receivedAt)) : ''}</div><ul class="board-list">${seen.map(r => `<li><span>#${r.rank} · ${esc(r.name)}</span><b>${num(r.power)}</b></li>`).join('')}</ul>` : ''}`;
+}
+function rankingsTab(x) {
+  if (!powerRows.length) return '<section class="panel"><h3>No leaderboard yet</h3><p>Server leaderboards appear after the next daily read.</p></section>';
+  return `<section class="panel"><h3>Server ${esc(x.a.server)} power leaderboard</h3><p class="small muted">Top 150 players, read ${esc(when(powerBoard.receivedAt))}. A snapshot, not the full server. ${esc(x.a.label)} players are highlighted; tap one for their details and power history.</p></section><ol class="board">${powerRows.map(r => { const p = r.uid && person(String(r.uid)); const inner = `<span class="rank">#${r.rank}</span><span class="who-name">${esc(r.name)}<small>${esc(r.abbr || '')}</small></span><b>${num(r.power)}</b>`; return `<li class="${r.abbr === x.a.tag ? 'this' : ''}">${p ? `<button data-member="${esc(id(p))}">${inner}</button>` : `<div>${inner}</div>`}</li>`; }).join('')}</ol>`;
+}
+function citiesTab(x) {
+  const t = POWTracker.territory(territoryDoc, x.roster.alliance || {});
+  if (!t) return '<section class="panel"><h3>No city report yet</h3><p>Alliance cities appear after the next daily read.</p></section>';
+  return `<section class="panel"><h3>Reported alliance cities</h3><p>${t.cities.length} cities · read ${esc(when(t.at))}</p><ul class="city-list">${t.cities.map(c => `<li>${esc(c.name || 'City ' + c.cityId)}</li>`).join('') || '<li>None reported.</li>'}</ul></section>`;
+}
+function members() {
+  const x = cur();
+  if (!x) return unavailable('The member list');
+  const C = x.C, main = x.a.key === MAIN.key;
+  if (!x.published) return head('Sister alliance · server ' + esc(x.a.server), esc(x.a.label) + '.', 'Find a player, see their stats.') + allianceSwitch() + pendingMembers(x);
+  const top = head(main ? 'The alliance' : 'Sister alliance · server ' + esc(x.a.server), main ? 'Our people.' : esc(x.a.label) + '.', `${C.members} members. Find a player, see their stats${main ? ', open their artwork' : ''}.`) + allianceSwitch() + tabSwitch();
+  if (state.tab === 'rankings') return top + rankingsTab(x);
+  if (state.tab === 'cities') return top + citiesTab(x);
+  return top + `<div class="search-row"><input id="memberSearch" type="search" aria-label="Search ${esc(x.a.label)} members" placeholder="Name or previous artwork name…" value="${esc(state.query)}"><select id="memberSort" aria-label="Sort members"><option value="power">Power ↓</option><option value="name">Name A–Z</option><option value="rank">Rank ↓</option></select></div><div class="filters">${[['all', 'Everyone'], ['lead', 'Leadership'], ['3', 'R3'], ['2', 'R2'], ['1', 'R1']].map(([v, t]) => `<button class="chip" data-role="${v}" aria-pressed="${state.role === v}">${t}</button>`).join('')}</div><div id="memberResults">${memberRows()}</div>`;
+}
+
+// Artwork belongs to the main alliance.
+const allPeople = () => M ? M.P : [];
+function artList() {
+  return allPeople().filter(p => { const a = p[state.art]; return (state.filter === 'current' ? p.status === 'current' : state.filter === 'completed' ? p.status === 'current' && a : state.filter === 'needed' ? p.status === 'current' && !a : state.filter === 'both-missing' ? p.status === 'current' && !p.ch && !p.bd : p.status === state.filter && a) && (p.search + ' ' + p.name).toLowerCase().includes(state.artQuery.toLowerCase()); }).sort((a, b) => a.name.localeCompare(b.name));
+}
+function artCard(p) {
+  return p[state.art] ? `<button class="art-card ${state.art === 'bd' ? 'badge-card' : ''}" data-artdetail="${esc(id(p))}|${state.art}"><div class="picture">${image(p[state.art], p.name + ' ' + (state.art === 'bd' ? 'badge' : 'character'))}</div><b>${esc(p.name)}</b><small>${p.status === 'current' ? esc((CTX[p.ctx] || M).a.label) + ' member' : p.status === 'former' ? 'Former member' : 'Unmatched artwork'} · view artwork ↗</small></button>`
+    : `<article class="needed-card"><button data-member="${esc(id(p))}">${esc(p.name)}<small>${state.art === 'ch' ? 'Character' : 'Badge'} still needed →</small></button></article>`;
+}
+function artResults() {
+  const list = artList();
+  if (!list.length) return '<div class="empty"><strong>No artwork in this filter.</strong>All saved artwork is kept when membership changes.</div>';
+  if (state.display === 'showcase') { state.showIndex = Math.min(state.showIndex, list.length - 1); return `<div class="showcase">${artCard(list[state.showIndex])}<div class="showcase-controls">${btn('← Previous', 'step', '-1', 'btn quiet')}<span class="small muted">${state.showIndex + 1} / ${list.length}</span>${btn('Next →', 'step', '1', 'btn quiet')}</div></div>`; }
+  return `<div class="art-grid">${list.map(artCard).join('')}</div>`;
+}
+function artwork() {
+  if (!M) return unavailable('Artwork');
+  const C = M.C;
+  return head('Our identity', 'Made for POW.', 'Member-created artwork. Always connected to the current player name.') + `<div class="art-controls"><div class="segmented">${[['ch', 'Characters'], ['bd', 'Badges']].map(([k, t]) => `<button data-arttype="${k}" aria-pressed="${state.art === k}">${t}</button>`).join('')}</div><select id="artDisplay" aria-label="Gallery layout"><option value="grid">Gallery grid</option><option value="showcase">Single showcase</option></select></div><div class="art-summary"><div><strong>${C.characters}<span class="muted"> / ${C.members}</span></strong><small>CHARACTERS · ${C.characterPct}%</small></div><div><strong>${C.badges}<span class="muted"> / ${C.members}</span></strong><small>BADGES · ${C.badgePct}%</small></div><div><strong>${C.both}</strong><small>HAVE BOTH</small></div></div><input id="artSearch" type="search" aria-label="Search artwork" placeholder="Find your character or badge…" value="${esc(state.artQuery)}"><div class="filters">${[['completed', 'Completed'], ['needed', 'Still needed'], ['current', 'All members'], ['both-missing', 'Missing both'], ['former', 'Former'], ['unmatched', 'Unmatched']].map(([k, t]) => `<button class="chip" data-filter="${k}" aria-pressed="${state.filter === k}">${t}</button>`).join('')}</div><div id="artResults">${artResults()}</div>`;
+}
+
+// Resources: built from guides.json, newest season first. Nothing about a season is hard-coded here.
+function chapterButton(s, i) { const p = s.book.pages[i]; return `<button class="chapter" data-guide="${esc(s.id)}|${i}"><span class="num">${String(i + 1).padStart(2, '0')}</span><span><b>${esc(p.title)}</b><small>${esc(p.chapter)}</small></span></button>`; }
+function seasonBlock(s) {
+  const b = s.book, pages = b?.pages || [];
+  let html = `<section class="season" id="season-${esc(s.id)}">`;
+  if (pages.length) {
+    const picks = (b.highlights || []).filter(i => Number.isInteger(i) && pages[i]);
+    const pdf = b.pdf && POWGuides.fileSrc(b.pdf);
+    html += `<section class="resource-hero"><div><div class="eyebrow">${esc(s.label)}${s.title ? ' · ' + esc(s.title) : ''}</div><h2>The POW<br>Warbook.</h2><p>${pages.length} illustrated pages.<br>Find the chapter you need.</p>${btn('Start reading →', 'guide', s.id + '|0', 'btn primary')}</div>${image(pages[0].thumb, s.label + ' warbook cover')}</section>`
+      + `<div class="section-head"><h2>${picks.length ? 'Jump to a chapter' : 'All pages'}</h2>${pdf ? `<a class="link-button" href="${esc(pdf)}" target="_blank" rel="noopener">Full PDF ↗</a>` : ''}</div>`
+      + (picks.length ? `<div class="chapter-grid">${picks.map(i => chapterButton(s, i)).join('')}</div><details class="all-pages"><summary>All ${pages.length} pages</summary><div class="chapter-grid">${pages.map((p, i) => chapterButton(s, i)).join('')}</div></details>`
+        : `<div class="chapter-grid">${pages.map((p, i) => chapterButton(s, i)).join('')}</div>`);
+  } else html += `<div class="eyebrow">${esc(s.label)}${s.title ? ' · ' + esc(s.title) : ''}</div>`;
+  return html + `<div class="season-extra" data-season="${esc(s.id)}"></div></section>`;
+}
+function resources() {
+  const seasons = (guides?.seasons || []).filter(POWGuides.hasContent).slice().reverse();
+  return head('Knowledge & planning', 'Ready for what’s next.', 'Alliance guides and trusted tools, together.') + plannerPanel() + appPanel()
+    + (guides ? (seasons.map(seasonBlock).join('') || '<section class="panel"><h3>No guides yet</h3><p>Season guides appear here once they are added.</p></section>') : unavailable('The season guides'))
+    + `<div class="section-head"><h2>Tools & trackers</h2></div><section class="panel"><div class="eyebrow">Built by POW xD3V3LOP3Rx</div><h3>Plan your next upgrade.</h3><p>Research, buildings, heroes and vehicles. Keep your plans in one place.</p><a class="btn" href="https://lastztools.xd3v3lop3rx.dev/" target="_blank" rel="noopener">Open Last Z Tools ↗</a><p class="small muted">Opens the external Last Z Tools website.</p></section>`;
+}
+// Graphics, written sections and sources are built as elements, text only, once the page is drawn.
+function fillSeasons() {
+  for (const box of page.querySelectorAll('.season-extra')) {
+    const s = guides.seasons.find(x => x.id === box.dataset.season);
+    if (!s) continue;
+    const g = s.graphic && POWGuides.graphic(s.graphic, s.id);
+    if (g) box.append(g);
+    for (const sec of s.sections || []) { const node = POWGuides.section(sec, s.id); if (node) box.append(node); }
+    const src = POWGuides.sources(s);
+    if (src) box.append(src);
+  }
+}
+
+// Community
+function communityContent() {
+  if (state.community === 'fanart') {
+    if (!fanart) return unavailable('Fan art');
+    if ((fanart.art || []).length) return `<div class="art-grid">${fanart.art.map(a => `<a class="art-card" href="${esc(a.src)}" target="_blank" rel="noopener"><div class="picture">${image(a.src, a.title)}</div><b>${esc(a.title)}</b><small>By ${esc(a.creator)}</small></a>`).join('')}</div>`;
+  } else {
+    if (!media) return unavailable('Videos and music');
+    if (state.community === 'music') { const tracks = (media.music || []).flatMap(c => (c.tracks || []).map(t => ({ ...t, creator: c.creator }))); if (tracks.length) return tracks.map(t => `<article class="panel"><h3>${esc(t.title)}</h3><p>${esc(t.creator)}</p><audio controls preload="none" src="${esc(t.src)}"></audio></article>`).join(''); }
+    if (state.community === 'videos') {
+      const vs = (media.videos || []).flatMap(c => (c.items || []).map(v => ({ ...v, creator: c.creator, member: c.member }))).sort((a, b) => String(b.published || '').localeCompare(String(a.published || '')));
+      if (vs.length) return `<div class="community-grid">${vs.map(v => { const p = allPeople().find(p => p.slug === v.member); return `<article class="video"><div class="video-cover">${p ? badge(p) : ''}<span class="playmark" aria-hidden="true">▷</span></div><div class="video-text"><h3 dir="auto">${esc(v.title)}</h3><p>${esc(v.creator)}${v.published ? ' · ' + esc(v.published) : ''}</p><a class="link-button" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.youtubeId)}" target="_blank" rel="noopener">Watch on YouTube ↗</a></div></article>`; }).join('')}</div>`;
+    }
+  }
+  return `<div class="panel empty"><strong>${state.community === 'music' ? 'The POW soundtrack.' : 'Made by our members.'}</strong>${state.community === 'music' ? 'No published music tracks yet.' : state.community === 'videos' ? 'No videos yet.' : 'No approved fan art yet.'}<p>Share something with the alliance.</p>${btn('Submit your work →', 'submit', '', 'btn primary')}</div>`;
+}
+function community() { return head('Beyond the battlefield', 'This is our community.', 'Videos, music and art from the people behind POW.') + `<div class="row spread"><div class="segmented">${[['videos', 'Videos'], ['music', 'Music'], ['fanart', 'Fan art']].map(([k, t]) => `<button data-community="${k}" aria-pressed="${state.community === k}">${t}</button>`).join('')}</div>${btn('Submit +', 'submit', '', 'btn quiet')}</div><div class="notice">Member-created. Owner-reviewed. Shared with the alliance.</div><div id="communityResults">${communityContent()}</div>`; }
+
+function render() {
+  if (state.view === 'planner') { page.innerHTML = '<div id="powPlanner"></div>'; window.POWPlanner.mount(document.getElementById('powPlanner')); document.title = title(); return; }
+  page.innerHTML = ({ hq, members, artwork, resources, community }[state.view])();
+  if (state.view === 'resources' && guides) fillSeasons();
+  const sortBox = document.getElementById('memberSort'), artBox = document.getElementById('artDisplay');
+  if (sortBox) sortBox.value = state.sort;
+  if (artBox) artBox.value = state.display;
+  document.title = title();
+}
+
+// ---------- pop-ups ----------
+// A person by ID: the alliance on screen first, then the main alliance (artwork), then the rest.
+function person(k) { for (const c of [cur(), M, ...ctxList]) { if (!c) continue; const f = c.P.find(p => id(p) === k); if (f) return f; } return null; }
+// Opening a pop-up adds a step to Back; moving inside one (next page, member to artwork) replaces it.
+// mode null: the address already says it (first load, Back or Forward), so nothing is written.
+function openDialog(o, label, html, mode) {
+  const wasOpen = dlg.open && !!open;
+  open = o;
+  document.getElementById('dialogLabel').textContent = label;
+  db.innerHTML = html;
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0; db.scrollTop = 0;
+  if (mode !== null) writeUrl(wasOpen ? 'replace' : 'push');
+  else document.title = title();
+}
+dlg.addEventListener('close', () => {
+  if (quietCloses) { quietCloses--; return; }
+  if (!open) return;
+  open = null;
+  // Opened here: step Back to the page under it. Opened from a link: drop it from the address.
+  if (history.state?.pow && history.state.dialog) history.back(); else writeUrl('replace');
+});
+
+function playerStats(p) {
+  const x = CTX[p.ctx] || M, row = (x.roster.members || []).find(m => m.uid === p.uid), profile = row && row.profile;
+  if (!row) return '';
+  const points = (x.growth.days || []).map(d => ({ date: d.collectedAt, m: d.members.find(m => m.uid === p.uid) })).filter(x => x.m && Number.isFinite(x.m.power));
+  const current = points.at(-1), previous = points.at(-2), diff = v => v > 0 ? '+' + num(v) : num(v);
+  const boards = POWTracker.playerBoards(rankingDoc, p.uid, x.a.server, heroNames);
+  let html = boards.length ? '<h3>State rankings</h3><div class="growth-history">' + boards.map(r => `<div><span>${esc(r.label)}<small>${r.at ? 'Read ' + esc(when(r.at)) : ''}${r.failed ? ' · latest read failed; previous result shown' : ''}</small></span><strong>${esc(r.text)}</strong></div>`).join('') + '</div><p class="small muted">Captured boards only, not every player. Strongest hero is one observed hero, not a squad or full roster.</p>' : '';
+  html += '<h3>Power growth</h3>';
+  if (previous) {
+    html += `<p><strong>${diff(current.m.power - previous.m.power)}</strong> since ${esc(new Date(previous.date).toLocaleDateString())}</p><div class="growth-history">${points.slice(-30).map(x => `<div><span>${esc(new Date(x.date).toLocaleDateString())}</span><strong>${num(x.m.power)}</strong></div>`).join('')}</div>`;
+    if (Number.isFinite(current.m.kills) && Number.isFinite(previous.m.kills)) html += `<p class="small muted">Kills change: ${diff(current.m.kills - previous.m.kills)} over the same days.</p>`;
+  } else html += '<p class="small muted">Baseline saved. Growth appears after a second daily snapshot; no change is guessed from a single reading.</p>';
+  if (profile) {
+    html += `<h3>Power breakdown</h3><p class="small muted">Profile read ${esc(when(profile.collectedAt))}. Profiles rotate separately from daily roster updates.</p><div class="growth-history">${Object.entries(profile.powerBreakdown || {}).filter(([, v]) => Number.isFinite(v)).map(([k, v]) => `<div><span>${esc(k[0].toUpperCase() + k.slice(1))}</span><strong>${num(v)}</strong></div>`).join('')}</div>`;
+    if (Number.isFinite(profile.maxPower)) html += `<p class="small muted">Recorded peak power: ${num(profile.maxPower)}</p>`;
+    html += '<h3>Profile details</h3><div class="growth-history">' + POWTracker.profileFields(profile).map(([label, value]) => `<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('') + '</div>';
+    const extra = profile.extra || {}, known = v => Number.isFinite(v) && v >= 0;
+    const fields = [['Battles won', extra.battleWin], ['Battles lost', extra.battleLose], ['Troops lost', extra.armyDead], ['Scouts', extra.scoutCount], ['King wins', extra.kingWinNum], ['Likes', extra.likecount], ['Gift level', extra.giftLevel], ['Career level', extra.careerLv], ['Migration power', extra.migratePower]].filter(([, v]) => known(v));
+    if (fields.length) html += `<h3>Recorded player statistics</h3><p class="small muted">Lifetime counters from the profile read above.</p><div class="growth-history">${fields.map(([label, value]) => `<div><span>${esc(label)}</span><strong>${full(value)}</strong></div>`).join('')}</div>`;
+    if (known(extra.battleWin) && known(extra.battleLose) && extra.battleWin + extra.battleLose > 0) html += `<p class="small muted">Recorded battle win rate: ${(100 * extra.battleWin / (extra.battleWin + extra.battleLose)).toFixed(1)}%</p>`;
+  }
+  return html;
+}
+function member(k, mode) {
+  const p = person(k);
+  if (!p) return false;
+  const x = CTX[p.ctx] || M;
+  openDialog({ kind: 'member', key: id(p) }, 'MEMBER DETAILS', `<div class="profile-title">${p.bd ? image(p.bd, '') : ''}<div><h2>${esc(p.name)}</h2><p>${p.status === 'current' ? 'Current ' + esc(x.a.label) + ' member · R' + p.m.r : esc(p.status) + ' artwork'}${p.renamed ? ' · artwork kept through name changes' : ''}</p></div></div>${p.m ? `<div class="detail-grid"><div><b>${num(p.m.p)}</b><span>Power</span></div><div><b>${num(p.m.k)}</b><span>Kills</span></div><div><b>${p.m.hq ?? '—'}</b><span>HQ level</span></div></div><p class="small muted">${esc(x.freshness)}</p>` : ''}${playerStats(p)}<div class="detail-art">${!x.a.artwork && !p.ch && !p.bd ? '<div class="empty small">Character and badge coming later</div>' : ['ch', 'bd'].map(t => p[t] ? `<button data-artdetail="${esc(id(p))}|${t}">${image(p[t], p.name)}Open ${t === 'ch' ? 'character' : 'badge'} →</button>` : `<div class="empty small">${t === 'ch' ? 'Character' : 'Badge'} needed</div>`).join('')}</div>`, mode);
+  return true;
+}
+function artdetail(k, t, mode) {
+  const p = person(k);
+  if (!p || !p[t]) return false;
+  const other = t === 'ch' ? 'bd' : 'ch';
+  openDialog({ kind: 'art', key: id(p), t }, t === 'ch' ? 'CHARACTER ORIGINAL' : 'BADGE ORIGINAL', `${image(p[t], p.name + ' artwork', 'full-art', false)}<h2>${esc(p.name)}</h2><p class="small muted">${p.status === 'current' ? 'Current ' + esc((CTX[p.ctx] || M).a.label) + ' member' : 'Preserved artwork'} · original artwork</p><div class="row">${p.uid ? btn('Member details', 'member', id(p), 'btn primary') : ''}${p[other] ? btn('See ' + (t === 'ch' ? 'badge' : 'character'), 'artdetail', id(p) + '|' + other, 'btn') : ''}<a class="btn quiet" href="${esc(asset(p[t]))}" target="_blank" rel="noopener">Full size ↗</a></div>`, mode);
+  return true;
+}
+// Warbook reader: swipe or use the arrow keys to turn pages; Full size opens the page image to zoom in.
+function guide(seasonId, i, mode) {
+  const s = (guides?.seasons || []).find(x => x.id === seasonId && x.book?.pages?.length);
+  if (!s) return false;
+  const pages = s.book.pages, last = pages.length - 1;
+  i = Math.max(0, Math.min(last, i));
+  if (open?.kind === 'page' && open.season === s.id && open.i === i && dlg.open) return true;
+  const p = pages[i];
+  openDialog({ kind: 'page', season: s.id, i }, 'WARBOOK · PAGE ' + (i + 1) + ' / ' + pages.length,
+    `<div class="row spread reader-nav">${btn('← Previous', 'guide', s.id + '|' + (i - 1), 'btn quiet')}<a class="btn quiet" href="${esc(asset(p.image))}" target="_blank" rel="noopener">Full size ↗</a>${btn('Next →', 'guide', s.id + '|' + (i + 1), 'btn quiet')}</div><div class="reader-page" data-reader="${esc(s.id)}|${i}">${image(p.image, p.title, 'guide-page', false)}</div><h3>${esc(p.title)}</h3><p class="small muted">${esc(p.chapter)} · swipe or use the arrow keys to turn pages</p><select id="chapterSelect" data-season="${esc(s.id)}" aria-label="Jump to warbook page">${pages.map((q, j) => `<option value="${j}" ${j === i ? 'selected' : ''}>${j + 1}. ${esc(q.title)}</option>`).join('')}</select>`, mode);
+  db.querySelector('[data-guide$="|' + (i - 1) + '"]').disabled = i === 0;
+  db.querySelector('[data-guide$="|' + (i + 1) + '"]').disabled = i === last;
+  return true;
+}
+function submit() { go('community'); page.hidden = true; AllianceSubmit.show(); window.scrollTo(0, 0); }
+
+// ---------- reading an address (first load, Back and Forward) ----------
+function applyRoute(r, first) {
+  const alliance = CTX[r.alliance] ? r.alliance : MAIN.key;
+  const pageChanged = first || r.view !== state.view || (r.view === 'members' && (alliance !== state.alliance || r.tab !== state.tab)) || (r.view === 'community' && r.community !== state.community);
+  if (alliance !== state.alliance) { state.query = ''; state.role = 'all'; }
+  Object.assign(state, { view: r.view, alliance, tab: r.tab, community: r.community });
+  if (first) { state.art = r.art; if (r.filter) state.filter = r.filter; }
+  if (pageChanged) { AllianceSubmit.hide(); page.hidden = false; nav(); render(); }
+  const want = Route.dialogOf(r);
+  let shown = false;
+  if (want === 'member') shown = member(r.player, null);
+  else if (want === 'art') {
+    const p = [M, ...ctxList].filter(Boolean).flatMap(c => c.P).find(p => p.slug === r.artwork);
+    if (p) shown = state.view === 'artwork' && p[r.art] ? artdetail(id(p), r.art, null) : member(id(p), null);
+  } else if (want === 'page') shown = guide(r.season, r.page - 1, null);
+  if (!shown) dropDialog();
+  document.title = title();
+  return want && !shown; // the address named something that is no longer there
+}
+window.addEventListener('popstate', e => {
+  const r = Route.parse(location.search, routeOpts);
+  applyRoute(r, false);
+  if (!Route.dialogOf(r) && Number.isFinite(e.state?.y)) requestAnimationFrame(() => window.scrollTo(0, e.state.y));
+});
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+// ---------- events ----------
+let touch = null;
+dlg.addEventListener('touchstart', e => { const r = e.target.closest('[data-reader]'); touch = r && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+dlg.addEventListener('touchend', e => {
+  if (!touch || !e.changedTouches.length || open?.kind !== 'page') return;
+  const dx = e.changedTouches[0].clientX - touch.x, dy = e.changedTouches[0].clientY - touch.y;
+  touch = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) guide(open.season, open.i + (dx < 0 ? 1 : -1));
+}, { passive: true });
+document.addEventListener('keydown', e => {
+  if (!dlg.open || open?.kind !== 'page' || e.target.closest?.('select,input,textarea')) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); guide(open.season, open.i + 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); guide(open.season, open.i - 1); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-submit],button[data-retry]');
+  if (!b) return;
+  const a = b.dataset;
+  if (a.retry !== undefined) location.reload();
+  else if (a.go) go(a.go);
+  else if (a.alliance || a.alliancego) { const k = a.alliance || a.alliancego; if (CTX[k]) go('members', { alliance: k, query: '', role: 'all', tab: a.alliancego ? 'roster' : state.tab }); }
+  else if (a.tab) go('members', { tab: a.tab });
+  else if (a.member) member(a.member);
+  else if (a.openart) {
+    // From the member list: open the artwork on the Artwork page, ready to browse around it.
+    const [k, t] = a.openart.split('|'), p = person(k);
+    if (!p) return;
+    if (p.ctx !== MAIN.key) { artdetail(k, t); return; }
+    go('artwork', { art: t, artQuery: p.name, filter: p.status === 'current' ? 'current' : p.status, display: 'grid' });
+    artdetail(k, t);
+  }
+  else if (a.artdetail) { const [k, t] = a.artdetail.split('|'); artdetail(k, t); }
+  else if (a.role) { state.role = a.role; render(); }
+  else if (a.filter) { state.filter = a.filter; state.showIndex = 0; render(); }
+  else if (a.arttype) { state.art = a.arttype; state.showIndex = 0; render(); writeUrl('replace'); }
+  else if (a.step) { const n = artList().length; state.showIndex = (state.showIndex + Number(a.step) + n) % n; document.getElementById('artResults').innerHTML = artResults(); }
+  else if (a.guide !== undefined) { const [s, i] = a.guide.split('|'); guide(s, Number(i)); }
+  else if (a.community) go('community', { community: a.community });
+  else if (a.submit !== undefined) submit();
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'memberSearch') { state.query = e.target.value; document.getElementById('memberResults').innerHTML = memberRows(); }
+  if (e.target.id === 'artSearch') { state.artQuery = e.target.value; state.showIndex = 0; document.getElementById('artResults').innerHTML = artResults(); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'memberSort') { state.sort = e.target.value; document.getElementById('memberResults').innerHTML = memberRows(); }
+  if (e.target.id === 'artDisplay') { state.display = e.target.value; state.showIndex = 0; document.getElementById('artResults').innerHTML = artResults(); }
+  if (e.target.id === 'chapterSelect') guide(e.target.dataset.season, Number(e.target.value));
+});
+document.addEventListener('submit', e => { if (e.target.id === 'findForm') { e.preventDefault(); go('members', { query: document.getElementById('hqSearch').value, tab: 'roster', alliance: MAIN.key }); } });
+dlg.querySelector('.close').onclick = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+document.addEventListener('error', e => { if (e.target.tagName === 'IMG') { e.target.classList.add('photo-error'); e.target.alt = 'Image temporarily unavailable'; } }, true);
+
+// ---------- start ----------
+const first = Route.parse(location.search, routeOpts);
+const missing = applyRoute(first, true);
+// Tidy the address (old names, a pop-up that no longer exists) without adding a step.
+history.replaceState({ pow: 1, dialog: false, y: 0 }, '', Route.build(routeNow(), routeOpts));
+if (missing || first.canonical) document.title = title();
+if (first.submit) { page.hidden = true; AllianceSubmit.show(); }
+})().catch(error => { document.getElementById('page').innerHTML = '<section class="panel"><h3>POW could not load right now.</h3><p>Check your connection and refresh to try again.</p></section>'; console.error(error); });

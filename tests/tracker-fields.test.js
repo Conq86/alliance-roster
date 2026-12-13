@@ -6,9 +6,10 @@ assert.equal(fields['VIP level'],'Hidden in game');assert.equal(fields['VIP hidd
 assert.equal(fields['Player level'],undefined);
 // Last seen can't be read reliably, so it is not listed at all.
 assert.equal(fields['Last seen'],undefined);
-assert.equal(fields['ApocaAid expiry'],'Active until Dec 30, 2026');
-assert.equal(Object.fromEntries(T.profileFields({collectedAt:'2027-01-05T00:00:00Z',extra:{monthCardEndTime:1798596000}}))['ApocaAid expiry'],'Ended Dec 30, 2026 (before the profile read)');
-assert.equal(Object.fromEntries(T.profileFields({}))['ApocaAid expiry'],'Unknown');
+// The paid pass end date is private and never listed, even when an old read still holds it.
+assert.equal(fields['ApocaAid expiry'],undefined);
+assert.ok(!JSON.stringify(T.profileFields({apocaAidExpiresAt:'2026-12-30T00:00:00Z',extra:{monthCardEndTime:1798596000}})).includes('2026'));
+assert.equal(Object.fromEntries(T.profileFields({vipHidden:true,vip:12}))['VIP level'],'Hidden in game');
 assert.equal(Object.fromEntries(T.profileFields({vipHidden:false,vip:0}))['VIP level'],'0');
 const b={receivedAt:'2026-12-11T07:00:00Z',data:{server:713,coverage:'top-150',serverRanking:[{uid:'1',rank:2,level:35}]}};
 const ranks=T.playerBoards({boards:{'server713-hq':b}},'1',713);
@@ -27,4 +28,4 @@ assert.equal(T.playerBoards({boards:{'server713-strongest-hero':hb}},'1',713)[0]
 // The hero name list must match the planner's hero table, so a new hero shows up by name.
 const combat=require('../data/planner/combat.json'),names=require('../data/hero-names.json').heroes;
 assert.deepEqual(names,Object.fromEntries(combat.heroes.map(h=>[String(h.id),h.name])));
-console.log('Tracker fields: profile fallback, hidden/unknown values, unread boards left out, board scope/timestamps and alliance territory passed');
+console.log('Tracker fields: profile fallback, hidden/unknown values, private pass date left out, unread boards left out, board scope/timestamps and alliance territory passed');

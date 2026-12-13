@@ -3,7 +3,7 @@
 // Artwork, badges, music and video are never stored here (they are large and change rarely).
 // Planner progress is not in this cache; it lives in the browser's own storage.
 'use strict';
-var CACHE = 'pow713-app-v1';
+var CACHE = 'pow713-app-v2';
 var LIMIT = 150;
 
 self.addEventListener('install', function () { self.skipWaiting(); });

@@ -3,22 +3,14 @@
   const known=v=>Number.isFinite(v)&&v>=0;
   const BOARDS=[['power','Power','power'],['kills','Kills','armyKill'],['hq','HQ level','level'],
     ['hero-power','Total hero power','power'],['strongest-hero','Strongest hero','power']];
+  // The paid pass end date is left out on purpose: members agreed it is private. A VIP level the
+  // player hides in game is never shown, even where an older read still holds the number.
   function profileFields(p){
     if(!p)return [];
     const e=p.extra||{}, hidden=p.vipHidden??(e.notShowVip===1?true:e.notShowVip===0?false:null);
     const nation=p.nation??e.countryflag;
-    const raw=p.apocaAidEndTimeRaw??e.monthCardEndTime;
-    const expires=p.apocaAidExpiresAt||(Number.isFinite(raw)&&raw>0?new Date(raw<1e12?raw*1000:raw).toISOString():null);
     return [['Nation / selected flag',nation||'Unknown'],['VIP level',hidden===true?'Hidden in game':known(p.vip)?String(p.vip):'Unknown'],
-      ['VIP hidden',hidden===null?'Unknown':hidden?'Yes':'No'],
-      ['ApocaAid expiry',expires?passText(expires,p.collectedAt):((raw===0||raw===-1)?'Not active at profile read':'Unknown')]];
-  }
-  // The pass end as a date people read, judged against when the profile was read, not today.
-  function passText(iso,readAt){
-    const end=new Date(iso);if(isNaN(end))return 'Unknown';
-    const day=end.toLocaleDateString('en',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'});
-    const at=readAt?new Date(readAt):null;
-    return at&&!isNaN(at)&&end<at?`Ended ${day} (before the profile read)`:`Active until ${day}`;
+      ['VIP hidden',hidden===null?'Unknown':hidden?'Yes':'No']];
   }
   // Only boards the collector actually read for this server are listed; a board with no data is left out.
   function playerBoards(doc,uid,server,heroNames){

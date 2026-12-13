@@ -50,13 +50,16 @@ PROFILE_FIELDS = {
     "vip": ("vipLevel", "vip"),
     "vipHidden": ("notShowVip",),
     "nation": ("countryflag",),
-    "monthCardEndTime": ("monthCardEndTime",),
     "homeServer": ("serverId",),
     "created": ("createTime",),
     "allianceRank": ("rank",),
 }
 
 _SCALARS = (str, int, float, bool)
+
+# Sent by the game (in the member list and in profiles) but never stored or published: members
+# agreed these stay private. monthCardEndTime is when a player's paid pass (ApocaAid) ends.
+PRIVATE_FIELDS = ("monthCardEndTime",)
 
 
 def pick(raw: Dict[str, Any], names: Iterable[str]) -> Any:
@@ -213,12 +216,13 @@ def normalize_member(raw: Dict[str, Any], server: int) -> Dict[str, Any]:
         "currentServer": current,
         "migrated": (home != server) if home else None,
         "profile": None,
-        "extra": _extra(raw, _used(MEMBER_FIELDS) + list(PRESENCE_FIELDS)),
+        "extra": _extra(raw, _used(MEMBER_FIELDS) + list(PRESENCE_FIELDS) + list(PRIVATE_FIELDS)),
     }
 
 
 def normalize_profile(raw: Dict[str, Any], received_at: str) -> Dict[str, Any]:
     f = {key: pick(raw, names) for key, names in PROFILE_FIELDS.items()}
+    hidden = as_bool(as_int(f["vipHidden"])) if not isinstance(f["vipHidden"], bool) else f["vipHidden"]
     return {
         "collectedAt": received_at,
         "name": f["name"] if isinstance(f["name"], str) else None,
@@ -234,15 +238,30 @@ def normalize_profile(raw: Dict[str, Any], received_at: str) -> Dict[str, Any]:
         },
         "kills": as_int(f["kills"]),
         "hq": as_int(f["hq"]),
-        "vip": as_int(f["vip"]),
-        "vipHidden": as_bool(as_int(f["vipHidden"])) if not isinstance(f["vipHidden"], bool) else f["vipHidden"],
+        # A VIP level the player hides in game is not published.
+        "vip": None if hidden else as_int(f["vip"]),
+        "vipHidden": hidden,
         "nation": f["nation"] if isinstance(f["nation"], str) else None,
-        "apocaAidExpiresAt": epoch_to_iso(f["monthCardEndTime"]),
-        "apocaAidEndTimeRaw": as_int(f["monthCardEndTime"]),
         "homeServer": as_int(f["homeServer"]),
         "accountCreatedAt": epoch_to_iso(f["created"]),
-        "extra": _extra(raw, _used(PROFILE_FIELDS)),
+        "extra": _extra(raw, _used(PROFILE_FIELDS) + list(PRIVATE_FIELDS)),
     }
+
+
+def private_scrubbed(profile: Dict[str, Any]) -> Dict[str, Any]:
+    """A stored profile with the private fields taken out. Profiles are carried forward between
+    reads, so ones saved before a field became private are cleaned here as they pass through."""
+    out = dict(profile)
+    for key in ("apocaAidExpiresAt", "apocaAidEndTimeRaw"):
+        out.pop(key, None)
+    extra = out.get("extra")
+    if isinstance(extra, dict):
+        out["extra"] = {k: v for k, v in extra.items() if k not in PRIVATE_FIELDS}
+        if "vipHidden" not in out and extra.get("notShowVip") in (0, 1):
+            out["vipHidden"] = extra["notShowVip"] == 1
+    if out.get("vipHidden") is True:
+        out["vip"] = None
+    return out
 
 
 def merge_profile(member: Dict[str, Any], profile: Dict[str, Any], server: int) -> None:
@@ -309,7 +328,7 @@ def build_snapshot(collection: "Any", cfg: Dict[str, Any], version: str,
         if prof is None:
             old = stored.get(member["uid"])
             if old is not None:
-                merge_profile(member, old, server)
+                merge_profile(member, private_scrubbed(old), server)
                 carried += 1
             continue
         profile = normalize_profile(prof.data if isinstance(prof.data, dict) else {}, iso(prof.received_at))

@@ -195,8 +195,6 @@
 
   function header() {
     if (!active) return;
-    $('gallerySubtitle').textContent = 'SUBMIT · MEMBER SUBMISSIONS';
-    $('galleryArtNote').textContent = 'Reviewed by the owner before anything goes public';
     document.title = 'Submit | POW 713';
   }
   window.AllianceSubmit = {

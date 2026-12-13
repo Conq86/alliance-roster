@@ -306,8 +306,8 @@
   // The alliances the site shows (data/alliances.json, written by the collector from its config).
   // Each entry: key, label, tag, server, dir (its roster folder), main, artwork. Without the file,
   // the site falls back to the main alliance alone at its original folder.
-  var FALLBACK_INDEX = [{ key: 'p0w', label: 'POW', tag: 'P0W', server: 713, dir: 'data/roster', main: true, artwork: true }];
-  var KEY = /^[a-z0-9][a-z0-9_-]*$/, DIR = /^data(\/[a-z0-9_-]+)+$/;
+  var FALLBACK_INDEX = [{ key: 'p0w', label: 'POW', tag: 'P0W', server: 713, dir: 'data/roster', main: true, artwork: true, tech: null }];
+  var KEY = /^[a-z0-9][a-z0-9_-]*$/, DIR = /^data(\/[a-z0-9_-]+)+$/, TECH = /^data\/alliance-tech-[a-z0-9_-]+\.json$/;
   function readIndex(doc) {
     var list = doc && doc.schema === 1 && Array.isArray(doc.alliances) ? doc.alliances.filter(function (a) {
       return a && typeof a.key === 'string' && KEY.test(a.key) && typeof a.dir === 'string' && DIR.test(a.dir) &&
@@ -316,8 +316,10 @@
     if (!list.length) return FALLBACK_INDEX.slice();
     var main = list.filter(function (a) { return a.main; })[0] || list[0];
     return [main].concat(list.filter(function (a) { return a !== main; })).map(function (a, i) {
+      // tech: the alliance's tech file, listed by the collector only once one was read.
+      var tech = typeof a.tech === 'string' && TECH.test(a.tech) ? a.tech : null;
       return { key: a.key, label: a.label, tag: typeof a.tag === 'string' ? a.tag : '', server: a.server,
-               dir: a.dir, main: i === 0, artwork: !!a.artwork };
+               dir: a.dir, main: i === 0, artwork: !!a.artwork, tech: tech };
     });
   }
   api.readIndex = readIndex;
