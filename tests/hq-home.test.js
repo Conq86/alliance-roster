@@ -56,11 +56,11 @@ test('on medium screens the last four pages step into Menu, which is lit while o
 test('every place in the phone menu can be reached from the top bar too', () => {
   const css = read('headquarters.css');
   // Medium screens keep Get the app and only hide the extra links, never Menu.
-  const medium = css.slice(css.indexOf('@container (min-width:701px) and (max-width:1180px)'));
-  const block = medium.slice(0, medium.indexOf('\n}'));
-  assert.doesNotMatch(block, /\.get-app\{display:none/);
-  assert.doesNotMatch(block, /top-menu\{display:none/);
-  assert.match(block, /\.top-extra\{display:none\}/);
+  const blocks = [...css.matchAll(/@container \(min-width:701px\)[^{]*\{([\s\S]*?)\n\}/g)].map(m => m[1]);
+  assert.ok(blocks.length >= 2);
+  for (const b of blocks) { assert.doesNotMatch(b, /\.get-app\{display:none/); assert.doesNotMatch(b, /top-menu\{display:none/); }
+  assert.ok(blocks.some(b => /\.top-extra\{display:none\}/.test(b)));
+  assert.doesNotMatch(css, /\.top-menu\{display:none/);
 });
 
 test('HQ opens with the rose and code, then the alliance line, today, Canyon Clash, Planner and Members', () => {

@@ -384,13 +384,21 @@ audio,video{max-width:100%}
   .topbar{gap:12px;padding:0 20px}
   .desktop-nav{gap:0}
   .desktop-nav button{padding:0 9px;font-size:13px}
-  /* Short of room: Events, Artwork, Resources and Community step back into Menu (lit while on one of them).
-     Get the app stays, so tablets and small laptops can still install. */
+  .get-app{margin-left:0;padding:7px 12px;font-size:13px}
+}
+/* ---------- tablets and laptops (701 to 1399px): every page name doesn't fit ----------
+   Events, Artwork, Resources and Community step back into Menu (lit while on one of them). Menu and
+   Get the app stay at every width, so an iPad or a small laptop reaches everything the phone's Menu has. */
+@container (min-width:701px) and (max-width:1399px){
   .desktop-nav .top-extra{display:none}
   .desktop-nav .top-menu[data-extra-on]{border-color:#5d7a3f;background:#a4dc5818;color:#c3eb95}
-  .get-app{margin-left:0;padding:7px 12px;font-size:13px}
   .find-btn span{display:none}
   .find-btn{padding:0;width:44px;justify-content:center}
+}
+/* Wide: every page by name, then Menu, Get the app and Search, a little tighter so it all fits. */
+@container (min-width:1400px){
+  .topbar{gap:20px}
+  .desktop-nav button{padding:0 12px}
 }
 @container (min-width:701px) and (max-width:960px){
   .brand span{display:none}
