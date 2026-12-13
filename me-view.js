@@ -69,7 +69,7 @@
 
   // The linked player's page.
   // o: { me, player: { name, label, rank, power, kills, hq, readAt }, badge: html from the page, standing, sinceDay, peers, boards: [{ label, text }],
-  //      canyon: html | '', closest: uid | null, copied }
+  //      canyon: html | '', details: the member pop-up can open, closest: uid | null, copied }
   function pageHtml(o = {}) {
     const p = o.player || {}, st = o.standing || {}, me = o.me || {};
     const place = st.place ? `#${st.place} of ${st.of}` : '—';
@@ -91,7 +91,7 @@
       + `<section class="panel me-tools"><h3>Your planner</h3><p>Your planner starts from your HQ level in the daily read and offers the newer level when the game shows one.</p><button class="btn primary" data-go="planner">Open my planner →</button></section>`
       + `<section class="panel me-tools"><h3>Gift codes</h3><p>The gift center asks for your player ID.</p><p class="me-id"><code>${esc(me.uid)}</code><button class="btn" data-me="copy">${o.copied ? 'Copied ✓' : 'Copy my player ID'}</button></p>`
       + `<div class="row"><a class="btn" href="${GIFT_CENTER}" target="_blank" rel="noopener">Gift center ↗</a><button class="btn quiet" data-events="codes">This week’s codes →</button></div></section>`
-      + `<div class="row me-foot"><button class="btn" data-member="${esc(me.uid)}">All my details</button>${o.closest ? `<button class="btn" data-compare="${esc(me.uid)}|${esc(o.closest)}">Compare me with a member</button>` : ''}`
+      + `<div class="row me-foot">${o.details ? `<button class="btn" data-member="${esc(me.uid)}">All my details</button>` : ''}${o.closest ? `<button class="btn" data-compare="${esc(me.uid)}|${esc(o.closest)}">Compare me with a member</button>` : ''}`
       + `<button class="btn quiet" data-me="change">Change player</button><button class="btn quiet" data-me="unlink">Unlink this device</button></div>`;
   }
 

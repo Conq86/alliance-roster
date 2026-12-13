@@ -50,7 +50,7 @@ test('the linked page: numbers, place, progress, where you are behind, planner, 
   const row = roster.members.find(m => m.uid === SHAWN);
   const st = Me.standing(SHAWN, roster.members, growth.days), pe = Me.peers(SHAWN, roster.members);
   const html = V.pageHtml({ me: { uid: SHAWN, name: 'Conq86', alliance: 'p0w' }, player: { name: row.name, label: 'POW', rank: row.allianceRank, power: row.power, kills: row.kills, hq: row.hq, readAt: 'Dec 12' },
-    standing: st, sinceDay: 'Dec 11', peers: pe, boards: [{ label: 'Power', text: '#40 on server 713' }], closest: '1601671101000713' });
+    standing: st, sinceDay: 'Dec 11', peers: pe, boards: [{ label: 'Power', text: '#40 on server 713' }], details: true, closest: '1601671101000713' });
   const t = text(html);
   assert.match(t, /My Player Conq86 POW · R3 · HQ 32 · read Dec 12/);
   assert.match(t, new RegExp(`#${st.place} of ${st.of} In POW by power`));
@@ -66,6 +66,8 @@ test('the linked page: numbers, place, progress, where you are behind, planner, 
   assert.match(html, /data-me="change"/);
   assert.match(html, /data-me="unlink"/);
   assert.match(V.pageHtml({ me: { uid: SHAWN }, player: {}, copied: true }), /Copied ✓/);
+  // Without the artwork join the member pop-up can't open, so the page offers no button that does nothing.
+  assert.doesNotMatch(V.pageHtml({ me: { uid: SHAWN }, player: {} }), /data-member=|data-compare=/);
 });
 
 test('where you are behind names the biggest gap, or says you are even, and waits for data', () => {

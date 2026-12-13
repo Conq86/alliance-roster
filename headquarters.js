@@ -418,7 +418,7 @@ function myPlayer() {
   return MeView.pageHtml({ me, badge: p ? badge(p) : '', standing: st, sinceDay: day(st.since), peers: pe, copied: state.meCopied,
     player: { name: found.name, label: x.a.label, rank: found.rank, power: found.power, kills: found.kills, hq: found.hq, readAt: day(x.roster.collectedAt) },
     boards: POWTracker.playerBoards(rankingDoc, found.uid, x.a.server, heroNames).map(b => ({ label: b.label, text: b.text })),
-    closest: near ? near.uid : null });
+    details: !!p, closest: near ? near.uid : null });
 }
 // Linking, changing and unlinking happen here or in the planner; either way every page redraws.
 // The planner, Canyon Clash and Events draw themselves and read the link on their own, so only the pages
