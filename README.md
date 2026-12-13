@@ -3,7 +3,7 @@
 Alliance character roster: full-body character art for all ~100 members, plus the showcase page and the members' Music & Videos hub.
 
 ## Layout
-- `index.html` loads one app shell (`headquarters.js` + `headquarters.css`) with five pages in the bottom bar: **HQ**, **Members**, **Artwork**, **Resources** and **Community**. Members has **Members**, **Rankings** and **Cities** tabs and a POW / POWX switch. Resources holds the season guides, the warbook reader, the POW Planner and the Last Z Tools card. Community holds Music & Videos, Fan Art and Submit.
+- `index.html` loads one app shell (`headquarters.js` + `headquarters.css`) with five pages in the bottom bar: **HQ**, **Members**, **Artwork**, **Resources** and **Community**. Members has **Members**, **Rankings**, **Growth**, **History** and **Cities** tabs and a POW / POWX switch; every tab works the same for both alliances. Resources holds the season guides, the warbook reader, the POW Planner and the Last Z Tools card. Community holds Music & Videos, Fan Art and Submit.
 - `hq-route.js` (`window.POWRoute`): reads and writes the page address, so every page, tab, member, artwork and warbook page has its own link and the phone's Back button steps back through them (see Addresses).
 - `guide-render.js` (`window.POWGuides`): builds season guide sections, graphics and sources from `guides.json` as plain text elements.
 - `directory.js` and `data/artwork/links.json`: the shared player directory. It joins the live member list with the artwork in `characters/` and `badges/` by stable player ID (see Player directory and artwork progress).
@@ -16,7 +16,7 @@ Alliance character roster: full-body character art for all ~100 members, plus th
 ## Addresses
 Every view is an ordinary link that works when copied, and the browser's Back button returns to the last page, tab or pop-up:
 - Pages: `?view=hq`, `?view=members`, `?view=artwork`, `?view=resources`, `?view=community`, `?view=planner`.
-- Members: `&tab=rankings` or `&tab=cities`, `&alliance=p0wx`, `&player=<id>` opens that member.
+- Members: `&tab=rankings` (with `&board=kills`, `hq`, `hero-power`, `strongest-hero`, `alliance-power` or `alliance-kills`), `&tab=growth`, `&tab=history` or `&tab=cities`, `&alliance=p0wx`, `&player=<id>` opens that member, and `&player=<id>&compare=<id>` puts two members side by side.
 - Artwork: `&type=bd` for badges, `&art=<slug>` opens one piece.
 - Resources: `&season=s3` and `&page=N` open the warbook at that page (arrow keys and swipes turn pages).
 - Community: `&community=fanart`.
@@ -147,13 +147,21 @@ Optional season `graphic`: `{ id, heading, src, alt, sections }`, with a guide i
 ## Phone and desktop layout
 The page scrolls as one page. The top bar stays at the top and the five-item bottom bar stays at the bottom on every screen size. At 700px and below the top bar is 60px tall, pop-ups open full screen, and buttons, chips and switches are at least 44px tall. No text is smaller than 12px.
 
+## Rankings, growth, history and compare
+All from files the daily read already saves; none adds a game request.
+- **Rankings** shows all seven server boards the collector reads (power, kills, HQ level, hero power, strongest hero, alliance power, alliance kills), with the alliance's own rows highlighted and a line saying where it stands.
+- **Growth** compares the latest read with the one a week earlier (or the first saved day until a week exists): alliance power, a day-by-day chart once three days are saved, the top 10 gainers and the 5 biggest drops. Members who joined in between are left out of the lists, and nothing is shown from a single day.
+- **History** lists who joined, left or changed name, from `membership.json`, which the collector rebuilds from every saved day (so older days count too), plus the 10 newest members by the join date the game records.
+- **Compare**: a member's details have *Compare with another member*, which starts with the member closest in power. It shows power, kills, HQ, power change and, when both have a profile read, where the power comes from (buildings, research, army, heroes, vehicle). Either side can be any member of POW or POWX.
+- **Planner start**: a planner with no HQ level offers *Start from your game profile*. Picking your name fills HQ from the daily read and remembers who you are; it then asks for your Laboratory level, which the read can't see and which opens the research trees. When a later read shows a higher HQ, the planner offers to update it. The link is kept in backups.
+
 ## Live Roster
 The **Members** page (`?view=members`) shows P0W's current member list as read from the game: name (with the member's badge), rank, power and, where the game gave them, kills and HQ level. It reads `data/roster/latest.json` and `data/roster/status.json`, which the collector in `collector/` writes and pushes once a day (see `collector/README.md`). Nothing here is typed by hand.
 
 - **"Read from the game"** is when the collector got the list, not when anyone last logged in.
 - **No online status.** The game's member list marked all 98 members `online: true` with no offline time on 2026-12-11, read by a separate observer account. That says nothing reliable about who is online or last active, so the collector stores activity as `unknown` (keeping the raw values under `presenceRaw` as evidence) and the site shows a short note instead of an Online/Last offline column. Older files' `online`/`lastOfflineAt` values are ignored.
 - A run that fails its checks never replaces `latest.json`. The tab keeps showing the last good list and notes that the latest attempt failed.
-- **Changes since the last check** lists who joined, left or changed name between the last two good lists.
+- **Changes since the last check** lists who joined, left or changed name between the last two good lists; the History tab has every change across the saved days.
 - Members who moved from another server show a "from N" tag.
 - Until the first good run is published, the tab says the roster isn't published yet.
 - `data/roster/history/YYYY-MM-DD.json` keeps one good list per day.

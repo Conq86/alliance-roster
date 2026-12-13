@@ -14,6 +14,7 @@
   let combatData, extras, engine, allianceTechFile = null;
   let mountId = 0, heroData, art, mode = 'progress', faction = '', rosterOnly = false, tableView = false, hideMax = false, zoom = 1, selectedSquad = 0, battleMode = 'field';
   let heroSeen = null;
+  let people = null, pickQuery = '';
   const emptySquads = () => ({field: Array.from({length:4},()=>({slots:Array(5).fill(null),type:'shooters',tier:1})),arena:Array.from({length:4},()=>({slots:Array(5).fill(null),type:'shooters',tier:1})),other:Array.from({length:4},()=>({slots:Array(5).fill(null),type:'shooters',tier:1}))});
   const value = key => mode === 'progress' ? current(key) : target(key);
   const heroKey = (id, field='level') => `h:${id}:${field}`;
@@ -266,6 +267,9 @@
       out.inventory[key] = value;
     }
     out.selected = ids.has(raw.selected) ? raw.selected : out.plans[0].id;
+    const pl = raw.player;
+    if (pl && typeof pl === 'object' && typeof pl.uid === 'string' && /^\d{1,24}$/.test(pl.uid) && typeof pl.name === 'string' && pl.name.length <= 60 && typeof pl.alliance === 'string' && /^[a-z0-9][a-z0-9_-]{0,30}$/.test(pl.alliance))
+      out.player = {uid: pl.uid, name: pl.name, alliance: pl.alliance};
     return out;
   }
   let persistAsked = false;
@@ -818,11 +822,47 @@
     let view=root.querySelector(':scope>[data-view]');const place=view?notePlace(view):null;
     if(!view){root.innerHTML='<div data-view></div>';view=root.firstChild;}
     const tabList=[['research','Research'],['buildings','Buildings'],['heroes','Heroes'],['squads','Squads'],['vehicle','Vehicle'],['seasons','Seasons'],['account','Bonuses'],['plans','Plan totals']];
-    view.innerHTML=`<header class="p-head"><div class="p-brand"><button class="link-button p-backlink" data-go="resources">← Alliance resources</button><h1>Last Z Planner <span>POW 713</span></h1></div><div class="p-head-controls"><div class="p-mode" role="group" aria-label="Editing mode"><button data-mode="progress" aria-pressed="${mode==='progress'}">Progress</button><button data-mode="plan" aria-pressed="${mode==='plan'}">Plan</button></div><label class="p-plan-select"><span>Plan</span><select data-action="select" aria-label="Saved plan">${store.plans.map(p=>`<option value="${esc(p.id)}" ${p.id===plan().id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><button class="p-icon-button" data-action="undo" ${undo?'':'disabled'} aria-label="Undo or redo the last change" title="Undo / redo">↶</button></div></header><div class="p-tabs" role="navigation" aria-label="Planner sections">${tabList.map(([k,label])=>`<button data-section="${k}" aria-pressed="${section===k||(k==='vehicle'&&section==='mods')}">${label}</button>`).join('')}</div><p class="p-modeline ${mode}">${mode==='progress'?'<strong>Progress</strong> Record what you have finished in the game.':'<strong>Plan</strong> Set the levels you want next. Totals show in Plan totals.'}</p><div role="status" aria-live="polite">${message?`<p class="planner-notice">${esc(message)}</p>`:''}${storageProblem?`<p class="planner-notice">${esc(storageProblem)}</p>`:''}${loadNote?`<p class="planner-notice">${esc(loadNote)} ${oldSave?'<button class="link-button" data-action="oldsave">Download the old save</button>':''} <button class="link-button" data-action="dismiss-note">OK</button></p>`:''}</div>${appStrip()}${!['squads','plans','vehicle'].includes(section)?`<div class="p-tools p-search">${`<input aria-label="Search planner" type="search" data-search value="${esc(query)}" placeholder="Search ${section==='mods'?'modifications':section==='account'?'bonuses':section}">${['buildings','mods'].includes(section)?`<label><input type="checkbox" data-hide-max ${hideMax?'checked':''}> Hide maxed</label>`:''}`}</div>`:''}${ribbon()}<section class="planner-main" aria-label="${title(section)}"><div data-rows>${rows()}</div></section><details class="p-footer" data-keep="footer"><summary>Saved plans, backups & data sources</summary><p>Progress is shared across plans. Plan changes stay separate until applied. Saved on this device; export a backup to transfer between desktop and phone.</p><div class="p-tools"><button data-action="new">New plan</button><button data-action="rename">Rename plan</button><button data-action="delete" ${store.plans.length<2?'disabled':''}>Delete plan</button><button data-action="export">Export backup</button><button data-action="import">Import backup</button><input type="file" data-import accept="application/json,.json" aria-label="Import planner backup" hidden></div><p>Independent POW implementation with its own code and design. Research, building and vehicle tables come from <a href="https://lastztools.xd3v3lop3rx.dev/" target="_blank" rel="noopener">Last Z Tools</a> (Wild Hoggs / in-game sources). Hero, combat, season and vehicle-rank numbers and the game artwork were read from the public <a href="https://lastz.stresswar.com/" target="_blank" rel="noopener">StressWar</a> planner. Snapshot ${esc(data.captured_date)}. Sources are listed in data/planner/SOURCES.md.</p><p>Coverage: 21 research trees with unlock gates, buildings, 36 heroes with ranks, skills, outfits and equipment, squad power, vehicle levels with modifier rank, Mia and Super Upgrade, modifications, Tactical Plugins, Moonlit cards, season buildings and mastery, account bonuses and decorations. Squad numbers are power comparisons, not battle predictions. Shop and outfit prices vary, so they are left out of budgets.</p></details>`;
+    view.innerHTML=`<header class="p-head"><div class="p-brand"><button class="link-button p-backlink" data-go="resources">← Alliance resources</button><h1>Last Z Planner <span>POW 713</span></h1></div><div class="p-head-controls"><div class="p-mode" role="group" aria-label="Editing mode"><button data-mode="progress" aria-pressed="${mode==='progress'}">Progress</button><button data-mode="plan" aria-pressed="${mode==='plan'}">Plan</button></div><label class="p-plan-select"><span>Plan</span><select data-action="select" aria-label="Saved plan">${store.plans.map(p=>`<option value="${esc(p.id)}" ${p.id===plan().id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><button class="p-icon-button" data-action="undo" ${undo?'':'disabled'} aria-label="Undo or redo the last change" title="Undo / redo">↶</button></div></header><div class="p-tabs" role="navigation" aria-label="Planner sections">${tabList.map(([k,label])=>`<button data-section="${k}" aria-pressed="${section===k||(k==='vehicle'&&section==='mods')}">${label}</button>`).join('')}</div><p class="p-modeline ${mode}">${mode==='progress'?'<strong>Progress</strong> Record what you have finished in the game.':'<strong>Plan</strong> Set the levels you want next. Totals show in Plan totals.'}</p><div role="status" aria-live="polite">${message?`<p class="planner-notice">${esc(message)}</p>`:''}${storageProblem?`<p class="planner-notice">${esc(storageProblem)}</p>`:''}${loadNote?`<p class="planner-notice">${esc(loadNote)} ${oldSave?'<button class="link-button" data-action="oldsave">Download the old save</button>':''} <button class="link-button" data-action="dismiss-note">OK</button></p>`:''}</div>${appStrip()}${profilePanel()}${!['squads','plans','vehicle'].includes(section)?`<div class="p-tools p-search">${`<input aria-label="Search planner" type="search" data-search value="${esc(query)}" placeholder="Search ${section==='mods'?'modifications':section==='account'?'bonuses':section}">${['buildings','mods'].includes(section)?`<label><input type="checkbox" data-hide-max ${hideMax?'checked':''}> Hide maxed</label>`:''}`}</div>`:''}${ribbon()}<section class="planner-main" aria-label="${title(section)}"><div data-rows>${rows()}</div></section><details class="p-footer" data-keep="footer"><summary>Saved plans, backups & data sources</summary><p>Progress is shared across plans. Plan changes stay separate until applied. Saved on this device; export a backup to transfer between desktop and phone.</p><div class="p-tools"><button data-action="new">New plan</button><button data-action="rename">Rename plan</button><button data-action="delete" ${store.plans.length<2?'disabled':''}>Delete plan</button><button data-action="export">Export backup</button><button data-action="import">Import backup</button><input type="file" data-import accept="application/json,.json" aria-label="Import planner backup" hidden></div><p>Independent POW implementation with its own code and design. Research, building and vehicle tables come from <a href="https://lastztools.xd3v3lop3rx.dev/" target="_blank" rel="noopener">Last Z Tools</a> (Wild Hoggs / in-game sources). Hero, combat, season and vehicle-rank numbers and the game artwork were read from the public <a href="https://lastz.stresswar.com/" target="_blank" rel="noopener">StressWar</a> planner. Snapshot ${esc(data.captured_date)}. Sources are listed in data/planner/SOURCES.md.</p><p>Coverage: 21 research trees with unlock gates, buildings, 36 heroes with ranks, skills, outfits and equipment, squad power, vehicle levels with modifier rank, Mia and Super Upgrade, modifications, Tactical Plugins, Moonlit cards, season buildings and mastery, account bonuses and decorations. Squad numbers are power comparisons, not battle predictions. Shop and outfit prices vary, so they are left out of budgets.</p></details>`;
     if(place)restorePlace(view,place,true);
     const tabs=root.querySelector('.p-tabs'),active=tabs.querySelector('[aria-pressed="true"]');if(active)tabs.scrollLeft=active.offsetLeft-tabs.offsetLeft-(tabs.clientWidth-active.offsetWidth)/2;
     const chain=root.querySelector('[data-mod-chain]'),node=chain?.querySelector('.selected');if(node)chain.scrollLeft=node.offsetLeft-chain.offsetLeft-(chain.clientWidth-node.offsetWidth)/2;
   }
+  /* Start from your game profile. The alliance's daily read has every member's HQ level and nothing else
+     the planner tracks, so picking yourself fills HQ; the Laboratory level, which opens research trees, is
+     asked for next. A linked player is offered the newer HQ when a later read shows one. */
+  const PICK_KEY = 'pow713.profilestart.hidden';
+  function loadPeople(){
+    const dir=window.AllianceDirectory; if(!dir||!dir.alliances||!dir.raw)return Promise.resolve([]);
+    return dir.alliances().then(list=>Promise.all(list.map(a=>dir.raw(a.key).then(r=>{const d=r.roster&&r.roster.data;
+      return d&&Array.isArray(d.members)?d.members.filter(m=>m&&typeof m.uid==='string'&&typeof m.name==='string').map(m=>({uid:m.uid,name:m.name,hq:Number.isInteger(m.hq)?m.hq:null,key:a.key,label:a.label,at:d.collectedAt})):[];}).catch(()=>[])))).then(l=>l.flat()).catch(()=>[]);
+  }
+  const readDay = at => at ? new Date(at).toLocaleDateString('en',{month:'short',day:'numeric'}) : 'latest';
+  function pickResults(){
+    const q=pickQuery.trim().toLowerCase(); if(q.length<2)return '<p class="planner-muted">Type at least 2 letters of your name.</p>';
+    const hits=people.filter(p=>p.name.toLowerCase().includes(q)).slice(0,6);
+    return hits.length?`<div class="p-profile-hits">${hits.map(p=>`<button data-profile-pick="${esc(p.key)}|${esc(p.uid)}"><strong dir="auto">${esc(p.name)}</strong><small>${esc(p.label)} · HQ ${p.hq??'unknown'}</small></button>`).join('')}</div>`:'<p class="planner-muted">No member with that name in the latest read. Names change in game, so try part of it.</p>';
+  }
+  function profilePanel(){
+    if(mode!=='progress'||!people||!people.length)return '';
+    const hq=current('b:headquarters'), me=store.player&&people.find(p=>p.uid===store.player.uid);
+    if(store.player){
+      if(me&&me.hq&&me.hq>hq)return `<div class="p-profile" role="note"><p><strong dir="auto">${esc(me.name)}</strong> is HQ ${me.hq} in the ${esc(readDay(me.at))} read. This planner has HQ ${hq}.</p><div class="p-appstrip-actions"><button class="btn primary" data-action="profile-hq">Update to HQ ${me.hq}</button></div></div>`;
+      if(hq&&!current('b:laboratory')){const lab=byKey.get('b:laboratory');return `<div class="p-profile" role="note"><p><strong>One more number opens your research.</strong> Research trees unlock by Laboratory level, which the daily read can't see. Enter yours from the game.</p><label class="planner-field">Laboratory level<input type="number" inputmode="numeric" min="1" max="${lab?lab.max:40}" step="1" data-level="b:laboratory" value=""></label></div>`;}
+      return '';
+    }
+    let hidden=false; try{hidden=!!localStorage.getItem(PICK_KEY);}catch(_){}
+    if(hq||hidden)return '';
+    return `<div class="p-profile" role="note"><p><strong>Start from your game profile.</strong> Pick your name and your HQ level is filled in from the alliance's daily read. Then add your Laboratory level to open your research trees.</p><input type="search" data-profile-search aria-label="Your name in game" placeholder="Your name in game" autocomplete="off" value="${esc(pickQuery)}"><div data-profile-results>${pickResults()}</div><button class="link-button" data-action="profile-skip">I'll fill it in myself</button></div>`;
+  }
+  function pickProfile(key, uid){
+    const p=people&&people.find(x=>x.key===key&&x.uid===uid), e=byKey.get('b:headquarters'); if(!p||!e)return;
+    checkpoint(); store.player={uid:p.uid,name:p.name,alliance:p.key};
+    if(p.hq)store.current['b:headquarters']=Math.max(current('b:headquarters'),Math.min(e.max,p.hq));
+    save(); section='buildings'; tree=null;
+    message=p.hq?`HQ ${p.hq} filled in for ${p.name} from the ${readDay(p.at)} read. Enter your Laboratory level next.`:`Linked to ${p.name}. The latest read has no HQ level, so enter it under Buildings.`;
+    render(); root.scrollIntoView({block:'start'});
+  }
+
   // Members who use the site in a browser lose progress when the browser clears it (iPhone Safari after a
   // week unused, in-app browsers from chat links, private mode). The installed app keeps it.
   const STRIP_KEY = 'pow713.appstrip.hidden';
@@ -903,6 +943,8 @@
       if(d.pick){const slot=Number(special.closest('[data-pick-slot]').dataset.pickSlot);checkpoint();const qs=editableSquads();for(const q of qs)q.slots=q.slots.map(id=>id===d.pick?null:id);qs[selectedSquad].slots[slot]=d.pick;save();render();return;}
       if(d.remove!==undefined){checkpoint();editableSquads()[selectedSquad].slots[Number(d.remove)]=null;save();render();return;}
     }
+    const pick = event.target.closest('[data-profile-pick]');
+    if (pick && root.contains(pick)) { const [k, u] = pick.dataset.profilePick.split('|'); pickProfile(k, u); return; }
     const b = event.target.closest('[data-section],[data-action]'); if (!b || !root.contains(b)) return;
     if (b.dataset.section) { if(b.dataset.section==='research'&&section==='research')tree=null; section = b.dataset.section; if(section==='mods'){section='vehicle';vtab='modify';} query = ''; message=''; render();root.scrollIntoView({block:'start'}); return; }
     const action = b.dataset.action;
@@ -922,6 +964,8 @@
     if (action === 'oldsave') return downloadOldSave();
     if (action === 'dismiss-note') { loadNote = ''; render(); return; }
     if (action === 'hide-movenote') { try { localStorage.setItem(MOVE_KEY, String(Date.now())); } catch (_) {} freshStart = false; render(); return; }
+    if (action === 'profile-skip') { try { localStorage.setItem(PICK_KEY, String(Date.now())); } catch (_) {} render(); return; }
+    if (action === 'profile-hq') { const me = people && store.player && people.find(p => p.uid === store.player.uid), e = byKey.get('b:headquarters'); if (me && me.hq && e) { checkpoint(); store.current['b:headquarters'] = Math.min(e.max, me.hq); save(); message = `HQ ${me.hq} saved from the ${readDay(me.at)} read.`; render(); } return; }
     if (action === 'hide-appstrip') { try { localStorage.setItem(STRIP_KEY, String(Date.now())); } catch (_) {} render(); return; }
     if (action === 'import') { root.querySelector('[data-import]').click(); return; }
     if (action === 'requirements') return includeRequirements();
@@ -951,7 +995,7 @@
       const e=byKey.get(input.dataset.level), value=Number(input.value), side=input.dataset.side;
       const min=side==='target'&&!e.key.startsWith('cfg:')&&!(e.kind==='plugins'&&target(`cfg:chip:${e.squad}:${e.slot}`)!==current(`cfg:chip:${e.squad}:${e.slot}`))?current(e.key):0;
       if (input.value==='' || !Number.isInteger(value) || value<min || value>capFor(e)) { input.setCustomValidity(`Enter a whole level between ${min} and ${capFor(e)}.`);input.reportValidity();return; }
-      const wasDrawer=!!input.closest('.p-drawer');input.setCustomValidity('');changeLevel(e.key,value);if(wasDrawer){if(e.key.startsWith('h:'))heroDetail(e.key.split(':')[1]);else detail(e.key);}
+      const wasDrawer=!!input.closest('.p-drawer'),fromStart=!!input.closest('.p-profile');input.setCustomValidity('');if(fromStart){section='research';tree=null;}changeLevel(e.key,value);if(fromStart){message=`Laboratory ${value} saved. Research trees that need Laboratory ${value} or lower are open now; some also need other trees finished first.`;render();}if(wasDrawer){if(e.key.startsWith('h:'))heroDetail(e.key.split(':')[1]);else detail(e.key);}
     } else if(input.hasAttribute('data-faction')){faction=input.value;render();}
     else if(input.hasAttribute('data-roster')){rosterOnly=input.checked;render();}
     else if(input.hasAttribute('data-hide-max')){hideMax=input.checked;render();}
@@ -996,7 +1040,8 @@
         load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
         el.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details[data-keep]'))openState.set(d.dataset.keep,d.open);},true);
         warmHeroArt();if(!flushBound){flushBound=true;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushTyping();});window.addEventListener('pagehide',flushTyping);}
-        el.addEventListener('input',e=>{if(e.target.hasAttribute('data-search')){query=e.target.value;el.querySelector('[data-rows]').innerHTML=rows();}});
+        el.addEventListener('input',e=>{if(e.target.hasAttribute('data-search')){query=e.target.value;el.querySelector('[data-rows]').innerHTML=rows();}if(e.target.hasAttribute('data-profile-search')){pickQuery=e.target.value;const box=el.querySelector('[data-profile-results]');if(box)box.innerHTML=pickResults();}});
+        loadPeople().then(list=>{people=list;if(ticket===mountId&&el.isConnected&&profilePanel())render();});
       }catch(_){if(ticket===mountId && el.isConnected)el.innerHTML='<p>The planner data could not load. Check your connection and reopen Planner.</p><button class="btn" data-go="resources">Back to Resources</button>';}
     }
   };
