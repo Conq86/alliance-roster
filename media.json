@@ -23,6 +23,24 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "gZGk5WHMC70",
+          "title": "أول نظرة على الكريسماس و مظهر مقر يعزف و27,000 شارة بخصم | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-12",
+          "duration": 158,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
+          "youtubeId": "g-Gf3QwoyhI",
+          "title": "تفاصيل جديدة للحدث الجاي 150,500 شارة وطريقة جمع المكافآت | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-12",
+          "duration": 176,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "UxjSzVHGrqE",
           "title": "دليل الامتياز VIP من 1 إلى 19  أي مستوى يستحق أن تستهدفه؟ | Last Z: Survival Shooter",
           "format": "video",
@@ -434,6 +452,15 @@
       "channel": "POW Ruthless",
       "channelUrl": "https://www.youtube.com/@powruthless",
       "items": [
+        {
+          "type": "youtube",
+          "youtubeId": "XgxSBc3NYpo",
+          "title": "Hey RNA | 720 VS 713 | Last Z",
+          "format": "video",
+          "published": "2026-12-13",
+          "duration": 176,
+          "channelSync": true
+        },
         {
           "type": "youtube",
           "youtubeId": "WzNXlJLJadU",
