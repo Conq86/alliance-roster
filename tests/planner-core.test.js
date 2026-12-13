@@ -334,5 +334,23 @@ test('an old save keeps every known entry when one entry no longer fits', functi
   assert.strictEqual(C.cleanLevels('junk', function () { return 1; }).dropped, 1);
 });
 
+test('planSummary: the plan that is open, how many upgrades it raises, and the next one it can name', () => {
+  const S = C.planSummary;
+  assert.equal(S(null), null);
+  assert.equal(S({ plans: [] }), null);
+  const save = { selected: 'b', current: { 'b:headquarters': 32, 'b:lab-no-2': 2, 'r:econ:node': 3, 'v:level': 40 },
+    plans: [{ id: 'a', name: 'Other', targets: { 'b:headquarters': 40 } },
+            { id: 'b', name: 'My next upgrades', targets: { 'b:headquarters': 33, 'b:lab-no-2': 4, 'r:econ:node': 5, 'cfg:season': 3, 'v:level': 39 } }] };
+  assert.deepEqual(JSON.parse(JSON.stringify(S(save))), { plan: 'My next upgrades', upgrades: 3, next: { name: 'HQ', from: 32, to: 33 }, hq: 32 });
+  // Without an HQ goal: the smallest named step first. Research has no name here, so it only counts.
+  save.plans[1].targets['b:headquarters'] = 32;
+  assert.deepEqual(JSON.parse(JSON.stringify(S(save).next)), { name: 'Lab No 2', from: 2, to: 4 });
+  save.plans[1].targets = { 'r:econ:node': 9 };
+  assert.equal(S(save).next, null); assert.equal(S(save).upgrades, 1);
+  // A broken save never throws, and a missing selection falls back to the first plan.
+  assert.equal(S({ plans: [{ id: 'x', name: 'A', targets: { 'b:headquarters': 'lots' } }] }).upgrades, 0);
+  assert.equal(S({ selected: 'nope', plans: [{ id: 'x', name: 'First', targets: {} }] }).plan, 'First');
+});
+
 console.log('\n' + passed + ' passed, ' + failures + ' failed');
 process.exit(failures ? 1 : 0);

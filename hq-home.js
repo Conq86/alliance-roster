@@ -89,27 +89,77 @@
       + `<button data-menu="open" aria-haspopup="dialog"${cur(inMenu)}>${icon('menu')}<span>Menu</span></button>`;
   }
 
+  // The linked player's own parts of the HQ page (me-core.js keeps the link; headquarters.js gathers the numbers).
+  // me: { uid, name, label, rank, hq, power, change: { text, up } | null, place, of } with numbers already
+  // formatted, or { uid, name, missing: true } when the player is in none of the latest reads.
+  function meCardHtml(me) {
+    if (me.missing) return `<button class="cg-me" data-go="me">${icon('me')}<span class="cg-me-name"><b dir="auto">${esc(me.name)}</b><small>Not in the latest member lists</small></span><span class="cg-me-go">My Player →</span></button>`;
+    const role = [me.label, Number.isInteger(me.rank) ? 'R' + me.rank : '', me.hq != null ? 'HQ ' + me.hq : ''].filter(Boolean).map(esc).join(' · ');
+    return `<button class="cg-me" data-go="me">${icon('me')}<span class="cg-me-name"><b dir="auto">${esc(me.name)}</b><small>${role}</small></span>`
+      + `<span class="cg-me-num"><b>${esc(me.power ?? '—')}</b><small${me.change ? ` class="me-delta ${me.change.up ? 'me-up' : me.change.down ? 'me-down' : ''}"` : ''}>${me.change ? esc(me.change.text) : 'Power'}</small></span>`
+      + (me.place ? `<span class="cg-me-num"><b>#${esc(me.place)}</b><small>of ${esc(me.of)} by power</small></span>` : '')
+      + '<span class="cg-me-go">My Player →</span></button>';
+  }
+  // Next to this week's codes: the player ID the gift center asks for, ready to copy.
+  function meIdHtml(me, copied) {
+    return `<p class="cg-id me-id"><span>Your player ID</span><code>${esc(me.uid)}</code><button class="btn" data-me="copy">${copied ? 'Copied ✓' : 'Copy'}</button></p>`;
+  }
+  // Canyon Clash for the linked player: where this week's plans send them, one tap to that team's map.
+  // c: null while the plans load, { error: true }, or { teams: [{ team, spots: [{ phase, phaseLabel, placeLabel }] }], stale }.
+  // The section keeps its id so the page can swap the loading version for the answer.
+  function meCanyonHtml(c, last) {
+    const team = (t, main) => `<button class="cg-team${main ? ' last' : ''}" data-canyon="${t}">${main ? `Open my spot on Team ${t}` : `Team ${t} plan`}</button>`;
+    const both = () => `<div class="cg-canyon-teams">${team(1, last === 1)}${team(2, last === 2)}</div>`;
+    const head = sub => `<div class="cg-canyon-head"><span class="cg-badge">${icon('map')}</span><div><h2 id="cgCanyon">Canyon Clash</h2><p>${sub}</p></div></div>`;
+    const shell = body => `<section class="cg-canyon" id="cgCanyonMe" aria-labelledby="cgCanyon">${body}</section>`;
+    if (!c) return shell(head('Checking this week’s plans for your spot…') + both());
+    if (c.error) return shell(head('This week’s plans couldn’t be checked right now.') + both());
+    if (!c.teams || !c.teams.length) return shell(head('You’re not named in either team’s plan this week. Follow your squad’s orders.') + both());
+    const named = c.teams.map(t => t.team);
+    const spots = c.teams.map(t => `<ul class="cg-spots">${t.spots.map(s => `<li><span>${c.teams.length > 1 ? `Team ${t.team} · ` : ''}Phase ${s.phase + 1}${s.phaseLabel ? ' · ' + esc(s.phaseLabel) : ''}</span><b>${esc(s.placeLabel)}</b></li>`).join('')}</ul>`).join('');
+    return shell(head(c.teams.length > 1 ? 'You’re in both teams’ plans this week' : `Your spot on Team ${c.teams[0].team} this week`) + spots
+      + (c.stale ? '<p class="cg-stale">From this device’s saved copy of the plan, so it may be out of date.</p>' : '')
+      + `<div class="cg-canyon-teams">${[1, 2].map(t => team(t, named.includes(t))).join('')}</div>`);
+  }
+  // The planner button's second line for the linked player: their next goal in the plan they have open.
+  // plan: POWPlannerCore.planSummary of this device's planner save, or null.
+  function planLine(plan) {
+    if (!plan) return 'Your upgrades';
+    if (!plan.upgrades) return 'Set your next upgrades';
+    const more = plan.next ? plan.upgrades - 1 : plan.upgrades;
+    return (plan.next ? `Next: ${plan.next.name} ${plan.next.from} → ${plan.next.to}` : '')
+      + (more ? `${plan.next ? ' · ' : ''}${more} ${plan.next ? 'more' : 'upgrade' + (more === 1 ? '' : 's')} planned` : '');
+  }
+
   // The HQ page. Live parts are slots that events.js (#powToday) and gifts.js (#powGifts) fill.
   // o: { members, power, rank, server, freshness, changes: { since, joined, left } | null, artwork: { done, of } | null,
-  //      installed, canyonTeam, rosterMissing: html shown instead of the alliance line }
+  //      installed, canyonTeam, rosterMissing: html shown instead of the alliance line,
+  //      me: the linked player (see meCardHtml) or null, meCanyon, plan, copied, linkHidden: the member hid the "link" line }
+  // Linked, the page leads with the player and each part fills in with them. Unlinked, it is the alliance's
+  // page, with one line, which can be hidden, that offers to link.
   const TOOLS = ['events', 'rankings', 'find', 'growth', 'warbook', 'artwork', 'videos', 'submit', 'cities'];
   function homeHtml(o = {}) {
+    const me = o.me && o.me.uid ? o.me : null;
     const all = Object.fromEntries(places(o).map(p => [p.id, p]));
-    all.find = { label: 'Find my player', icon: 'find', act: ['menu', 'find'] };
+    all.find = me ? { label: 'My player', icon: 'me', act: ['go', 'me'] } : { label: 'Find my player', icon: 'find', act: ['menu', 'find'] };
     const meta = o.rosterMissing || `<p class="cg-meta"><span><b>${esc(o.members ?? '—')}</b> members</span><span><b>${esc(o.power ?? '—')}</b> power</span><span><b>${o.rank ? '#' + esc(o.rank) : '—'}</b> on server ${esc(o.server ?? '')}</span>${o.freshness ? `<small class="freshness">${esc(o.freshness)}</small>` : ''}</p>`;
     const team = o.canyonTeam;
     const art = o.artwork ? `${o.artwork.done} of ${o.artwork.of} drawn` : 'Characters and badges';
     const c = o.changes;
-    return `<h1 class="sr-only">POW 713 Headquarters</h1>${meta}`
-      + '<div id="powGifts" class="cg-live"></div><div id="powToday"></div>'
-      + `<section class="cg-canyon" aria-labelledby="cgCanyon"><div class="cg-canyon-head"><span class="cg-badge">${icon('map')}</span><div><h2 id="cgCanyon">Canyon Clash</h2><p>This week’s plan and your building</p></div></div>`
-      + `<div class="cg-canyon-teams"><button class="cg-team${team === 1 ? ' last' : ''}" data-canyon="1">Team 1 plan</button><button class="cg-team${team === 2 ? ' last' : ''}" data-canyon="2">Team 2 plan</button></div></section>`
-      + `<div class="cg-big"><button data-go="planner">${icon('planner')}<span><b>POW Planner</b><small>Your upgrades</small></span></button>`
-      + `<button data-hqtab="roster">${icon('members')}<span><b>Members</b><small>${o.members != null ? esc(o.members) + ' · ' : ''}stats and art</small></span></button></div>`
+    const link = me || o.linkHidden ? '' : `<p class="cg-linkme">${icon('me')}<span>Link your player to make this page yours.</span><button class="link-button" data-go="me">Link my player →</button><button class="link-button cg-hide" data-me="hidehome">Hide</button></p>`;
+    const canyon = me && !me.missing ? meCanyonHtml(o.meCanyon || null, team)
+      : `<section class="cg-canyon" aria-labelledby="cgCanyon"><div class="cg-canyon-head"><span class="cg-badge">${icon('map')}</span><div><h2 id="cgCanyon">Canyon Clash</h2><p>This week’s plan and your building</p></div></div>`
+        + `<div class="cg-canyon-teams"><button class="cg-team${team === 1 ? ' last' : ''}" data-canyon="1">Team 1 plan</button><button class="cg-team${team === 2 ? ' last' : ''}" data-canyon="2">Team 2 plan</button></div></section>`;
+    const memberLine = me && me.place ? `You’re #${esc(me.place)} of ${esc(me.of)} by power` : `${o.members != null ? esc(o.members) + ' · ' : ''}stats and art`;
+    return `<h1 class="sr-only">POW 713 Headquarters</h1>${me ? meCardHtml(me) : link}${meta}`
+      + '<div id="powGifts" class="cg-live"></div>' + (me ? meIdHtml(me, o.copied) : '') + '<div id="powToday"></div>'
+      + canyon
+      + `<div class="cg-big"><button data-go="planner">${icon('planner')}<span><b>POW Planner</b><small>${esc(me ? planLine(o.plan) : 'Your upgrades')}</small></span></button>`
+      + `<button data-hqtab="roster">${icon('members')}<span><b>Members</b><small>${memberLine}</small></span></button></div>`
       + `<div class="cg-tools-head"><h2>More tools</h2><small>One tap to any page</small></div>`
       + `<div class="cg-tools">${TOOLS.map(k => all[k]).map(p => `<button ${act(p.act)}>${icon(p.icon)}<span>${esc(p.id === 'warbook' ? 'Warbook' : p.label)}</span>${p.id === 'artwork' ? `<small>${esc(art)}</small>` : ''}</button>`).join('')}</div>`
       + `<p class="cg-change"><span>${c && c.since ? `Since ${esc(c.since)}: ${esc(c.joined)} joined · ${esc(c.left)} left` : 'Membership changes show after the next verified comparison.'}</span><button class="link-button" data-hqtab="history">Joined and left →</button></p>`;
   }
 
-  window.POWHome = { icon, places, menuHtml, searchHtml, topHtml, bottomHtml, homeHtml, TOOLS };
+  window.POWHome = { icon, places, menuHtml, searchHtml, topHtml, bottomHtml, homeHtml, meCanyonHtml, planLine, TOOLS };
 })();

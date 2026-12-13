@@ -127,7 +127,7 @@ test('My Player shows the Canyon spots, says when you are not named, and never i
 test('the site hands Canyon Clash the linked player and the roster, and fills My Player’s Canyon part', () => {
   const hq = read('headquarters.js');
   assert.match(hq, /who: meWho\(\), people: Me \? meLists\(\) : \[\]/);
-  assert.match(hq, /if \(state\.view === 'me'\) fillCanyon\(\);/);
+  assert.match(hq, /if \(state\.view === 'me' \|\| state\.view === 'hq'\) fillCanyon\(\);/);
   assert.match(hq, /Me\.names\(me\.uid, name,/);   // old names from the membership log come along
   assert.match(hq, /a\.canyon === '2' \? 2 : a\.canyon === '1' \? 1 : null/);
 });

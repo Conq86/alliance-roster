@@ -153,3 +153,88 @@ test('the nine tools sit in rows of three or one row of nine, so no tile is left
   assert.ok(cols.length >= 2);
   for (const n of cols) assert.equal(H.TOOLS.length % n, 0, `${H.TOOLS.length} tiles in rows of ${n}`);
 });
+
+// ---------- the personal HQ page, once a player is linked ----------
+const ME = { uid: '1871970987000713', name: 'Conq86', label: 'P0W', rank: 3, hq: 32, power: '1.2B', change: { text: '+12M since Dec 6', up: true, down: false }, place: 14, of: 98 };
+const PLAN = { plan: 'My next upgrades', upgrades: 3, next: { name: 'HQ', from: 32, to: 33 }, hq: 32 };
+
+test('linked, HQ leads with the player, then the alliance line, codes with the player ID, Canyon, Planner and Members', () => {
+  const html = home({ me: ME, plan: PLAN });
+  const at = s => { const i = html.indexOf(s); assert.ok(i >= 0, s); return i; };
+  const order = [at('class="cg-me"'), at('class="cg-meta"'), at('id="powGifts"'), at('class="cg-id'), at('id="powToday"'), at('id="cgCanyonMe"'), at('data-go="planner"'), at('data-hqtab="roster"'), at('class="cg-tools"')];
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  const card = html.match(/<button class="cg-me"[\s\S]*?<\/button>/)[0];
+  assert.match(card, /data-go="me"/);
+  assert.equal(text(card), 'Conq86 P0W · R3 · HQ 32 1.2B +12M since Dec 6 #14 of 98 by power My Player →');
+  assert.match(card, /me-delta me-up/);
+  assert.match(text(html), /Your player ID 1871970987000713 Copy/);
+  assert.match(html, /data-me="copy"/);
+  assert.match(text(home({ me: ME, copied: true })), /Copied ✓/);
+  assert.match(text(html), /POW Planner Next: HQ 32 → 33 · 2 more planned/);
+  assert.match(text(html), /Members You’re #14 of 98 by power/);
+  assert.doesNotMatch(html, /cg-linkme/);
+});
+
+test('linked, the Find my player tile becomes My player; unlinked it opens search', () => {
+  const tools = h => buttons(h.match(/<div class="cg-tools">([\s\S]*?)<\/div>/)[1]);
+  const linked = tools(home({ me: ME })), plain = tools(home());
+  assert.equal(linked[2].label, 'My player'); assert.match(linked[2].attrs, /data-go="me"/);
+  assert.equal(plain[2].label, 'Find my player'); assert.match(plain[2].attrs, /data-menu="find"/);
+  assert.equal(linked.length, 9);
+});
+
+test('unlinked, one line offers to link and can be hidden; hidden, the page is as it was', () => {
+  const html = home();
+  assert.match(text(html), /Link your player to make this page yours\. Link my player → Hide/);
+  assert.match(html, /data-go="me"[^>]*>Link my player/);
+  assert.match(html, /data-me="hidehome"/);
+  assert.ok(html.indexOf('cg-linkme') < html.indexOf('cg-meta'));
+  const hidden = home({ linkHidden: true });
+  assert.doesNotMatch(hidden, /cg-linkme|data-me=/);
+  assert.doesNotMatch(hidden, /cg-me\b|cg-id|cgCanyonMe/);
+});
+
+test('the linked Canyon card says where the plans send the player, then opens that team', () => {
+  const C = (c, last) => H.meCanyonHtml(c, last);
+  assert.match(text(C(null)), /Checking this week’s plans for your spot… Team 1 plan Team 2 plan/);
+  assert.match(C(null, 2), /class="cg-team last" data-canyon="2"/);
+  assert.match(text(C({ error: true })), /couldn’t be checked right now/);
+  assert.match(text(C({ teams: [] })), /You’re not named in either team’s plan this week\. Follow your squad’s orders\./);
+  const one = C({ teams: [{ team: 2, spots: [{ phase: 1, phaseLabel: 'Before the military bases open', placeLabel: 'Our Field Hospital' }] }] });
+  assert.equal(text(one), 'Canyon Clash Your spot on Team 2 this week Phase 2 · Before the military bases open Our Field Hospital Team 1 plan Open my spot on Team 2');
+  assert.match(one, /class="cg-team last" data-canyon="2">Open my spot on Team 2/);
+  assert.match(one, /id="cgCanyonMe"/);
+  const both = C({ teams: [{ team: 1, spots: [{ phase: 0, placeLabel: 'Our Base' }] }, { team: 2, spots: [{ phase: 2, placeLabel: 'Energy Station' }] }], stale: true });
+  assert.match(text(both), /both teams’ plans this week Team 1 · Phase 1 Our Base Team 2 · Phase 3 Energy Station From this device’s saved copy/);
+  assert.equal((both.match(/class="cg-team last"/g) || []).length, 2);
+});
+
+test('the planner line names the next goal it can, counts the rest, and never shows a code', () => {
+  assert.equal(H.planLine(null), 'Your upgrades');
+  assert.equal(H.planLine({ upgrades: 0, next: null }), 'Set your next upgrades');
+  assert.equal(H.planLine({ upgrades: 1, next: { name: 'HQ', from: 32, to: 33 } }), 'Next: HQ 32 → 33');
+  assert.equal(H.planLine({ upgrades: 5, next: null }), '5 upgrades planned');
+  assert.equal(H.planLine({ upgrades: 1, next: null }), '1 upgrade planned');
+  // Unlinked, the planner button keeps its plain line even with a saved plan.
+  assert.match(text(home({ plan: PLAN })), /POW Planner Your upgrades/);
+});
+
+test('a linked player missing from the latest reads gets a card that says so and no Canyon lookup', () => {
+  const html = home({ me: { uid: '1', name: 'Gone', missing: true } });
+  assert.equal(text(html.match(/<button class="cg-me"[\s\S]*?<\/button>/)[0]), 'Gone Not in the latest member lists My Player →');
+  assert.doesNotMatch(html, /cgCanyonMe|cg-linkme/);
+  assert.match(html, /data-canyon="1"[^>]*>Team 1 plan/);
+});
+
+test('the personal parts are styled, and headquarters.js wires them', () => {
+  const css = ['headquarters.css', 'gifts.css', 'events.css'].map(read).join('');
+  const html = [home({ me: ME, plan: PLAN }), home(), H.meCanyonHtml({ teams: [{ team: 1, spots: [{ phase: 0, placeLabel: 'X' }] }], stale: true })].join('');
+  for (const c of new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap(m => m[1].split(/\s+/)).filter(c => /^cg/.test(c)))) assert.match(css, new RegExp(`\\.${c.replace(/-/g, '\\-')}\\b`), c);
+  for (const c of ['member-row.me-row', 'you-tag']) assert.match(css, new RegExp(`\\.${c.replace(/[-.]/g, m => '\\' + m)}`), c);
+  const js = read('headquarters.js');
+  assert.match(js, /\.\.\.homeMe\(\)/);                                    // HQ gets the player
+  assert.match(js, /a === 'hidehome'/);                                    // Hide is handled
+  assert.match(js, /state\.view === 'me' \|\| state\.view === 'hq'\) fillCanyon\(\)/);   // HQ fills its Canyon card
+  assert.match(js, /member-row\$\{p\.uid === mine \? ' me-row' : ''\}/);     // Members marks You
+  assert.match(js, /planSummary/);
+});
