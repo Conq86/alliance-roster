@@ -141,10 +141,15 @@ audio,video{max-width:100%}
 .cg-link-note{margin:6px 0 8px;font-size:12px;color:#97a5b6}
 .cg-link-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 /* The linked player: no box. Name and power on the page, their art fading in behind them on the right. */
-.cg-me{position:relative;display:block;width:100%;min-height:128px;margin:12px 0;padding:16px 0 14px 2px;overflow:hidden;border:0;border-radius:12px;background:none;color:#eef2f6;text-align:left}
-.cg-me-pic{position:absolute;right:-6px;top:-4px;width:170px;height:255px;object-fit:cover;object-position:50% 0;opacity:.9;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%)}
-.cg-me-pic.cg-me-bd{top:4px;right:0;width:120px;height:120px;object-position:center}
-.cg-me-letter{top:4px;right:0;width:120px;height:120px;display:grid;place-items:center;font-size:96px;font-weight:800;line-height:1;color:#b0e76b;opacity:.22}
+.cg-me{position:relative;display:block;width:100%;min-height:128px;margin:12px 0;padding:16px 0 14px 2px;overflow:hidden;border:0;border-radius:0;background:none;color:#eef2f6;text-align:left}
+.cg-me-pic{position:absolute;top:0;right:0;bottom:0;width:190px;height:100%;object-fit:cover;object-position:50% 8%;pointer-events:none;
+  /* Art comes on its own background (often black), so every edge fades into the page: no box, only the character. */
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 45%,#000 86%,transparent),linear-gradient(180deg,transparent,#000 14%,#000 60%,transparent);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,transparent,#000 45%,#000 86%,transparent),linear-gradient(180deg,transparent,#000 14%,#000 60%,transparent);
+  mask-composite:intersect}
+.cg-me-pic.cg-me-bd{top:6px;bottom:auto;width:120px;height:120px;object-position:center;-webkit-mask-image:radial-gradient(circle,#000 58%,transparent 72%);mask-image:radial-gradient(circle,#000 58%,transparent 72%)}
+.cg-me-letter{top:4px;bottom:auto;width:120px;height:120px;display:grid;place-items:center;font-size:96px;font-weight:800;line-height:1;color:#b0e76b;opacity:.22;-webkit-mask-image:none;mask-image:none}
 .cg-me-text{position:relative;display:block;max-width:calc(100% - 110px);text-shadow:0 1px 3px #000}
 .cg-me-name{display:block;font-size:26px;letter-spacing:-.4px;line-height:1.15;overflow-wrap:anywhere}
 .cg-me-power{display:block;margin-top:2px}
