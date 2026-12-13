@@ -36,6 +36,11 @@ img{display:block;max-width:100%}
 .get-app{min-height:44px;padding:7px 14px;margin-left:6px;white-space:nowrap}
 .mobile-title{display:none}
 .desktop-nav button{white-space:nowrap}
+/* Menu on the top bar: the "Everything POW" sheet, the same one the phone's Menu opens (hq-home.js topHtml). */
+.desktop-nav .top-menu{display:inline-flex;align-items:center;gap:6px;margin-left:6px;padding:0 12px;border:1px solid #34414d;background:#17212c;color:#d3efb1;font-weight:600}
+.desktop-nav .top-menu .ic{width:18px;height:18px}
+.desktop-nav .top-menu[aria-current=page]{border-color:#5d7a3f;background:#a4dc5818;color:#c3eb95}
+.desktop-nav .top-menu:hover{border-color:#7ea34e}
 /* Search: opens the "Everything POW" menu sheet with the search box ready. */
 .find-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;padding:0 14px;border:1px solid #34414d;border-radius:8px;background:#17212c;color:#d3efb1;font-size:14px;font-weight:600;white-space:nowrap}
 .find-btn .ic{width:20px;height:20px}
@@ -379,7 +384,11 @@ audio,video{max-width:100%}
   .topbar{gap:12px;padding:0 20px}
   .desktop-nav{gap:0}
   .desktop-nav button{padding:0 9px;font-size:13px}
-  .get-app{display:none}
+  /* Short of room: Events, Artwork, Resources and Community step back into Menu (lit while on one of them).
+     Get the app stays, so tablets and small laptops can still install. */
+  .desktop-nav .top-extra{display:none}
+  .desktop-nav .top-menu[data-extra-on]{border-color:#5d7a3f;background:#a4dc5818;color:#c3eb95}
+  .get-app{margin-left:0;padding:7px 12px;font-size:13px}
   .find-btn span{display:none}
   .find-btn{padding:0;width:44px;justify-content:center}
 }

@@ -29,10 +29,38 @@ test('the phone bar is HQ, Planner, Canyon, Members and Menu, and lights the pag
   assert.equal((H.bottomHtml('planner', {}).match(/aria-current/g) || []).length, 1);
 });
 
-test('the top bar names every main page, Canyon Clash included', () => {
+test('the top bar names every main page, Canyon Clash included, then Menu', () => {
   const html = H.topHtml('planner', {});
-  assert.deepEqual(buttons(html).map(b => b.label), ['HQ', 'Planner', 'Canyon Clash', 'Members', 'Events', 'Artwork', 'Resources', 'Community']);
+  assert.deepEqual(buttons(html).map(b => b.label), ['HQ', 'Planner', 'Canyon Clash', 'Members', 'Events', 'Artwork', 'Resources', 'Community', 'Menu']);
   assert.match(html, /data-go="planner" aria-current="page"/);
+  assert.equal((html.match(/aria-current/g) || []).length, 1);
+});
+
+test('the top bar Menu opens the same sheet as the phone Menu, which holds Get the app', () => {
+  assert.match(H.topHtml('hq', {}), /<button class="top-menu" data-menu="open" aria-haspopup="dialog">/);
+  assert.match(H.bottomHtml('hq', {}), /data-menu="open" aria-haspopup="dialog"/);
+  assert.match(H.menuHtml({}), /data-appinstall=""[^>]*>.*Get the app/);
+  assert.doesNotMatch(H.menuHtml({ installed: true }), /Get the app/);
+});
+
+test('on medium screens the last four pages step into Menu, which is lit while on one of them', () => {
+  const html = H.topHtml('events', {});
+  for (const k of ['events', 'artwork', 'resources', 'community']) assert.match(html, new RegExp(`class="top-extra" data-go="${k}"`), k);
+  for (const k of ['hq', 'planner', 'members']) assert.doesNotMatch(html, new RegExp(`class="top-extra" data-go="${k}"`), k);
+  assert.match(html, /class="top-menu"[^>]*data-extra-on/);
+  assert.doesNotMatch(H.topHtml('hq', {}), /data-extra-on/);
+  // A page with no name on the bar (My Player, say) lights Menu at every width.
+  assert.match(H.topHtml('me', {}), /class="top-menu" data-menu="open" aria-haspopup="dialog" aria-current="page"/);
+});
+
+test('every place in the phone menu can be reached from the top bar too', () => {
+  const css = read('headquarters.css');
+  // Medium screens keep Get the app and only hide the extra links, never Menu.
+  const medium = css.slice(css.indexOf('@container (min-width:701px) and (max-width:1180px)'));
+  const block = medium.slice(0, medium.indexOf('\n}'));
+  assert.doesNotMatch(block, /\.get-app\{display:none/);
+  assert.doesNotMatch(block, /top-menu\{display:none/);
+  assert.match(block, /\.top-extra\{display:none\}/);
 });
 
 test('HQ opens with the rose and code, then the alliance line, today, Canyon Clash, Planner and Members', () => {
