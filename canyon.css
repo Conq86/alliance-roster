@@ -54,9 +54,8 @@
 .cc-pin .sq{width:18px;height:18px;font-size:11px;border-radius:5px}
 .cc-pin em{font-style:normal;font-weight:800;background:#ffc83d;color:#2a1406;border-radius:5px;padding:1px 5px;margin-left:3px}
 .cc-pin.you{border-color:#ffc83d;box-shadow:0 0 0 2px rgba(255,200,61,.45),0 2px 6px rgba(0,0,0,.4);z-index:2}
-.cc-pin.h-c{transform:translateX(-50%)}.cc-pin.h-r{transform:translateX(-100%)}
-.cc-pin.v-t{margin-top:-9.5cqi}.cc-pin.v-b{margin-top:5cqi}
-.cc-pin.h-l{margin-left:-6px}.cc-pin.h-r{margin-left:6px}
+.cc-pin.at-t{transform:translate(-50%,-100%)}.cc-pin.at-b{transform:translateX(-50%)}
+.cc-pin.at-r{transform:translateY(-50%)}.cc-pin.at-l{transform:translate(-100%,-50%)}
 @container (max-width:520px){
   .cc-pin{font-size:11px;padding:2px 4px 2px 3px}
   .cc-pin b{display:none}

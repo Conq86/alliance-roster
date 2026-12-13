@@ -146,11 +146,23 @@
   }
   function mapHtml(b, phase, prev, pins, title) {
     const r = routes(b, phase, prev);
+    // Each pin sits beside its building, on the first side (above, below, right, left) where it doesn't
+    // cover a pin already placed. Sizes are a guess at a mid-size map in percent of its width; they only
+    // pick the side, and the pin is anchored to the building whatever its real size.
+    const placed = [], CH = 1.2, CHIP = 3.8, PAD = 2.6, HGT = 4.2;
     const labels = pins.map(pin => {
       const p = b.byId[pin.place]; if (!p) return '';
-      const h = p.x < 18 ? 'l' : p.x > 82 ? 'r' : 'c', v = p.y < 24 ? 'b' : 't';
+      const label = p.short || p.label, r = ringOf(p) + .8;
+      const w = PAD + pin.squads.length * CHIP + label.length * CH + (pin.you ? 6 : 0);
+      const boxes = { t: [p.x - w / 2, p.y - r - HGT], b: [p.x - w / 2, p.y + r], r: [p.x + r, p.y - HGT / 2], l: [p.x - r - w, p.y - HGT / 2] };
+      const fits = ([x, y]) => x >= -2 && x + w <= 102 && y >= -2 && y + HGT <= 102;
+      const free = ([x, y]) => !placed.some(o => x < o[0] + o[2] && o[0] < x + w && y < o[1] + o[3] && o[1] < y + HGT);
+      const order = p.y < 22 ? ['b', 'r', 'l', 't'] : ['t', 'b', 'r', 'l'];
+      const side = order.find(k => fits(boxes[k]) && free(boxes[k])) || order.find(k => fits(boxes[k])) || order[0];
+      placed.push([...boxes[side], w, HGT]);
+      const at = { t: [p.x, p.y - r], b: [p.x, p.y + r], r: [p.x + r, p.y], l: [p.x - r, p.y] }[side];
       const squads = pin.squads.map(s => `<i class="sq sq-${s}">${s}</i>`).join('');
-      return `<span class="cc-pin h-${h} v-${v}${pin.you ? ' you' : ''}" style="left:${p.x}%;top:${p.y}%">${squads}<b>${esc(p.short || p.label)}</b>${pin.you ? '<em>You</em>' : ''}</span>`;
+      return `<span class="cc-pin at-${side}${pin.you ? ' you' : ''}" style="left:${n(at[0])}%;top:${n(at[1])}%">${squads}<b>${esc(label)}</b>${pin.you ? '<em>You</em>' : ''}</span>`;
     }).join('');
     return `<div class="cc-frame"><figure class="cc-map" aria-label="${esc(title)}"><svg viewBox="0 0 100 100" role="img" aria-hidden="true" focusable="false">${DEFS}${GROUND}${r.under}${b.places.map(building).join('')}${r.over}<rect x=".4" y=".4" width="99.2" height="99.2" fill="none" stroke="#5a2a10" stroke-width=".8"/></svg>${labels}</figure></div>`;
   }

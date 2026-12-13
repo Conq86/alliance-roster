@@ -169,3 +169,12 @@ test('a later phase moves each squad on from where it was, and a squad that stay
   assert.ok(Math.hypot(ax - hosp.x, ay - hosp.y) < 7, 'A leaves from the Enemy Hospital');
   assert.match(text(s.el.innerHTML), /Phase 2 of 4 · 5 to 10 min First Captain/);
 });
+
+test('pins for buildings close together are put on different sides so they don't cover each other', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 1, onRoute: s.onRoute });
+  const side = label => (s.el.innerHTML.match(new RegExp(`class="cc-pin at-([tbrl])[^"]*"[^>]*>(?:<i[^>]*>[A-D]</i>)+<b>${label}</b>`)) || [])[1];
+  assert.ok(side('Our Hospital') && side('Water 2'));
+  assert.notEqual(side('Our Hospital'), side('Water 2'));
+  assert.notEqual(side('Enemy Hospital'), side('Water 11'));
+});
