@@ -425,10 +425,13 @@
       return;
     }
     const who = opts.who && opts.who.uid ? opts.who : null;
+    // With no team picked, open the team whose plan names this member: the linked player, or else the
+    // name this device last looked up.
+    const lookFor = who || store.get(NAME_KEY) || '';
     let team = Core.TEAMS.includes(opts.team) ? opts.team : null, loaded;
-    if (!team && who) {
+    if (!team && lookFor) {
       const both = await Promise.all(Core.TEAMS.map(t => loadPlan(t, b).then(r => ({ team: t, ...r }))));
-      loaded = both.find(r => Core.findName(r.plan, who).length) || both[0];
+      loaded = both.find(r => Core.findName(r.plan, lookFor).length) || both[0];
       team = loaded.team;
     }
     if (!team) team = 1;

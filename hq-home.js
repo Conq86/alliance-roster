@@ -75,7 +75,8 @@
   // with Menu lit for the pages that live in the menu.
   const TOP = [['hq', 'HQ', ['go', 'hq']], ['planner', 'Planner', ['go', 'planner']], ['canyon', 'Canyon Clash', null], ['members', 'Members', ['go', 'members']],
     ['events', 'Events', ['go', 'events']], ['artwork', 'Artwork', ['go', 'artwork']], ['resources', 'Resources', ['go', 'resources']], ['community', 'Community', ['go', 'community']]];
-  // The Canyon button goes back to the team last opened, or with none yet, to the linked player's team.
+  // The Canyon button goes back to the team last opened, or with none yet, to the team that names the player
+  // (the linked player, or the name this device last looked up).
   const canyonAct = o => ['canyon', o.canyonTeam === 1 || o.canyonTeam === 2 ? String(o.canyonTeam) : 'mine'];
   const cur = on => on ? ' aria-current="page"' : '';
   function topHtml(view, o = {}) {

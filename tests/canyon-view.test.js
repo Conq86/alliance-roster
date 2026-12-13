@@ -205,6 +205,13 @@ test('a linked player on a team that does not name them reads as one plain sente
   assert.doesNotMatch(t, /\(you\) ·/);
 });
 
+test('with no team picked and no link, the name this device looked up opens on its team', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }), stored: { 'pow713.gameName': 'Conq86' } });
+  await s.K.mount(s.el, { team: null, onRoute: s.onRoute });
+  assert.match(s.el.innerHTML, /data-cc-team="2" aria-pressed="true"/);
+  assert.match(text(s.el.innerHTML), /Phase 2: Our Field Hospital/);
+});
+
 test('a plan names a player by ID even after they change their name', async () => {
   const plan = { ...plans.teams['2'], team: 2, phases: plans.teams['2'].phases.map((p, i) => i !== 2 ? p
     : { ...p, assign: [...p.assign, { place: 'captain', names: ['OldName'], ids: [ME.uid] }] }) };
