@@ -11,12 +11,13 @@ Alliance character roster: full-body character art for all ~100 members, plus th
 - `media.json` and `media/`: the Music & Videos list and approved member files. `fanart.json` and `fanart/`: approved fan art. `guides.json` and `guides/`: season guides and warbooks.
 - `data/roster/` (POW) and `data/alliances/<key>/` (sister alliances such as POWX): the member lists, written daily by `collector/` from the Last Z PC client. `data/alliances.json` lists the alliances.
 - `events-core.js` / `events.js` / `events.css`: the Events page (server clock, Alliance Duel week, alliance events) and the HQ "Today" panel. Data: `data/events/schedule.json`.
+- `canyon-core.js` / `canyon.js` / `canyon.css`: Canyon Clash, each team's weekly plan on our own map and the editor team leaders post it with. Data: `data/canyon/map.json` (the map) and `data/canyon/plans.json` (starting plans); saved plans live in the submissions Sheet.
 - `planner*.js` / `planner*.css`: the POW Planner. `tracker-view.js`: the member details pop-up. `submit.js`: the submission form. `sw.js` / `app-install.js`: the phone app.
 - `apps-script/`: the Google Apps Script backend (public submissions endpoint and private owner approval screen). See `apps-script/README.md`.
 
 ## Addresses
 Every view is an ordinary link that works when copied, and the browser's Back button returns to the last page, tab or pop-up:
-- Pages: `?view=hq`, `?view=members`, `?view=artwork`, `?view=resources`, `?view=community`, `?view=planner`, `?view=events` (also `?view=calendar`).
+- Pages: `?view=hq`, `?view=members`, `?view=artwork`, `?view=resources`, `?view=community`, `?view=planner`, `?view=events` (also `?view=calendar`), `?view=canyon` (`&team=2` for Team 2, `&edit=1` for the editor).
 - Members: `&tab=rankings` (with `&board=kills`, `hq`, `hero-power`, `strongest-hero`, `alliance-power` or `alliance-kills`), `&tab=growth`, `&tab=history` or `&tab=cities`, `&alliance=p0wx`, `&player=<id>` opens that member, and `&player=<id>&compare=<id>` puts two members side by side.
 - Artwork: `&type=bd` for badges, `&art=<slug>` opens one piece.
 - Resources: `&season=s3` and `&page=N` open the warbook at that page (arrow keys and swipes turn pages).
@@ -264,6 +265,17 @@ Everything comes from `data/events/schedule.json`. To post an alliance event, ad
 ```
 
 Times need a time zone (`-06:00` is Saskatchewan, `Z` is UTC). `repeat` is optional and can only be `weekly`. An event with a mistake is left out and named on the Events page; a mistake in the server offset or duel days stops the calendar with a message saying which line is wrong, so it never shows a wrong clock. Tests: `tests/events-core.test.js` and `tests/events-view.test.js`.
+
+## Canyon Clash plans
+
+Open **Team 1 plan** or **Team 2 plan** on the Events page, or `?view=canyon&team=2`. Each team has its own weekly plan.
+
+- **Members** pick their team, type their game name once (it's remembered on their device) and see where they go in each phase. The page opens on the first phase that names them, and their building is marked *You* on the map. Below the map: each squad's orders (A red, B blue, C yellow, D purple), the timers, who goes where and the notes for everyone.
+- **Team leaders** press **Edit plan**, change what moved since last week (buildings per squad, timers, names per building, notes), check it with **Preview**, then **Save and post** with their game name and their team's editor key. Unsaved changes stay on their own device. **Download plan file** saves a copy at any time.
+- **Map**: drawn for this site in `canyon.js` from the places in `data/canyon/map.json` (percent positions, our base top left). Add or move a building there; plans refer to buildings by their `id`.
+- **Saving**: plans are stored by the submissions Apps Script (`apps-script/submissions/Code.gs`, `?action=canyon` to read, `action=canyonSave` to save) in a `Canyon` tab of the submissions Sheet. Every save is a new row, so earlier weeks stay as history. A wrong editor key 10 times in 15 minutes pauses saving for that team. The page cleans and escapes every plan before showing it.
+- **One-time setup (owner)**: paste the new `Code.gs` into the Submissions Apps Script project, add the Script Properties `CANYON_KEY_TEAM1` and `CANYON_KEY_TEAM2` (any long random text; give each to that team's leader only), then Deploy → Manage deployments → edit the existing deployment → New version. Editing the existing deployment keeps the same address, so `submit.js` doesn't change.
+- **Before setup**, or when the service can't be reached, members see the starting plan from `data/canyon/plans.json` (or the last plan their device saw), with a line saying it may be out of date. Tests: `tests/canyon-core.test.js` and `tests/canyon-view.test.js`.
 
 ## POW Planner
 

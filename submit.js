@@ -198,6 +198,9 @@
     document.title = 'Submit | POW 713';
   }
   window.AllianceSubmit = {
+    // The same web app also stores the Canyon Clash plans (canyon.js reads and saves through it).
+    endpoint: SUBMIT_ENDPOINT,
+    fromAppsScript: fromAppsScript,
     show: function () {
       active = true; hub.hidden = false;
       header();

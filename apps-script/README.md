@@ -116,6 +116,9 @@ in the Admin project's Script Properties — never in this repo, never in the br
 - M4A playback is supported by the site's player (native browser AAC), but has not
   been verified with a real M4A file yet — the first approved M4A should be played
   on the owner's phone before relying on it.
+- The Submissions project also stores the Canyon Clash weekly plans (one row per save on a
+  `Canyon` tab of the same Sheet). Saving needs the Script Properties `CANYON_KEY_TEAM1` and
+  `CANYON_KEY_TEAM2`; see "Canyon Clash plans" in the main README.
 - If the Submissions deployment is ever redeployed, paste the new `/exec` URL into
   `submit.js` again; the Admin URL stays the same across its own redeployments only
   if the same deployment is updated (Deploy → Manage deployments → edit).

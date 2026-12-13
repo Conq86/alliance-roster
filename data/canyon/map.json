@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "note": "Our own drawing of the Canyon Clash map. x and y are percent across and down (0 to 100), with our base top left. Building places only; R4s can nudge positions if the game changes.",
+  "places": [
+    {
+      "id": "our-hq",
+      "label": "Our HQ",
+      "kind": "hq",
+      "side": "ours",
+      "x": 6,
+      "y": 18
+    },
+    {
+      "id": "enemy-hq",
+      "label": "Enemy HQ",
+      "kind": "hq",
+      "side": "enemy",
+      "x": 94,
+      "y": 82
+    },
+    {
+      "id": "core",
+      "label": "Core",
+      "kind": "core",
+      "x": 50,
+      "y": 47
+    },
+    {
+      "id": "captain",
+      "label": "Captain",
+      "kind": "captain",
+      "x": 94,
+      "y": 12
+    },
+    {
+      "id": "our-hospital",
+      "label": "Our Hospital",
+      "kind": "hospital",
+      "side": "ours",
+      "x": 29,
+      "y": 30
+    },
+    {
+      "id": "enemy-hospital",
+      "label": "Enemy Hospital",
+      "kind": "hospital",
+      "side": "enemy",
+      "x": 69,
+      "y": 71
+    },
+    {
+      "id": "our-military-base",
+      "label": "Our Military Base",
+      "kind": "base",
+      "side": "ours",
+      "x": 12,
+      "y": 70
+    },
+    {
+      "id": "enemy-military-base",
+      "label": "Enemy Military Base",
+      "kind": "base",
+      "side": "enemy",
+      "x": 27,
+      "y": 90
+    },
+    {
+      "id": "military-base-side",
+      "label": "Military Base side",
+      "kind": "zone",
+      "x": 20,
+      "y": 66
+    },
+    {
+      "id": "captain-side",
+      "label": "Captain side",
+      "kind": "zone",
+      "x": 81,
+      "y": 30
+    },
+    {
+      "id": "behind-enemy-hospital",
+      "label": "Behind Enemy Hospital",
+      "kind": "zone",
+      "x": 80,
+      "y": 58
+    },
+    {
+      "id": "w1",
+      "label": "Water 1",
+      "kind": "water",
+      "x": 26,
+      "y": 15
+    },
+    {
+      "id": "w2",
+      "label": "Water 2",
+      "kind": "water",
+      "x": 18,
+      "y": 28
+    },
+    {
+      "id": "w3",
+      "label": "Water 3",
+      "kind": "water",
+      "x": 19,
+      "y": 61
+    },
+    {
+      "id": "w4",
+      "label": "Water 4",
+      "kind": "water",
+      "x": 27,
+      "y": 69
+    },
+    {
+      "id": "w5",
+      "label": "Water 5",
+      "kind": "water",
+      "x": 19,
+      "y": 83
+    },
+    {
+      "id": "w6",
+      "label": "Water 6",
+      "kind": "water",
+      "x": 35,
+      "y": 82
+    },
+    {
+      "id": "w7",
+      "label": "Water 7",
+      "kind": "water",
+      "x": 74,
+      "y": 17
+    },
+    {
+      "id": "w8",
+      "label": "Water 8",
+      "kind": "water",
+      "x": 82,
+      "y": 25
+    },
+    {
+      "id": "w9",
+      "label": "Water 9",
+      "kind": "water",
+      "x": 89,
+      "y": 20
+    },
+    {
+      "id": "w10",
+      "label": "Water 10",
+      "kind": "water",
+      "x": 89,
+      "y": 38
+    },
+    {
+      "id": "w11",
+      "label": "Water 11",
+      "kind": "water",
+      "x": 80,
+      "y": 71
+    },
+    {
+      "id": "w12",
+      "label": "Water 12",
+      "kind": "water",
+      "x": 73,
+      "y": 87
+    }
+  ]
+}

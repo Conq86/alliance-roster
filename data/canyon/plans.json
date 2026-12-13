@@ -1,0 +1,242 @@
+{
+  "schema": 1,
+  "note": "Starting plans. The live plan each team leader saves on the site replaces these; they show only until the first save, or when the save service can't be reached.",
+  "teams": {
+    "1": {
+      "schema": 1,
+      "team": 1,
+      "title": "Canyon Clash plan",
+      "updatedAt": null,
+      "updatedBy": "",
+      "phases": [],
+      "notes": []
+    },
+    "2": {
+      "schema": 1,
+      "team": 2,
+      "title": "Canyon Clash plan",
+      "updatedAt": "2026-12-11T22:22:00Z",
+      "updatedBy": "MED",
+      "phases": [
+        {
+          "label": "At the start",
+          "title": "Opening and First Captain",
+          "orders": [
+            {
+              "squad": "A",
+              "places": [
+                "enemy-hospital"
+              ],
+              "text": "Take the Enemy Hospital. Open behind it."
+            },
+            {
+              "squad": "B",
+              "places": [
+                "military-base-side"
+              ],
+              "text": "Take the water buildings near the Military Bases"
+            },
+            {
+              "squad": "C",
+              "places": [
+                "our-hospital"
+              ],
+              "text": "Take Our Hospital"
+            },
+            {
+              "squad": "D",
+              "places": [
+                "captain-side"
+              ],
+              "text": "Take the water buildings on the Captain side"
+            }
+          ],
+          "timers": [
+            {
+              "at": "05:00",
+              "title": "First Captain",
+              "note": "Both full squads go to Captain, then return to where they started.",
+              "squads": [
+                "B",
+                "D"
+              ]
+            }
+          ],
+          "assign": [],
+          "note": ""
+        },
+        {
+          "label": "Before the military bases open",
+          "title": "Military Bases and Second Captain",
+          "orders": [
+            {
+              "squad": "A",
+              "places": [
+                "enemy-hospital"
+              ],
+              "text": "Hold the Enemy Hospital"
+            },
+            {
+              "squad": "B",
+              "places": [
+                "our-hospital"
+              ],
+              "text": "Take over Our Hospital"
+            },
+            {
+              "squad": "C",
+              "places": [
+                "our-military-base",
+                "enemy-military-base"
+              ],
+              "text": "Move to the Military Bases"
+            },
+            {
+              "squad": "D",
+              "places": [
+                "captain-side"
+              ],
+              "text": "Hold the Captain side"
+            }
+          ],
+          "timers": [
+            {
+              "at": "15:00",
+              "title": "Second Captain",
+              "note": "Both full squads go to Captain, then return to their positions. Staton stays at the Enemy Hospital.",
+              "squads": [
+                "A",
+                "D"
+              ]
+            }
+          ],
+          "assign": [
+            {
+              "place": "our-hospital",
+              "names": [
+                "KelGris",
+                "Conq86",
+                "MED",
+                "ceinna"
+              ],
+              "note": ""
+            },
+            {
+              "place": "our-military-base",
+              "names": [
+                "Guardian",
+                "Mandel",
+                "JohnSt"
+              ],
+              "note": ""
+            },
+            {
+              "place": "enemy-military-base",
+              "names": [
+                "LION",
+                "Fawaz O",
+                "Dontbother"
+              ],
+              "note": ""
+            }
+          ],
+          "note": "A and D hold their opening positions."
+        },
+        {
+          "label": "20:00 · Core",
+          "title": "Core and Third Captain",
+          "orders": [
+            {
+              "squad": "A",
+              "places": [
+                "our-military-base"
+              ],
+              "text": "Hold Our Military Base"
+            },
+            {
+              "squad": "B",
+              "places": [
+                "core"
+              ],
+              "text": "Go to the Core"
+            },
+            {
+              "squad": "C",
+              "places": [
+                "core"
+              ],
+              "text": "Go to the Core"
+            },
+            {
+              "squad": "D",
+              "places": [
+                "enemy-military-base"
+              ],
+              "text": "Hold the Enemy Military Base"
+            }
+          ],
+          "timers": [
+            {
+              "at": "On delivery",
+              "title": "Return to positions",
+              "note": "Everyone returns to the positions from phase 2.",
+              "squads": []
+            },
+            {
+              "at": "25:00",
+              "title": "Final Captain",
+              "note": "A and D move on Staton's call once base coverage is confirmed. If the Core is still moving, B, C and Staton stay with it.",
+              "squads": [
+                "A",
+                "D"
+              ]
+            }
+          ],
+          "assign": [
+            {
+              "place": "our-military-base",
+              "names": [
+                "BiggJohn",
+                "Panda",
+                "LongOak",
+                "Nily"
+              ],
+              "note": ""
+            },
+            {
+              "place": "enemy-military-base",
+              "names": [
+                "D-DAY01",
+                "M-K85",
+                "Pr1Mex",
+                "WoT"
+              ],
+              "note": ""
+            },
+            {
+              "place": "captain-side",
+              "names": [
+                "Soyi"
+              ],
+              "note": "Takes any open buildings"
+            },
+            {
+              "place": "core",
+              "names": [
+                "Staton"
+              ],
+              "note": "With squads B and C"
+            }
+          ],
+          "note": "A and D: capture and hold your bases first. If secure, D sends 1 to 2 spare marches to the Enemy Hospital. A can use spare marches to take nearby buildings."
+        }
+      ],
+      "notes": [
+        "Check your name on the plan and hold your spot until called to move. We play as a team to win, so focus on team points.",
+        "Keep 4 to 5 marches reinforcing each building. Don't try to zero an HQ while its marches are still home.",
+        "Reinforce captured buildings.",
+        "Subs: don't teleport randomly when you enter. Wait a minute, check the map and join a side with fewer than 5 players. Stay with their marker, or check the LINE call lineup for your group."
+      ]
+    }
+  }
+}

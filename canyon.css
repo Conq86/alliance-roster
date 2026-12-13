@@ -1,0 +1,90 @@
+/* Canyon Clash plans (canyon.js). Squad colours: A red, B blue, C yellow, D purple. */
+.pow-canyon .cc-top{margin:18px 0}
+.sq{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;font-style:normal;font-weight:800;font-size:13px;color:#0d1117;flex:none}
+.sq-A{background:#f07a6a}.sq-B{background:#6aa8f0}.sq-C{background:#f0d36a}.sq-D{background:#b78af0}
+.cc-stale{border-left-color:#d6a84a;background:#211c12;color:#e3d2ad}
+.cc-find{margin:0 0 18px}
+.cc-find label{display:block;font-weight:700;margin-bottom:8px}
+.cc-find .row{flex-wrap:nowrap}
+.cc-find input{flex:1}
+.cc-find p{margin:10px 0 0;color:#b4c1b1;font-size:14px;line-height:1.5}
+.cc-find p b{color:#c3eb95}
+.cc-phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:14px}
+.cc-phases button{text-align:left;background:#131d27;border:1px solid #202c38;border-radius:10px;padding:10px 12px;min-height:56px;color:#cfd9e4;font-weight:700;font-size:14px;line-height:1.3}
+.cc-phases button small{display:block;font-weight:600;font-size:12px;color:#97a5b6;margin-bottom:3px}
+.cc-phases button[aria-selected=true]{background:#1c2a1c;border-color:#7ea34e;color:#e9f3dc}
+.cc-phase h2{margin:6px 0 12px;font-size:22px}
+.cc-phase h3{margin:20px 0 8px;font-size:16px}
+/* The map: our own drawing in an SVG, with the plan's pins laid over it as text so they stay sharp. */
+.cc-map{position:relative;margin:0 0 16px;container-type:inline-size}
+.cc-map svg{display:block;width:100%;height:auto}
+.cc-ground{fill:#1a1c18;stroke:#2c302a;stroke-width:2}
+.cc-grid{stroke:#262a24;stroke-width:1;stroke-dasharray:6 8}
+.cc-hq circle{fill:#16202c;stroke-width:3}.cc-hq path{fill:currentColor}
+.cc-hq.ours{color:#6aa8f0}.cc-hq.ours circle{stroke:#6aa8f0}
+.cc-hq.enemy{color:#f07a6a}.cc-hq.enemy circle{stroke:#f07a6a}
+.cc-core polygon{fill:#2a2333;stroke:#c9a6f5;stroke-width:3}.cc-core rect{fill:#c9a6f5}
+.cc-captain circle{fill:#3a2f1a;stroke:#f0c04a;stroke-width:3}.cc-captain circle+circle,.cc-captain circle+circle+circle{fill:#f0c04a;stroke:none}.cc-captain rect{fill:#f0c04a}
+.cc-hospital path{fill:#222a30;stroke-width:3;stroke-linejoin:round}.cc-hospital .cross{fill:#f3f6f9;stroke:none}
+.cc-hospital.ours path:first-child{stroke:#6aa8f0}.cc-hospital.enemy path:first-child{stroke:#f07a6a}
+.cc-base path{fill:#232a22;stroke-width:3;stroke-linejoin:round}
+.cc-base.ours path{stroke:#6aa8f0}.cc-base.enemy path{stroke:#f07a6a}
+.cc-water{fill:#2d6f95;stroke:#7fc4ea;stroke-width:2}
+.cc-zone{fill:none;stroke:#7c8a99;stroke-width:2;stroke-dasharray:5 6}
+.cc-pin{position:absolute;display:flex;align-items:center;gap:3px;padding:3px 6px 3px 4px;background:rgba(10,14,20,.88);border:1px solid #3a4756;border-radius:8px;font-size:12px;line-height:1.2;white-space:nowrap;pointer-events:none;z-index:1}
+.cc-pin b{font-weight:700;color:#e9f0f7;margin-left:2px}
+.cc-pin .sq{width:18px;height:18px;font-size:11px;border-radius:4px}
+.cc-pin em{font-style:normal;font-weight:800;background:#b0e76b;color:#14200c;border-radius:4px;padding:1px 5px;margin-left:3px}
+.cc-pin.you{border-color:#b0e76b;box-shadow:0 0 0 2px rgba(176,231,107,.35);z-index:2}
+.cc-pin.h-c{transform:translateX(-50%)}.cc-pin.h-r{transform:translateX(-100%)}
+.cc-pin.v-t{margin-top:-46px}.cc-pin.v-b{margin-top:22px}
+.cc-pin.h-l{margin-left:-6px}.cc-pin.h-r{margin-left:6px}
+@container (max-width:520px){
+  .cc-pin{font-size:11px;padding:2px 4px 2px 3px}
+  .cc-pin b{display:none}
+  .cc-pin.you b{display:inline}
+  .cc-pin.v-t{margin-top:-36px}.cc-pin.v-b{margin-top:16px}
+}
+.cc-orders,.cc-timers,.cc-assign,.cc-notes ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cc-orders li,.cc-timers li,.cc-assign li{display:flex;align-items:flex-start;gap:12px;background:#101720;border:1px solid #202c38;border-radius:10px;padding:12px 14px}
+.cc-orders li span,.cc-timers li>span:nth-child(2){flex:1;min-width:0}
+.cc-orders small,.cc-timers small,.cc-assign small{display:block;color:#97a5b6;font-size:13px;margin-top:3px;line-height:1.4}
+.cc-timers{margin-top:8px}
+.cc-timers .at{font-variant-numeric:tabular-nums;font-weight:800;color:#f0c04a;min-width:56px;font-size:15px}
+.cc-timers .who{display:flex;gap:4px}
+.cc-assign li{flex-direction:column;gap:6px}
+.cc-assign .names{display:flex;flex-wrap:wrap;gap:6px}
+.cc-assign .names span{background:#18222d;border:1px solid #2b3846;border-radius:999px;padding:4px 10px;font-size:13px}
+.cc-assign .names span.you{background:#293b28;border-color:#7ea34e;color:#d3efb1;font-weight:700}
+.cc-note{background:#14201a;border-left:2px solid #7ea34e;padding:12px 15px;color:#b4c1b1;font-size:14px;line-height:1.5;margin:14px 0 0}
+.cc-notes{margin-top:22px}
+.cc-notes h3{margin:0 0 10px}
+.cc-notes li{position:relative;padding-left:16px;color:#cfd9e4;line-height:1.5;font-size:14px}
+.cc-notes li::before{content:"";position:absolute;left:2px;top:.6em;width:6px;height:6px;border-radius:50%;background:#7ea34e}
+/* The editor */
+.cc-edit-phase{margin:0 0 16px;border:1px solid #202c38}
+.cc-edit-phase legend{font-weight:800;padding:0 6px;color:#c3eb95}
+.cc-edit-phase h3{margin:18px 0 8px;font-size:15px}
+.cc-field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#b4c1b1;flex:1;min-width:0}
+.cc-field select{width:100%}
+.cc-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cc-order-row,.cc-timer-row,.cc-assign-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:10px 0;border-top:1px solid #1b2530}
+.cc-order-row>.sq{margin-bottom:10px}
+.cc-order-row .cc-field{min-width:150px}
+.cc-order-row .cc-field:last-child{flex:2;min-width:220px}
+.cc-checks{display:flex;gap:10px;border:0;padding:0;margin:0;align-items:center;min-height:44px}
+.cc-checks legend{font-size:13px;color:#b4c1b1;padding:0;margin-bottom:4px}
+.cc-checks label{display:flex;align-items:center;gap:4px;min-height:44px}
+.cc-checks input{width:20px;min-height:20px;height:20px}
+.cc-edit-phase>.btn,.pow-canyon>.btn{margin-top:8px}
+.cc-notes-edit{margin-top:16px}
+.cc-save{margin-top:16px}
+.cc-save h3{margin:0 0 12px}
+.cc-status{min-height:1.4em;color:#e3d2ad;margin:10px 0 0}
+.cc-previewbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@container (max-width:700px){
+  .cc-two{grid-template-columns:1fr}
+  .cc-phases{grid-template-columns:1fr 1fr}
+  .cc-order-row .cc-field,.cc-order-row .cc-field:last-child{min-width:100%}
+  .pow-canyon .cc-top .btn{flex:1}
+}

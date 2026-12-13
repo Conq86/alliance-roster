@@ -1,0 +1,99 @@
+'use strict';
+// The Canyon Clash page, drawn with a stand-in page element: the saved plan, the fallbacks when the
+// save service doesn't answer, finding your name, and the editor.
+const assert = require('node:assert/strict'), { test } = require('node:test');
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const root = path.join(__dirname, '..');
+const read = f => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
+const map = read('data/canyon/map.json'), plans = read('data/canyon/plans.json');
+const ENDPOINT = 'https://script.google.com/macros/s/TEST/exec';
+
+function setup({ service, stored = {} } = {}) {
+  const storage = { ...stored }, asked = [];
+  const ctx = { Date, Intl, String, Number, Math, JSON, Error, Object, Array, Promise, console, AbortController, setTimeout, clearTimeout,
+    localStorage: { getItem: k => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); }, removeItem: k => { delete storage[k]; } },
+    AllianceSubmit: { endpoint: ENDPOINT, fromAppsScript: () => true },
+    fetch: async url => {
+      asked.push(url);
+      if (url === 'data/canyon/map.json') return { ok: true, json: async () => JSON.parse(JSON.stringify(map)) };
+      if (url === 'data/canyon/plans.json') return { ok: true, json: async () => JSON.parse(JSON.stringify(plans)) };
+      if (url.startsWith(ENDPOINT)) { if (!service) throw Error('offline'); return { ok: true, json: async () => service(url) }; }
+      throw Error('unexpected ' + url);
+    } };
+  ctx.window = ctx; ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  for (const f of ['canyon-core.js', 'canyon.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+  const el = { innerHTML: '', isConnected: true, dataset: {}, classList: { add() {} }, querySelectorAll: () => [], querySelector: () => null, contains: () => true };
+  const routes = [];
+  return { K: ctx.POWCanyon, el, storage, asked, routes, onRoute: c => routes.push(c) };
+}
+const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+test('a saved plan from the service is shown, with who saved it, and kept on the device', async () => {
+  const saved = { ...plans.teams['2'], updatedBy: 'MED', updatedAt: '2026-12-13T18:00:00Z', team: 2 };
+  const s = setup({ service: url => (url.endsWith('team=2') ? { ok: true, canyon: true, plan: JSON.stringify(saved) } : { ok: false }) });
+  await s.K.mount(s.el, { team: 2, edit: false, onRoute: s.onRoute });
+  const t = text(s.el.innerHTML);
+  assert.match(t, /Canyon Clash · Team 2/);
+  assert.match(t, /This week’s plan\./);
+  assert.match(t, /Saved .* by MED\./);
+  assert.ok(s.asked.includes(ENDPOINT + '?action=canyon&team=2'));
+  assert.ok(s.storage['pow713.canyon.plan.2']);
+  assert.match(s.el.innerHTML, /data-cc-phase="2"/);           // three phase tabs
+  assert.match(s.el.innerHTML, /class="cc-pin[^"]*"[^>]*><i class="sq sq-A">A<\/i>/);
+});
+
+test('when the service is down, the device copy is used and labelled', async () => {
+  const s = setup({ stored: { 'pow713.canyon.plan.2': JSON.stringify({ ...plans.teams['2'], team: 2, updatedAt: '2026-12-06T18:00:00Z' }) } });
+  await s.K.mount(s.el, { team: 2, onRoute: s.onRoute });
+  assert.match(text(s.el.innerHTML), /didn&#39;t answer, so this is the copy this device saved/);
+});
+
+test('with nothing saved and the service down, the starting plan says it may be out of date', async () => {
+  const s = setup();
+  await s.K.mount(s.el, { team: 2, onRoute: s.onRoute });
+  assert.match(text(s.el.innerHTML), /This is the starting plan, which may be out of date\./);
+});
+
+test('an old service that knows nothing of plans counts as down, not as “nothing saved”', async () => {
+  const s = setup({ service: () => ({ ok: true, service: 'alliance-submissions', version: 1 }) });
+  await s.K.mount(s.el, { team: 2, onRoute: s.onRoute });
+  assert.match(text(s.el.innerHTML), /starting plan, which may be out of date/);
+});
+
+test('Team 1 with no plan says so and points to the editor', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 1, onRoute: s.onRoute });
+  const t = text(s.el.innerHTML);
+  assert.match(t, /No plan posted yet\./);
+  assert.match(t, /Team 1's leader can post this week's plan with Edit plan\./);
+});
+
+test('a saved game name is found and its place marked “You” on the map', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }), stored: { 'pow713.gameName': 'Conq86' } });
+  await s.K.mount(s.el, { team: 2, onRoute: s.onRoute });
+  const t = text(s.el.innerHTML);
+  assert.match(t, /Phase 2: Our Hospital/);
+  assert.match(s.el.innerHTML, /data-cc-phase="1" aria-selected="true"/); // opens on that phase
+  assert.match(s.el.innerHTML, /class="cc-pin[^"]* you"[^>]*>.*?<b>Our Hospital<\/b><em>You<\/em>/);
+  assert.match(s.el.innerHTML, /<span class="you">Conq86<\/span>/);
+});
+
+test('names typed into a plan are escaped', async () => {
+  const evil = { team: 2, phases: [{ title: '<img src=x onerror=alert(1)>', assign: [{ place: 'core', names: ['<b>x</b>'] }] }] };
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: JSON.stringify(evil) }) });
+  await s.K.mount(s.el, { team: 2, onRoute: s.onRoute });
+  assert.doesNotMatch(s.el.innerHTML, /<img|<b>x/);
+  assert.match(s.el.innerHTML, /&lt;img src=x/);
+});
+
+test('the editor opens on the current plan with a row per squad and the save form', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 2, edit: true, onRoute: s.onRoute });
+  const h = s.el.innerHTML;
+  assert.match(text(h), /Post this week’s plan\./);
+  assert.equal((h.match(/class="cc-order-row"/g) || []).length, 12); // 4 squads x 3 phases
+  assert.match(h, /id="ccKey" type="password"/);
+  assert.match(text(h), /Team 2 editor key/);
+  assert.match(h, /data-names="1\.0" rows="2">KelGris, Conq86, MED, ceinna</);
+});

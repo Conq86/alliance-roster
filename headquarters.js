@@ -1,7 +1,7 @@
 (async () => {
 'use strict';
 // POW 713 Alliance Headquarters: the five pages (HQ, Members, Artwork, Resources, Community), the
-// planner and the Events calendar (events.js). Every page and pop-up has its own address (hq-route.js), so Back steps back through
+// planner, the Events calendar (events.js) and the Canyon Clash plans (canyon.js). Every page and pop-up has its own address (hq-route.js), so Back steps back through
 // what was opened and links can be shared. Each part loads its own data, so one file failing to
 // load only affects the part of the site that uses it.
 
@@ -78,14 +78,15 @@ const slugOf = a => a.label.toLowerCase().replace(/[^a-z0-9]/g, '');
 const routeOpts = { main: MAIN.key, alliances: Object.fromEntries(index.map(a => [a.key, true])),
   shortNames: Object.fromEntries(index.filter(a => a.key !== MAIN.key).flatMap(a => [[a.key, a.key], [slugOf(a), a.key]])) };
 const state = { view: 'hq', alliance: MAIN.key, tab: 'roster', query: '', sort: 'power', role: 'all', art: 'ch', filter: 'completed',
-  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '', board: 'power' };
+  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '', board: 'power', canyonTeam: 1, canyonEdit: false };
 // The pop-up on screen: { kind: 'member', key } | { kind: 'compare', key, other } | { kind: 'art', key, t } | { kind: 'page', season, i }
 let open = null;
 let quietCloses = 0; // closes made by the page itself, which must not step Back
 const cur = () => CTX[state.alliance] || M;
 
 function routeNow() {
-  const r = { view: state.view, alliance: state.alliance, tab: state.tab, board: state.board, community: state.community, art: state.art };
+  const r = { view: state.view, alliance: state.alliance, tab: state.tab, board: state.board, community: state.community, art: state.art,
+    team: state.canyonTeam, edit: state.canyonEdit };
   if (open?.kind === 'compare') { r.player = open.key; r.compare = open.other; return r; }
   const p = open && (open.kind === 'member' || open.kind === 'art') ? person(open.key) : null;
   if (open?.kind === 'member' && p) { if (p.uid) r.player = p.uid; else if (p.slug) { r.artwork = p.slug; r.art = p.ch ? 'ch' : 'bd'; } }
@@ -99,6 +100,7 @@ function title() {
   if (open?.kind === 'compare') { const a = person(open.key), b = person(open.other); if (a && b) return a.name + ' vs ' + b.name + ' | POW 713'; }
   if (state.view === 'planner') return 'POW Planner | POW 713';
   if (state.view === 'events') return 'Events and server time | POW 713';
+  if (state.view === 'canyon') return `Canyon Clash Team ${state.canyonTeam}${state.canyonEdit ? ' editor' : ''} | POW 713`;
   if (state.view === 'members') return (state.alliance !== MAIN.key ? cur().a.label + ' ' : '') + tabNames[state.tab] + ' | POW 713';
   return names[state.view] + ' | POW 713';
 }
@@ -116,11 +118,12 @@ function appInstalled() { return !!(window.POWApp && window.POWApp.installed());
 function nav() {
   for (const el of document.querySelectorAll('nav')) {
     const bottom = el.classList.contains('bottom-nav');
-    const here = k => state.view === k || (state.view === 'planner' && k === 'resources') || (bottom && state.view === 'events' && k === 'hq');
+    const here = k => state.view === k || (state.view === 'planner' && k === 'resources') || (state.view === 'canyon' && k === (bottom ? 'hq' : 'events'))
+      || (bottom && state.view === 'events' && k === 'hq');
     el.innerHTML = Object.entries(bottom ? bottomNames : names).map(([k, n]) => `<button data-go="${k}" ${here(k) ? 'aria-current="page"' : ''} aria-label="${n}">${bottom ? `<span aria-hidden="true">${icons[k]}</span>${k === 'hq' ? 'HQ' : n}` : n}</button>`).join('')
       + (el.classList.contains('mobile-links') && !appInstalled() ? '<button class="menu-app" data-appinstall>Get the app</button>' : '');
   }
-  document.getElementById('mobileTitle').textContent = state.view === 'planner' ? 'Planner' : names[state.view];
+  document.getElementById('mobileTitle').textContent = state.view === 'planner' ? 'Planner' : state.view === 'canyon' ? 'Canyon Clash' : names[state.view];
 }
 function dropDialog() { if (dlg.open) { quietCloses++; dlg.close(); } open = null; }
 function go(v, changes = {}) {
@@ -367,6 +370,12 @@ function community() { return head('Beyond the battlefield', 'This is our commun
 function render() {
   if (state.view === 'planner') { page.innerHTML = '<div id="powPlanner"></div>'; window.POWPlanner.mount(document.getElementById('powPlanner')); document.title = title(); return; }
   if (state.view === 'events') { page.innerHTML = '<div id="powEvents"></div>'; window.POWEvents.mount(document.getElementById('powEvents')); document.title = title(); return; }
+  if (state.view === 'canyon') {
+    page.innerHTML = '<div id="powCanyon"></div>';
+    window.POWCanyon.mount(document.getElementById('powCanyon'), { team: state.canyonTeam, edit: state.canyonEdit,
+      onRoute: c => go('canyon', { canyonTeam: c.canyonTeam === 2 ? 2 : 1, canyonEdit: !!c.canyonEdit }) });
+    document.title = title(); return;
+  }
   page.innerHTML = ({ hq, members, artwork, resources, community }[state.view])();
   const today = document.getElementById('powToday');
   if (today) window.POWEvents.mountToday(today);
@@ -495,9 +504,11 @@ function submit() { go('community'); page.hidden = true; AllianceSubmit.show(); 
 // ---------- reading an address (first load, Back and Forward) ----------
 function applyRoute(r, first) {
   const alliance = CTX[r.alliance] ? r.alliance : MAIN.key;
-  const pageChanged = first || r.view !== state.view || (r.view === 'members' && (alliance !== state.alliance || r.tab !== state.tab || (r.tab === 'rankings' && r.board !== state.board))) || (r.view === 'community' && r.community !== state.community);
+  const pageChanged = first || r.view !== state.view || (r.view === 'members' && (alliance !== state.alliance || r.tab !== state.tab || (r.tab === 'rankings' && r.board !== state.board))) || (r.view === 'community' && r.community !== state.community)
+    || (r.view === 'canyon' && (r.team !== state.canyonTeam || r.edit !== state.canyonEdit));
   if (alliance !== state.alliance) { state.query = ''; state.role = 'all'; }
-  Object.assign(state, { view: r.view, alliance, tab: r.tab, board: r.board || 'power', community: communityTabs().some(([k]) => k === r.community) ? r.community : 'videos' });
+  Object.assign(state, { view: r.view, alliance, tab: r.tab, board: r.board || 'power', community: communityTabs().some(([k]) => k === r.community) ? r.community : 'videos',
+    canyonTeam: r.team === 2 ? 2 : 1, canyonEdit: !!r.edit });
   if (first) { state.art = r.art; if (r.filter) state.filter = r.filter; }
   if (pageChanged) { AllianceSubmit.hide(); page.hidden = false; nav(); render(); }
   const want = Route.dialogOf(r);
@@ -534,11 +545,12 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') { e.preventDefault(); guide(open.season, open.i - 1); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-creator],button[data-submit],button[data-retry],button[data-board],button[data-compare],button[data-hqtab]');
+  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-creator],button[data-submit],button[data-retry],button[data-board],button[data-compare],button[data-hqtab],button[data-canyon]');
   if (!b) return;
   const a = b.dataset;
   if (a.retry !== undefined) location.reload();
   else if (a.go) go(a.go);
+  else if (a.canyon) go('canyon', { canyonTeam: a.canyon === '2' ? 2 : 1, canyonEdit: false });
   else if (a.alliance || a.alliancego) { const k = a.alliance || a.alliancego; if (CTX[k]) go('members', { alliance: k, query: '', role: 'all', tab: a.alliancego ? 'roster' : state.tab }); }
   else if (a.tab) go('members', { tab: a.tab });
   else if (a.member) member(a.member);
