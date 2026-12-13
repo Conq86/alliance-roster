@@ -1,173 +1,196 @@
 {
   "schema": 1,
-  "note": "Our own drawing of the Canyon Clash map. x and y are percent across and down (0 to 100), with our base top left. Building places only; R4s can nudge positions if the game changes.",
+  "note": "Our own drawing of the Canyon Clash map, measured off the in-game map. x and y are percent across and down (0 to 100), with our side top left. 'label' is the in-game name; 'short' is what the map pins show. R4s can nudge positions if the game changes.",
   "places": [
     {
       "id": "our-hq",
-      "label": "Our HQ",
+      "label": "Our Alliance Beacon",
+      "short": "Our Beacon",
       "kind": "hq",
       "side": "ours",
-      "x": 6,
-      "y": 18
+      "x": 6.8,
+      "y": 11.3
     },
     {
       "id": "enemy-hq",
-      "label": "Enemy HQ",
+      "label": "Enemy Alliance Beacon",
+      "short": "Enemy Beacon",
       "kind": "hq",
       "side": "enemy",
-      "x": 94,
-      "y": 82
+      "x": 93.5,
+      "y": 87.1
     },
     {
       "id": "core",
-      "label": "Core",
+      "label": "Energy Station",
+      "short": "Energy Station",
       "kind": "core",
-      "x": 50,
-      "y": 47
+      "x": 50.8,
+      "y": 49.3
     },
     {
       "id": "captain",
-      "label": "Captain",
+      "label": "Canyon Captain",
+      "short": "Captain",
       "kind": "captain",
-      "x": 94,
-      "y": 12
+      "x": 93.7,
+      "y": 12.4
     },
     {
       "id": "our-hospital",
-      "label": "Our Hospital",
+      "label": "Our Field Hospital",
+      "short": "Our Hospital",
       "kind": "hospital",
       "side": "ours",
-      "x": 29,
-      "y": 30
+      "x": 28.9,
+      "y": 29.0
     },
     {
       "id": "enemy-hospital",
-      "label": "Enemy Hospital",
+      "label": "Enemy Field Hospital",
+      "short": "Enemy Hospital",
       "kind": "hospital",
       "side": "enemy",
-      "x": 69,
-      "y": 71
+      "x": 75.0,
+      "y": 69.4
     },
     {
       "id": "our-military-base",
       "label": "Our Military Base",
+      "short": "Our Base",
       "kind": "base",
       "side": "ours",
-      "x": 12,
-      "y": 70
+      "x": 9.5,
+      "y": 64.1
     },
     {
       "id": "enemy-military-base",
       "label": "Enemy Military Base",
+      "short": "Enemy Base",
       "kind": "base",
       "side": "enemy",
-      "x": 27,
-      "y": 90
+      "x": 34.0,
+      "y": 85.7
     },
     {
       "id": "military-base-side",
       "label": "Military Base side",
+      "short": "Base side",
       "kind": "zone",
-      "x": 20,
-      "y": 66
+      "x": 22.0,
+      "y": 71.0
     },
     {
       "id": "captain-side",
       "label": "Captain side",
+      "short": "Captain side",
       "kind": "zone",
-      "x": 81,
-      "y": 30
+      "x": 84.0,
+      "y": 23.0
     },
     {
       "id": "behind-enemy-hospital",
       "label": "Behind Enemy Hospital",
+      "short": "Behind Enemy Hospital",
       "kind": "zone",
-      "x": 80,
-      "y": 58
+      "x": 81.0,
+      "y": 58.0
     },
     {
       "id": "w1",
-      "label": "Water 1",
+      "label": "Water Refinery 1",
+      "short": "Water 1",
       "kind": "water",
-      "x": 26,
-      "y": 15
+      "x": 28.5,
+      "y": 21.7
     },
     {
       "id": "w2",
-      "label": "Water 2",
+      "label": "Water Refinery 2",
+      "short": "Water 2",
       "kind": "water",
-      "x": 18,
-      "y": 28
+      "x": 21.1,
+      "y": 27.6
     },
     {
       "id": "w3",
-      "label": "Water 3",
+      "label": "Water Refinery 3",
+      "short": "Water 3",
       "kind": "water",
-      "x": 19,
-      "y": 61
+      "x": 53.6,
+      "y": 20.3
     },
     {
       "id": "w4",
-      "label": "Water 4",
+      "label": "Water Refinery 4",
+      "short": "Water 4",
       "kind": "water",
-      "x": 27,
-      "y": 69
+      "x": 80.5,
+      "y": 26.3
     },
     {
       "id": "w5",
-      "label": "Water 5",
+      "label": "Water Refinery 5",
+      "short": "Water 5",
       "kind": "water",
-      "x": 19,
-      "y": 83
+      "x": 69.0,
+      "y": 34.1
     },
     {
       "id": "w6",
-      "label": "Water 6",
+      "label": "Water Refinery 6",
+      "short": "Water 6",
       "kind": "water",
-      "x": 35,
-      "y": 82
+      "x": 86.3,
+      "y": 46.7
     },
     {
       "id": "w7",
-      "label": "Water 7",
+      "label": "Water Refinery 7",
+      "short": "Water 7",
       "kind": "water",
-      "x": 74,
-      "y": 17
+      "x": 17.4,
+      "y": 52.5
     },
     {
       "id": "w8",
-      "label": "Water 8",
+      "label": "Water Refinery 8",
+      "short": "Water 8",
       "kind": "water",
-      "x": 82,
-      "y": 25
+      "x": 31.0,
+      "y": 66.6
     },
     {
       "id": "w9",
-      "label": "Water 9",
+      "label": "Water Refinery 9",
+      "short": "Water 9",
       "kind": "water",
-      "x": 89,
-      "y": 20
+      "x": 22.1,
+      "y": 74.4
     },
     {
       "id": "w10",
-      "label": "Water 10",
+      "label": "Water Refinery 10",
+      "short": "Water 10",
       "kind": "water",
-      "x": 89,
-      "y": 38
+      "x": 47.0,
+      "y": 79.3
     },
     {
       "id": "w11",
-      "label": "Water 11",
+      "label": "Water Refinery 11",
+      "short": "Water 11",
       "kind": "water",
-      "x": 80,
-      "y": 71
+      "x": 82.4,
+      "y": 71.4
     },
     {
       "id": "w12",
-      "label": "Water 12",
+      "label": "Water Refinery 12",
+      "short": "Water 12",
       "kind": "water",
-      "x": 73,
-      "y": 87
+      "x": 74.7,
+      "y": 77.4
     }
   ]
 }

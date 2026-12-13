@@ -50,27 +50,113 @@
   }
 
   // ---------- the map ----------
-  // Our own drawing: simple shapes for each kind of building, placed by data/canyon/map.json.
-  const ICON = {
-    hq: (x, y, side) => `<g class="cc-hq ${side}"><circle cx="${x}" cy="${y}" r="26"/><path d="M${x - 9} ${y + 12}v-18l9-8 9 8v18z"/></g>`,
-    core: (x, y) => `<g class="cc-core"><polygon points="${[0, 60, 120, 180, 240, 300].map(a => `${x + 30 * Math.cos(a * Math.PI / 180)},${y + 30 * Math.sin(a * Math.PI / 180)}`).join(' ')}"/><rect x="${x - 6}" y="${y - 16}" width="12" height="32" rx="2"/></g>`,
-    captain: (x, y) => `<g class="cc-captain"><circle cx="${x}" cy="${y}" r="20"/><circle cx="${x - 7}" cy="${y - 3}" r="4"/><circle cx="${x + 7}" cy="${y - 3}" r="4"/><rect x="${x - 6}" y="${y + 8}" width="12" height="5" rx="1"/></g>`,
-    hospital: (x, y, side) => `<g class="cc-hospital ${side}"><path d="M${x - 24} ${y + 14}L${x} ${y - 16}L${x + 24} ${y + 14}z"/><path class="cross" d="M${x - 2.5} ${y - 4}h5v5h5v5h-5v5h-5v-5h-5v-5h5z"/></g>`,
-    base: (x, y, side) => `<g class="cc-base ${side}"><path d="M${x - 20} ${y + 14}v-22h8v-6h8v6h8v-6h8v6h8v22z"/></g>`,
-    water: (x, y) => `<path class="cc-water" d="M${x} ${y - 13}C${x + 8} ${y - 2} ${x + 10} ${y + 2} ${x + 10} ${y + 5}a10 10 0 0 1-20 0c0-3 2-7 10-18z"/>`,
-    zone: (x, y) => `<circle class="cc-zone" cx="${x}" cy="${y}" r="34"/>`
+  // Our own painted drawing of the canyon, measured off the in-game map. The roads, sand and rocks are
+  // fixed art; the buildings are placed from data/canyon/map.json; each phase adds its squads' routes.
+  const SQ_COLOR = { A: '#ffc83d', B: '#2f8bff', C: '#22c55e', D: '#9b5cff' };
+  const ROADS = 'M18.6 20.1C30 20.5 42 19.8 51.2 20.2S75 20.6 85.9 20.1C86.4 26 84.2 30 83.8 36S83.4 46 83.5 49C83.6 58 83.3 68 83.6 74Q83.8 76.6 86 76.8C75 77.4 62 76.9 51.2 77.3S30 77.2 18.4 77.1C18.9 66 18.2 58 18.9 49S18.3 30 18.6 20.1Z'
+    + 'M51.2 0V100M0 48.8H100M40.8 38.7H60.7V60.4H40.8Z';
+  // Each kind of building: its drawing (a <symbol>), the drawing's box, its size on the map, and how
+  // far out a route's ring sits.
+  const KIND = {
+    hq: { sym: 'hq', vb: [-7, -9, 14, 16], s: .9, ring: 6.2 },
+    hospital: { sym: 'hosp', vb: [-7, -6, 14, 11], s: .82, ring: 5.6 },
+    base: { sym: 'base', vb: [-7, -7, 14, 12], s: .85, ring: 5.8 },
+    water: { sym: 'drop', vb: [-4.5, -4.5, 9, 9], s: .8, ring: 3.8 },
+    captain: { sym: 'skull', vb: [-6.5, -6.5, 13, 13], s: .95, ring: 6 },
+    core: { sym: 'core', vb: [-11, -10, 22, 19], s: 1.05, ring: 9 },
+    zone: { ring: 7 }
   };
-  function mapHtml(b, pins, title) {
-    const W = 1000, H = 440, P = p => [p.x / 100 * W, p.y / 100 * H];
-    const icons = b.places.map(p => { const [x, y] = P(p); return (ICON[p.kind] || ICON.zone)(x, y, p.side || ''); }).join('');
+  const STAR = 'M0-2L.6-.6L2.1-.6L.9.3L1.3 1.8L0 .9L-1.3 1.8L-.9.3L-2.1-.6L-.6-.6Z';
+  const SYMBOLS = '<symbol id="ccs-hq" viewBox="-7 -9 14 16"><ellipse cy="5.6" rx="6.4" ry="2.2" fill="currentColor" opacity=".45"/><ellipse cx="2" cy="6" rx="4.6" ry="1.4" fill="#000" opacity=".32"/><path d="M-4.4 6H4.4V4.4H-4.4Z" fill="#7a5236"/><path d="M-4.4 4.4H4.4L3.4 3.4H-3.4Z" fill="#b4875c"/><rect x="-2.4" y="-3.2" width="4.8" height="6.7" fill="currentColor"/><rect x=".9" y="-3.2" width="1.5" height="6.7" fill="#000" opacity=".28"/><path d="M-1.2-2.6V3M0-2.6V3" stroke="#fff" stroke-width=".35" opacity=".45"/><path d="M-3.4-3.2H3.4L2.8-4.6H-2.8Z" fill="#f6e8cc"/><g transform="translate(0 -6.6) scale(1.15)"><path d="' + STAR + '" fill="currentColor" stroke="#fff" stroke-width=".35"/></g></symbol>'
+    + '<symbol id="ccs-hosp" viewBox="-7 -6 14 11"><ellipse cx="1.6" cy="3.6" rx="6" ry="1.4" fill="#000" opacity=".32"/><path d="M-5.6 3.4L-.6-3.6L4.4 3.4Z" fill="#f4e9d6"/><path d="M-.6-3.6L4.4 3.4L6.4 1.8L1.4-5Z" fill="#cdb894"/><path d="M-1.8 3.4L-.6 1L.6 3.4Z" fill="#6b4a30"/><path d="M2.6-1.6H3.6V-.6H4.6V.4H3.6V1.4H2.6V.4H1.6V-.6H2.6Z" fill="#d6372b"/></symbol>'
+    + '<symbol id="ccs-base" viewBox="-7 -7 14 12"><ellipse cx="1.6" cy="4.2" rx="6.2" ry="1.4" fill="#000" opacity=".32"/><path d="M-5.4 4H4.6V1.4H-5.4Z" fill="#6e6240"/><path d="M-5.4 1.4H4.6L6 0H-4Z" fill="#a69866"/><path d="M-4.4 1.1H3.8L4.8.2H-3.4Z" fill="#4c4430"/><path d="M-3.6.6H-.6V-3.6H-3.6Z" fill="#6e6240"/><path d="M-3.6-3.6H-.6L.2-4.4H-2.8Z" fill="#a69866"/><path d="M1.6.4V-5.4H5.4M5.4-5.4V-3.6" fill="none" stroke="#3a3020" stroke-width=".55"/><path d="M1.6-5.4L-.4-4.4" stroke="#3a3020" stroke-width=".4"/><path d="M-2.1-4.2V-6.6L.2-5.9L-2.1-5.3" fill="#d6372b" stroke="#3a3020" stroke-width=".25"/></symbol>'
+    + '<symbol id="ccs-drop" viewBox="-4.5 -4.5 9 9"><ellipse cx="1" cy="3.2" rx="3.6" ry="1" fill="#000" opacity=".32"/><path d="M-3 2.6V-1.2A3 1.1 0 0 1 3-1.2V2.6A3 1.1 0 0 1-3 2.6Z" fill="#9aa6ae"/><path d="M1.4-1.9V3.5A3 1.1 0 0 0 3 2.6V-1.2Z" fill="#000" opacity=".22"/><path d="M-3 .6A3 1.1 0 0 0 3 .6" fill="none" stroke="#000" stroke-width=".3" opacity=".3"/><ellipse cy="-1.2" rx="3" ry="1.1" fill="#2f8fd6"/><path d="M0-4.2C.9-3.2 1.2-2.6 1.2-2.2A1.2 1.2 0 0 1-1.2-2.2C-1.2-2.6-.9-3.2 0-4.2Z" fill="#e8f6ff" stroke="#0d3a5c" stroke-width=".3"/></symbol>'
+    + '<symbol id="ccs-skull" viewBox="-6.5 -6.5 13 13"><ellipse cy="3" rx="6" ry="2.4" fill="#3a1208" opacity=".75"/><ellipse cy="3" rx="6" ry="2.4" fill="none" stroke="#ff5a3c" stroke-width=".4" opacity=".8"/><path d="M-3.6 4.6L3.6 1.6M-3.6 1.6L3.6 4.6" stroke="#fbeed6" stroke-width=".9" stroke-linecap="round"/><path d="M-3.4-1.4C-3.4-5.6 3.4-5.6 3.4-1.4C3.4 0 2.6.6 2 .8V2.2H-2V.8C-2.6.6-3.4 0-3.4-1.4Z" fill="#fbeed6" stroke="#2a120a" stroke-width=".35"/><circle cx="-1.3" cy="-1.5" r=".95" fill="#2a120a"/><circle cx="1.3" cy="-1.5" r=".95" fill="#2a120a"/><path d="M-.4.2L0-.6L.4.2Z" fill="#2a120a"/></symbol>'
+    + '<symbol id="ccs-core" viewBox="-11 -10 22 19"><ellipse cy="6.4" rx="10.4" ry="3" fill="#ffc83d" opacity=".35"/><ellipse cx="2.4" cy="6.8" rx="9" ry="2" fill="#000" opacity=".32"/><path d="M-9.4 6.6H9.4L7.6 3.4H-7.6Z" fill="#a8740a"/><path d="M-7.6 3.4H7.6L6.4 2.2H-6.4Z" fill="#ffd85a"/><path d="M-5.6 2.4H5.6L4.6-.8H-4.6Z" fill="#e2ad22"/><path d="M-4.6-.8H4.6L3.8-1.8H-3.8Z" fill="#ffd85a"/><path d="M-2.4 6.6V4.2A2.4 1.6 0 0 1 2.4 4.2V6.6Z" fill="#3a1c0c"/><rect x="-6.6" y="-5.6" width="2.4" height="8.2" fill="#e2ad22"/><rect x="-5.2" y="-5.6" width="1" height="8.2" fill="#000" opacity=".2"/><rect x="4.2" y="-5.6" width="2.4" height="8.2" fill="#e2ad22"/><rect x="5.6" y="-5.6" width="1" height="8.2" fill="#000" opacity=".2"/><path d="M-6.9-5.6H-3.9L-4.6-6.6H-6.2ZM3.9-5.6H6.9L6.2-6.6H4.6Z" fill="#ffd85a"/><path d="M-1.6-1.8V-6.4L0-9.2L1.6-6.4V-1.8Z" fill="#ffd85a"/><path d="M0-9.2L1.6-6.4V-1.8H0Z" fill="#000" opacity=".18"/><circle cy="-4.4" r="1.2" fill="#fffbe0"/><circle cy="-4.4" r="2.2" fill="#fff3a0" opacity=".35"/></symbol>';
+  // Rocks round the rim and a few on the floor, laid out once from a fixed seed so every visit looks the same.
+  const ROCKS = (() => {
+    let seed = 7;
+    const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a); };
+    const spots = [[36, 2.5, 7, 7], [82, 3.5, 7, 5], [2.5, 38, 6, 3], [97.5, 32, 6, 3], [66, 97, 7, 7], [4, 92, 5, 4], [97, 60, 4, 3], [18, 97.5, 4, 5],
+      [38, 33, 2, 2], [63, 66, 2, 2], [63, 42, 1, 1], [38, 57, 1, 1], [12, 22, 2, 2], [90, 78, 2, 2]];
+    let out = '';
+    spots.forEach(([x, y, n, spread], i) => {
+      const top = i < 8 ? '#c07a40' : '#c58a50', side = i < 8 ? '#7a3e18' : '#8a4a20';
+      for (let k = 0; k < n; k++) {
+        const rx = x + rnd(-spread, spread), ry = y + rnd(-spread * .6, spread * .6), r = rnd(.7, 1.9);
+        const pts = [0, 1, 2, 3, 4, 5].map(j => { const a = j / 6 * 6.283 + rnd(-.3, .3), rr = r * rnd(.75, 1.1); return `${(rx + rr * Math.cos(a)).toFixed(1)},${(ry + rr * Math.sin(a) * .7).toFixed(1)}`; }).join(' ');
+        out += `<ellipse cx="${(rx + r * .5).toFixed(1)}" cy="${(ry + r * .55).toFixed(1)}" rx="${(r * 1.1).toFixed(1)}" ry="${(r * .5).toFixed(1)}" fill="#000" opacity=".25"/><polygon points="${pts}" fill="${side}"/><polygon points="${pts}" fill="${top}" transform="translate(0 -${(r * .35).toFixed(2)})"/>`;
+      }
+    });
+    return out;
+  })();
+  const DEFS = '<defs><radialGradient id="ccm-sand" cx="48%" cy="46%" r="72%"><stop offset="0" stop-color="#f0c88c"/><stop offset=".6" stop-color="#d9995a"/><stop offset="1" stop-color="#9c5a28"/></radialGradient>'
+    + '<filter id="ccm-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .35  0 0 0 0 .18  0 0 0 0 .05  0 0 0 .5 -.1"/><feComposite in2="SourceGraphic" operator="in"/></filter>'
+    + '<filter id="ccm-dunes" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035 .06" numOctaves="3" seed="9"/><feColorMatrix values="0 0 0 0 .55  0 0 0 0 .3  0 0 0 0 .1  0 0 0 1.2 -.55"/><feComposite in2="SourceGraphic" operator="in"/></filter>'
+    + Core.SQUADS.map(s => `<marker id="ccm-${s}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10Z" fill="${SQ_COLOR[s]}" stroke="#2a1406" stroke-width="1.5"/></marker>`).join('')
+    + SYMBOLS + '</defs>';
+  const GROUND = '<rect width="100" height="100" fill="url(#ccm-sand)"/><rect width="100" height="100" fill="#000" filter="url(#ccm-dunes)"/><rect width="100" height="100" fill="#000" filter="url(#ccm-grain)" opacity=".55"/>'
+    + '<path d="M0 0H100L0 100Z" fill="#2f7bff" opacity=".07"/><path d="M100 0V100H0Z" fill="#e0402c" opacity=".07"/><path d="M76 3C80 1 86 2 87 5C88 8 83 9 79 8C76 7 74 5 76 3Z" fill="#5a2a10" opacity=".45"/>'
+    + `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${ROADS}" stroke="#8a4f22" stroke-width="3.2" opacity=".45"/><path d="${ROADS}" stroke="#f3d6a4" stroke-width="2.2"/><path d="${ROADS}" stroke="#c98d52" stroke-width="2.2" stroke-dasharray=".5 1.6" opacity=".5"/></g>`
+    + '<rect x="40.8" y="38.7" width="19.9" height="21.7" fill="#e6c08a" opacity=".55"/><path d="M44.8 38.7V60.4M48.8 38.7V60.4M52.8 38.7V60.4M56.8 38.7V60.4M40.8 43H60.7M40.8 47.3H60.7M40.8 51.6H60.7M40.8 55.9H60.7" stroke="#b98a52" stroke-width=".18" opacity=".7"/>'
+    + ROCKS;
+  const n = v => +v.toFixed(2);
+  // One building, drawn at its place.
+  function building(p) {
+    const k = KIND[p.kind]; if (!k || !k.sym) return '';
+    const [vx, vy, vw, vh] = k.vb;
+    const color = p.kind === 'hq' ? ` color="${p.side === 'enemy' ? '#e0402c' : '#2f7bff'}"` : '';
+    return `<use href="#ccs-${k.sym}" x="${n(p.x + vx * k.s)}" y="${n(p.y + vy * k.s)}" width="${n(vw * k.s)}" height="${n(vh * k.s)}"${color}/>`;
+  }
+  const ringOf = p => (KIND[p.kind] || KIND.zone).ring;
+  // A phase's routes: each squad's arrow from where it was in the phase before (or from our Beacon at
+  // the start) to the first place in its order, and a ring on every place it is sent to, solid for the
+  // first and dashed for the rest. A squad that stays where it was gets its ring and no arrow.
+  function routes(b, phase, prev) {
+    const home = b.byId['our-hq'] || { x: 6.8, y: 11.3 };
+    const bend = { A: .16, B: -.16, C: .3, D: -.3 };
+    const rings = {}, zones = [], arrows = [];
+    const ring = (id, color, dashed) => { (rings[id] = rings[id] || []).push({ color, dashed }); };
+    phase.orders.forEach(o => {
+      const color = SQ_COLOR[o.squad];
+      o.places.forEach((id, i) => { if (b.byId[id]) ring(id, color, i > 0); });
+      const to = b.byId[o.places[0]]; if (!to) return;
+      const before = prev && prev.orders.find(q => q.squad === o.squad && b.byId[q.places[0]]);
+      const from = before ? b.byId[before.places[0]] : home;
+      if (from.id === to.id) return;
+      const dx = to.x - from.x, dy = to.y - from.y, len = Math.hypot(dx, dy); if (len < 4) return;
+      const ux = dx / len, uy = dy / len, start = before ? ringOf(from) : 3, end = ringOf(to) + 1.6;
+      const sx = from.x + ux * start, sy = from.y + uy * start, ex = to.x - ux * end, ey = to.y - uy * end;
+      const cx = (sx + ex) / 2 - uy * len * bend[o.squad], cy = (sy + ey) / 2 + ux * len * bend[o.squad];
+      const d = `M${n(sx)} ${n(sy)}Q${n(cx)} ${n(cy)} ${n(ex)} ${n(ey)}`;
+      arrows.push(`<path d="${d}" stroke="#2a1406" stroke-width="2.7" opacity=".85"/><path class="cc-route" data-squad="${o.squad}" d="${d}" stroke="${color}" stroke-width="1.4" marker-end="url(#ccm-${o.squad})"/>`);
+    });
+    // Names sent somewhere no squad is ordered get a plain ring, so the pin isn't floating on nothing.
+    phase.assign.forEach(a => { if (b.byId[a.place] && !rings[a.place]) ring(a.place, '#fbe7c6', true); });
+    let ringSvg = '';
+    Object.entries(rings).forEach(([id, list]) => {
+      const p = b.byId[id], r0 = ringOf(p);
+      if (p.kind === 'zone') zones.push(`<ellipse cx="${p.x}" cy="${p.y}" rx="${r0}" ry="${n(r0 * .9)}" fill="${list[0].color}" fill-opacity=".2" stroke="${list[0].color}" stroke-width=".7" stroke-dasharray="1.6 1.1"/>`);
+      list.forEach((r, i) => {
+        const rr = n(r0 + i * 1.3), dash = r.dashed ? ' stroke-dasharray="1.2 .9"' : '';
+        ringSvg += `<circle cx="${p.x}" cy="${p.y}" r="${rr}" stroke="#2a1406" stroke-width="1.5" opacity=".6"/><circle cx="${p.x}" cy="${p.y}" r="${rr}" stroke="${r.color}" stroke-width=".8"${dash}/>`;
+      });
+    });
+    return { under: zones.join('') + `<g fill="none">${ringSvg}</g>`, over: `<g fill="none" stroke-linecap="round">${arrows.join('')}</g>` };
+  }
+  function mapHtml(b, phase, prev, pins, title) {
+    const r = routes(b, phase, prev);
     const labels = pins.map(pin => {
       const p = b.byId[pin.place]; if (!p) return '';
       const h = p.x < 18 ? 'l' : p.x > 82 ? 'r' : 'c', v = p.y < 24 ? 'b' : 't';
       const squads = pin.squads.map(s => `<i class="sq sq-${s}">${s}</i>`).join('');
-      return `<span class="cc-pin h-${h} v-${v}${pin.you ? ' you' : ''}" style="left:${p.x}%;top:${p.y}%">${squads}<b>${esc(p.label)}</b>${pin.you ? '<em>You</em>' : ''}</span>`;
+      return `<span class="cc-pin h-${h} v-${v}${pin.you ? ' you' : ''}" style="left:${p.x}%;top:${p.y}%">${squads}<b>${esc(p.short || p.label)}</b>${pin.you ? '<em>You</em>' : ''}</span>`;
     }).join('');
-    return `<figure class="cc-map" aria-label="${esc(title)}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-hidden="true" focusable="false"><defs><radialGradient id="ccOurs"><stop offset="0" stop-color="#4f8fd0" stop-opacity=".35"/><stop offset="1" stop-color="#4f8fd0" stop-opacity="0"/></radialGradient><radialGradient id="ccEnemy"><stop offset="0" stop-color="#d0574a" stop-opacity=".35"/><stop offset="1" stop-color="#d0574a" stop-opacity="0"/></radialGradient></defs><rect class="cc-ground" width="${W}" height="${H}" rx="10"/><path class="cc-grid" d="M${W / 2} 0V${H}M0 ${H / 2}H${W}"/><circle cx="60" cy="80" r="150" fill="url(#ccOurs)"/><circle cx="940" cy="360" r="150" fill="url(#ccEnemy)"/>${icons}</svg>${labels}</figure>`;
+    return `<div class="cc-frame"><figure class="cc-map" aria-label="${esc(title)}"><svg viewBox="0 0 100 100" role="img" aria-hidden="true" focusable="false">${DEFS}${GROUND}${r.under}${b.places.map(building).join('')}${r.over}<rect x=".4" y=".4" width="99.2" height="99.2" fill="none" stroke="#5a2a10" stroke-width=".8"/></svg>${labels}</figure></div>`;
   }
+  // The key under the map: the game's names for each kind of building, drawn with the map's own pictures.
+  const LEGEND = [['hq', 'Alliance Beacon', ' color="#2f7bff"'], ['core', 'Energy Station'], ['hosp', 'Field Hospital'], ['base', 'Military Base'], ['drop', 'Water Refinery'], ['skull', 'Canyon Captain']];
+  const legendHtml = () => `<ul class="cc-legend" aria-label="Map key">${LEGEND.map(([s, t, c]) => `<li><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><use href="#ccs-${s}" width="10" height="10"${c || ''}/></svg>${t}</li>`).join('')}</ul>`;
 
   // ---------- the member view ----------
   function view(el, ctx) {
@@ -96,12 +182,13 @@
       if (empty) { el.innerHTML = html + (missing ? '' : `<section class="panel empty"><strong>Nothing here yet.</strong>Team ${team}'s leader can post this week's plan with Edit plan.</section>`); return; }
       html += `<form class="cc-find panel" data-cc-find><label for="ccName">Find your name</label><div class="row"><input id="ccName" type="search" autocomplete="nickname" placeholder="Your game name" value="${esc(name)}"><button class="btn primary">Find</button></div>`
         + (name ? `<p role="status">${found.length ? found.map(f => `Phase ${f.phase + 1}: <b>${esc(placeName(f.place))}</b>${f.note ? ' (' + esc(f.note) + ')' : ''}`).join(' · ') : `${esc(name)} isn't named in this plan. Follow your squad's orders.`}</p>` : '<p>Your name is remembered on this device.</p>') + '</form>';
-      html += `<div class="cc-phases" role="tablist" aria-label="Phases">${plan.phases.map((ph, i) => `<button role="tab" data-cc-phase="${i}" aria-selected="${i === phase}"><small>${i + 1} / ${plan.phases.length}${ph.label ? ' · ' + esc(ph.label) : ''}</small>${esc(ph.title)}</button>`).join('')}</div>`;
-      html += `<section class="cc-phase" role="tabpanel"><div class="eyebrow">${esc(p.label || 'Phase ' + (phase + 1))}</div><h2>${esc(p.title)}</h2>${mapHtml(b, Core.pins(p, name), p.title)}`
-        + (p.orders.length ? `<ul class="cc-orders">${p.orders.map(o => `<li><i class="sq sq-${o.squad}" aria-label="${SQUAD_NAMES[o.squad]}">${o.squad}</i><span><b>${esc(o.text || o.places.map(placeName).join(' and '))}</b>${o.text && o.places.length ? `<small>${esc(o.places.map(placeName).join(' and '))}</small>` : ''}</span></li>`).join('')}</ul>` : '')
+      html += `<div class="cc-phases" role="tablist" aria-label="Phases">${plan.phases.map((ph, i) => `<button role="tab" data-cc-phase="${i}" aria-selected="${i === phase}"><small>${esc(ph.label || 'Phase ' + (i + 1))}</small>${esc(ph.title)}</button>`).join('')}</div>`;
+      html += `<section class="cc-phase" role="tabpanel"><div class="cc-board">${mapHtml(b, p, plan.phases[phase - 1], Core.pins(p, name), p.title)}${legendHtml()}</div>`
+        + `<div class="cc-side"><div class="eyebrow">Phase ${phase + 1} of ${plan.phases.length}${p.label ? ' · ' + esc(p.label) : ''}</div><h2>${esc(p.title)}</h2>`
         + (p.timers.length ? `<ul class="cc-timers">${p.timers.map(t => `<li><span class="cc-at">${esc(t.at)}</span><span class="cc-what"><b>${esc(t.title)}</b>${t.note ? `<small>${esc(t.note)}</small>` : ''}</span><span class="cc-who">${t.squads.map(s => `<i class="sq sq-${s}">${s}</i>`).join('')}</span></li>`).join('')}</ul>` : '')
+        + (p.orders.length ? `<h3>Squad orders</h3><ul class="cc-orders">${p.orders.map(o => `<li><i class="sq sq-${o.squad}" aria-label="${SQUAD_NAMES[o.squad]}">${o.squad}</i><span><b>${esc(o.text || o.places.map(placeName).join(' and '))}</b>${o.text && o.places.length ? `<small>${esc(o.places.map(placeName).join(' and '))}</small>` : ''}</span></li>`).join('')}</ul>` : '')
         + (p.assign.length ? `<h3>Who goes where</h3><ul class="cc-assign">${p.assign.map(a => `<li><b>${esc(placeName(a.place))}</b>${a.note ? `<small>${esc(a.note)}</small>` : ''}<span class="cc-names">${a.names.map(n => `<span class="${Core.key(n) === Core.key(name) ? 'you' : ''}">${esc(n)}</span>`).join('')}</span></li>`).join('')}</ul>` : '')
-        + (p.note ? `<p class="cc-note">${esc(p.note)}</p>` : '') + '</section>';
+        + (p.note ? `<p class="cc-note">${esc(p.note)}</p>` : '') + '</div></section>';
       if (plan.notes.length) html += `<section class="panel cc-notes"><h3>For everyone</h3><ul>${plan.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>`;
       el.innerHTML = html;
     };
