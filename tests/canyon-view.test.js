@@ -170,7 +170,7 @@ test('a later phase moves each squad on from where it was, and a squad that stay
   assert.match(text(s.el.innerHTML), /Phase 2 of 4 · 5 to 10 min First Captain/);
 });
 
-test('pins for buildings close together are put on different sides so they don't cover each other', async () => {
+test('pins for buildings close together are put on different sides so they do not cover each other', async () => {
   const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
   await s.K.mount(s.el, { team: 1, onRoute: s.onRoute });
   const side = label => (s.el.innerHTML.match(new RegExp(`class="cc-pin at-([tbrl])[^"]*"[^>]*>(?:<i[^>]*>[A-D]</i>)+<b>${label}</b>`)) || [])[1];
