@@ -112,7 +112,9 @@ test('the editor opens on the current plan with a row per squad and the save for
   assert.equal((h.match(/class="cc-order-row"/g) || []).length, 12); // 4 squads x 3 phases
   assert.match(h, /id="ccKey" type="password"/);
   assert.match(text(h), /Team 2 editor key/);
-  assert.match(h, /data-names="1\.0" rows="2">KelGris, Conq86, MED, ceinna</);
+  // Each name on a building is its own chip that can be removed, with a box to add more.
+  assert.deepEqual([...h.matchAll(/data-cc-unname="1\.0\.\d+" aria-label="Remove ([^"]+)"/g)].map(m => m[1]), ['KelGris', 'Conq86', 'MED', 'ceinna']);
+  assert.match(h, /data-addname="1\.0"/);
 });
 
 test('Team 1 shows its May 8 plan until a leader saves a newer one', async () => {
@@ -177,4 +179,81 @@ test('pins for buildings close together are put on different sides so they do no
   assert.ok(side('Our Hospital') && side('Water 2'));
   assert.notEqual(side('Our Hospital'), side('Water 2'));
   assert.notEqual(side('Enemy Hospital'), side('Water 11'));
+});
+
+// A player linked on My Player: the page opens on their team and phase without them typing anything.
+const ME = { uid: '1871970987000713', name: 'Conq86', names: ['Conq86'] };
+const ROSTER = [{ uid: ME.uid, name: 'Conq86', label: 'POW' }, { uid: '1028574237000705', name: 'JohnSteel', label: 'POW' }, { uid: '1111111111000713', name: 'Jay725', label: 'POW' }];
+
+test('with no team picked, a linked player opens on the team and phase that name them', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: null, who: ME, onRoute: s.onRoute });
+  const h = s.el.innerHTML, t = text(h);
+  assert.match(h, /data-cc-team="2" aria-pressed="true"/);
+  assert.match(h, /data-cc-phase="1" aria-selected="true"/);
+  assert.match(t, /Conq86 \(you\) · Phase 2: Our Field Hospital/);
+  assert.match(t, /Find another name/);
+  assert.doesNotMatch(t, /Link your player/);
+  assert.match(h, /<span class="you">Conq86<\/span>/);
+});
+
+test('a plan names a player by ID even after they change their name', async () => {
+  const plan = { ...plans.teams['2'], team: 2, phases: plans.teams['2'].phases.map((p, i) => i !== 2 ? p
+    : { ...p, assign: [...p.assign, { place: 'captain', names: ['OldName'], ids: [ME.uid] }] }) };
+  const s = setup({ service: url => (url.endsWith('team=2') ? { ok: true, canyon: true, plan: JSON.stringify(plan) } : { ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 2, who: ME, onRoute: s.onRoute });
+  assert.match(text(s.el.innerHTML), /Phase 2: Our Field Hospital · Phase 3: Canyon Captain/);
+});
+
+test('a linked player can look up someone else and come back', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 2, who: ME, onRoute: s.onRoute });
+  s.el.querySelector = sel => (sel === '#ccName' ? { value: 'staton' } : null);
+  s.el.onsubmit({ target: { matches: () => true }, preventDefault() {} });
+  assert.match(text(s.el.innerHTML), /Phase 3: Energy Station/);
+  assert.match(s.el.innerHTML, /data-cc-me>Back to Conq86</);
+  assert.equal(s.storage['pow713.gameName'], undefined);   // a look at someone else isn't saved as your name
+  s.el.onclick({ target: { closest: () => ({ dataset: { ccMe: '' } }) } });
+  assert.match(text(s.el.innerHTML), /Conq86 \(you\) · Phase 2/);
+});
+
+test('unlinked, the page offers My Player so the spot opens by itself', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 2, onRoute: s.onRoute });
+  assert.match(s.el.innerHTML, /data-go="me">My Player</);
+});
+
+test('the editor matches names to roster players and adds names from the member list', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 2, edit: true, onRoute: s.onRoute, people: ROSTER, who: ME });
+  let h = s.el.innerHTML;
+  assert.match(h, /<datalist id="ccPeople2"><option value="Conq86">POW<\/option>/);
+  assert.match(h, /class="cc-chip cc-linked"[^>]*>Conq86</);   // matched to a roster player
+  assert.match(h, /class="cc-chip" title="Not matched[^"]*">KelGris</);   // KelGris isn't in this test roster
+  assert.match(h, /id="ccEditor" autocomplete="nickname" maxlength="24" value="Conq86"/);
+  // Enter adds what was typed; commas split several names; a name already there isn't added twice.
+  s.el.onkeydown({ key: 'Enter', target: { dataset: { addname: '1.0' }, value: 'Jay725, Somebody, conq86' }, preventDefault() {} });
+  h = s.el.innerHTML;
+  assert.deepEqual([...h.matchAll(/data-cc-unname="1\.0\.\d+" aria-label="Remove ([^"]+)"/g)].map(m => m[1]), ['KelGris', 'Conq86', 'MED', 'ceinna', 'Jay725', 'Somebody']);
+  const draft = JSON.parse(s.storage['pow713.canyon.draft.2']);
+  assert.deepEqual(draft.phases[1].assign[0].ids, ['', ME.uid, '', '', '1111111111000713', '']);
+  // A pick from the member list adds at once; typing a name that happens to match waits for Enter.
+  s.el.oninput({ inputType: 'insertText', target: { dataset: { addname: '1.1' }, value: 'JohnSteel' } });
+  assert.doesNotMatch(s.el.innerHTML, /aria-label="Remove JohnSteel"/);
+  s.el.oninput({ inputType: 'insertReplacementText', target: { dataset: { addname: '1.1' }, value: 'JohnSteel' } });
+  assert.match(s.el.innerHTML, /data-cc-unname="1\.1\.3" aria-label="Remove JohnSteel"/);
+  // Removing a chip removes its ID with it.
+  s.el.onclick({ target: { closest: () => ({ dataset: { ccUnname: '1.0.1' } }) } });
+  assert.deepEqual(JSON.parse(s.storage['pow713.canyon.draft.2']).phases[1].assign[0].ids, ['', '', '', '1111111111000713', '']);
+  assert.doesNotMatch(s.el.innerHTML, /aria-label="Remove Conq86"/);
+});
+
+test('My Player asks where the plans send the linked player', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  const r = await s.K.mine(ME);
+  assert.equal(r.stale, false);
+  assert.equal(JSON.stringify(r.teams.map(t => [t.team, t.spots.map(x => [x.phase, x.placeLabel])])), JSON.stringify([[2, [[1, 'Our Field Hospital']]]]));
+  assert.equal((await s.K.mine(null)).teams.length, 0);
+  const off = setup({});
+  assert.equal((await off.K.mine(ME)).stale, true);
 });

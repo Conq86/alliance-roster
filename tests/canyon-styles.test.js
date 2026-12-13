@@ -10,7 +10,7 @@ const src = fs.readFileSync(path.join(root, 'canyon.js'), 'utf8');
 
 // Parts of the site the page is meant to share.
 const SHARED = new Set(['btn', 'primary', 'quiet', 'panel', 'notice', 'row', 'spread', 'segmented', 'eyebrow',
-  'heading', 'subhead', 'empty', 'small', 'muted', 'load-error']);
+  'heading', 'subhead', 'empty', 'small', 'muted', 'load-error', 'link-button']);
 
 function canyonClasses() {
   const out = new Set();

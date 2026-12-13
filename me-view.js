@@ -67,6 +67,20 @@
       + `<p class="small muted"><span class="me-key me-you"></span>You <span class="me-key me-avg"></span>Average of ${esc(who)}. From profile reads; yours is from ${esc(pe.atDay || 'the latest read')}, and theirs rotate every few days.</p></section>`;
   }
 
+  // Where Canyon Clash sends the linked player this week. c: null while the plans load, else
+  // { teams: [{ team, spots: [{ phase, phaseLabel, title, placeLabel, note }] }], stale } or { error: true }.
+  // The section keeps its id so the page can swap the loading version for the answer.
+  function canyonHtml(c) {
+    const open = t => `<button class="btn" data-canyon="${t}">Team ${t} plan →</button>`;
+    const shell = body => `<section class="panel me-canyon" id="meCanyon"><h3>Canyon Clash</h3>${body}</section>`;
+    if (!c) return shell('<p class="small muted">Checking this week’s plans…</p>');
+    if (c.error) return shell(`<p>The Canyon plans couldn’t be checked right now.</p><div class="row">${open(1)}${open(2)}</div>`);
+    const stale = c.stale ? '<p class="small muted">A plan came from this device’s saved copy, so it may be out of date.</p>' : '';
+    if (!c.teams.length) return shell(`<p>You’re not named in either team’s plan this week. Follow your squad’s orders.</p>${stale}<div class="row">${open(1)}${open(2)}</div>`);
+    return shell(c.teams.map(t => `<p class="me-canyon-team"><b>Team ${t.team}</b></p><ul class="me-spots">${t.spots.map(s => `<li><span>Phase ${s.phase + 1}${s.phaseLabel ? ' · ' + esc(s.phaseLabel) : ''}</span><strong>${esc(s.placeLabel)}</strong>${s.note ? `<small>${esc(s.note)}</small>` : ''}</li>`).join('')}</ul>`).join('')
+      + stale + `<div class="row">${c.teams.map(t => `<button class="btn primary" data-canyon="${t.team}">Open my spot on Team ${t.team} →</button>`).join('')}</div>`);
+  }
+
   // The linked player's page.
   // o: { me, player: { name, label, rank, power, kills, hq, readAt }, badge: html from the page, standing, sinceDay, peers, boards: [{ label, text }],
   //      canyon: html | '', details: the member pop-up can open, closest: uid | null, copied }
@@ -95,5 +109,5 @@
       + `<button class="btn quiet" data-me="change">Change player</button><button class="btn quiet" data-me="unlink">Unlink this device</button></div>`;
   }
 
-  window.POWMeView = { linkHtml, hitsHtml, missingHtml, behindHtml, pageHtml, PART };
+  window.POWMeView = { linkHtml, hitsHtml, missingHtml, behindHtml, canyonHtml, pageHtml, PART };
 })();

@@ -70,3 +70,40 @@ test('a plan too big to store is refused before it is sent', () => {
   assert.throws(() => C.serialize(big), /too long/);
   assert.doesNotThrow(() => C.serialize(C.clean(plans.teams['2'], ids).plan));
 });
+
+// Player IDs beside names: a name the editor matched to a player keeps finding them after a name change.
+const CONQ = '1871970987000713', OTHER = '1028574237000705';
+const people = [{ uid: CONQ, name: 'Conq86' }, { uid: OTHER, name: 'JohnSteel' }, { uid: '1111111111000713', name: 'Twin' }, { uid: '2222222222000713', name: 'twin' }];
+
+test('IDs stay paired with their names, and a plan with none keeps its old shape', () => {
+  const a = C.clean({ phases: [{ assign: [{ place: 'core', names: ['', 'Conq86', 'Typed', 'JohnSteel'], ids: [OTHER, CONQ, 'not-an-id', OTHER] }] }] }, ids).plan.phases[0].assign[0];
+  assert.deepEqual(a.names, ['Conq86', 'Typed', 'JohnSteel']);
+  assert.deepEqual(a.ids, [CONQ, '', OTHER]);   // the blank name's ID went with it; a bad ID becomes ''
+  const plain = C.clean({ phases: [{ assign: [{ place: 'core', names: ['Bob'], ids: ['x'] }] }] }, ids).plan.phases[0].assign[0];
+  assert.deepEqual(plain, { place: 'core', names: ['Bob'], note: '' });
+});
+
+test('a linked player is found by ID first, then by any name they have gone by', () => {
+  const plan = C.clean({ phases: [
+    { title: 'One', assign: [{ place: 'core', names: ['OldConq'], ids: [CONQ] }] },
+    { title: 'Two', assign: [{ place: 'captain', names: ['Conq86 old name'] }] },
+    { title: 'Three', assign: [{ place: 'our-hospital', names: ['Conq86'], ids: [OTHER] }] }] }, ids).plan;
+  const me = { uid: CONQ, names: ['Conq86', 'Conq86 old name'] };
+  // Phase 1 by ID under a name they never had here; phase 2 by an old name; phase 3 is someone else's ID.
+  assert.deepEqual(C.findName(plan, me).map(f => [f.phase, f.place]), [[0, 'core'], [1, 'captain']]);
+  // A plain name search still works the old way, so it finds the phase 3 name too.
+  assert.deepEqual(C.findName(plan, 'conq86').map(f => f.phase), [2]);
+  assert.deepEqual(C.pins(plan.phases[0], me).map(p => p.you), [true]);
+  assert.equal(C.isYou(plan.phases[2].assign[0], 0, me), false);
+});
+
+test('typed names get a player ID only when exactly one roster player has that name', () => {
+  assert.equal(C.idFor(' conq 86 ', people), CONQ);
+  assert.equal(C.idFor('Twin', people), '');        // two players fit
+  assert.equal(C.idFor('JohnSt', people), '');      // not an exact match
+  const a = C.linkNames({ place: 'core', names: ['Conq86', 'JohnSt', 'JohnSteel'] }, people);
+  assert.deepEqual(a.ids, [CONQ, '', OTHER]);
+  const kept = C.linkNames({ place: 'core', names: ['Renamed'], ids: [CONQ] }, people);
+  assert.deepEqual(kept.ids, [CONQ]);               // an ID already there is never replaced
+  assert.equal('ids' in C.linkNames({ place: 'core', names: ['Nobody'] }, people), false);
+});
