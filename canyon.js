@@ -90,7 +90,7 @@
       // Offline with nothing to show, we can't tell whether a plan was posted, so don't say there is none.
       const missing = empty && source === 'offline';
       let html = `<div class="eyebrow">Canyon Clash · Team ${team}</div><h1 class="heading">${missing ? 'Couldn’t load the plan.' : empty ? 'No plan posted yet.' : 'This week’s plan.'}</h1>`
-        + `<p class="subhead">${empty ? 'The team leader posts the plan here each week.' : source === 'live' || source === 'seed' ? esc(src) : 'Find your name, then check your phase on the map.'}</p>`
+        + `<p class="subhead">${empty ? 'The team leader posts the plan here each week.' : (source === 'live' || source === 'seed') && src ? esc(src) : 'Find your name, then check your phase on the map.'}</p>`
         + `<div class="row spread cc-top"><div class="segmented" role="group" aria-label="Team">${Core.TEAMS.map(t => `<button data-cc-team="${t}" aria-pressed="${t === team}">Team ${t}</button>`).join('')}</div><button class="btn quiet" data-cc-edit>Edit plan</button></div>`;
       if (source === 'device' || source === 'offline') html += `<div class="notice cc-stale" role="status">${esc(src)}</div>`;
       if (empty) { el.innerHTML = html + (missing ? '' : `<section class="panel empty"><strong>Nothing here yet.</strong>Team ${team}'s leader can post this week's plan with Edit plan.</section>`); return; }

@@ -8,8 +8,207 @@
       "title": "Canyon Clash plan",
       "updatedAt": null,
       "updatedBy": "",
-      "phases": [],
-      "notes": []
+      "phases": [
+        {
+          "label": "0 to 5 min",
+          "title": "Opening",
+          "orders": [
+            {
+              "squad": "A",
+              "places": [
+                "enemy-hospital",
+                "w11"
+              ],
+              "text": "Take the Enemy Hospital and its water buildings"
+            },
+            {
+              "squad": "B",
+              "places": [
+                "our-hospital",
+                "w2"
+              ],
+              "text": "Take Our Hospital and its water buildings"
+            },
+            {
+              "squad": "C",
+              "places": [
+                "w3",
+                "w4"
+              ],
+              "text": "Take the water buildings by Our Military Base"
+            },
+            {
+              "squad": "D",
+              "places": [
+                "captain-side"
+              ],
+              "text": "Take the water buildings near the Captain"
+            }
+          ],
+          "timers": [
+            {
+              "at": "00:00",
+              "title": "Teleport",
+              "note": "Teleport the moment the game starts. HQ teleports have a 3 minute cooldown in Canyon Clash.",
+              "squads": []
+            }
+          ],
+          "assign": [],
+          "note": ""
+        },
+        {
+          "label": "5 to 10 min",
+          "title": "First Captain",
+          "orders": [
+            {
+              "squad": "A",
+              "places": [
+                "captain"
+              ],
+              "text": "Go for the Captain"
+            },
+            {
+              "squad": "B",
+              "places": [
+                "w5",
+                "w6"
+              ],
+              "text": "Take the water buildings by the Enemy Military Base"
+            },
+            {
+              "squad": "C",
+              "places": [
+                "w3",
+                "w4"
+              ],
+              "text": "Keep the water buildings by Our Military Base"
+            },
+            {
+              "squad": "D",
+              "places": [
+                "captain"
+              ],
+              "text": "Go for the Captain"
+            }
+          ],
+          "timers": [
+            {
+              "at": "05:00",
+              "title": "Captain's first appearance",
+              "note": "",
+              "squads": [
+                "A",
+                "D"
+              ]
+            }
+          ],
+          "assign": [],
+          "note": ""
+        },
+        {
+          "label": "10 to 15 min",
+          "title": "Military Bases",
+          "orders": [
+            {
+              "squad": "A",
+              "places": [
+                "enemy-military-base",
+                "w5"
+              ],
+              "text": "Take the Enemy Military Base and its water buildings"
+            },
+            {
+              "squad": "B",
+              "places": [
+                "our-military-base",
+                "w3"
+              ],
+              "text": "Take Our Military Base and its water buildings"
+            },
+            {
+              "squad": "C",
+              "places": [
+                "our-hospital",
+                "w2"
+              ],
+              "text": "Take Our Hospital and its water buildings"
+            },
+            {
+              "squad": "D",
+              "places": [
+                "captain-side"
+              ],
+              "text": "Take the water buildings near the Captain"
+            }
+          ],
+          "timers": [
+            {
+              "at": "10:00",
+              "title": "Military Bases open",
+              "note": "",
+              "squads": [
+                "A",
+                "B"
+              ]
+            }
+          ],
+          "assign": [],
+          "note": ""
+        },
+        {
+          "label": "15 to 20 min",
+          "title": "Second Captain",
+          "orders": [
+            {
+              "squad": "A",
+              "places": [
+                "captain"
+              ],
+              "text": "Go for the Captain"
+            },
+            {
+              "squad": "B",
+              "places": [
+                "w5",
+                "w6"
+              ],
+              "text": "Take the water buildings by the Enemy Military Base"
+            },
+            {
+              "squad": "C",
+              "places": [
+                "w3",
+                "w4"
+              ],
+              "text": "Take the water buildings by Our Military Base"
+            },
+            {
+              "squad": "D",
+              "places": [
+                "captain"
+              ],
+              "text": "Go for the Captain"
+            }
+          ],
+          "timers": [
+            {
+              "at": "15:00",
+              "title": "Captain's second appearance",
+              "note": "",
+              "squads": [
+                "A",
+                "D"
+              ]
+            }
+          ],
+          "assign": [],
+          "note": ""
+        }
+      ],
+      "notes": [
+        "This is Team 1's plan from May 8. The team leader can update it with Edit plan.",
+        "Teleport the moment the game starts. HQ teleports have a 3 minute cooldown in Canyon Clash."
+      ]
     },
     "2": {
       "schema": 1,
