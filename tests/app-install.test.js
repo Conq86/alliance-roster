@@ -18,7 +18,11 @@ var UA = {
   iphoneWebView: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
   ipadDesktopMode: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
   windowsChrome: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  windowsFirefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0'
+  windowsFirefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+  macSafari: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
+  macChrome: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  macEdge: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+  macFirefox: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0'
 };
 
 test('Chrome on Android and Windows can install with the browser prompt', function () {
@@ -47,6 +51,22 @@ test('Firefox on a computer is told to use Chrome or Edge', function () {
 test('the installed app hides the button and is never called an in-app browser', function () {
   var i = A.detect(UA.iphoneWebView, true, false);
   assert.strictEqual(i.installed, true); assert.strictEqual(i.inApp, false);
+});
+
+test('an iPad in Safari (which says it is a Mac) gets the Add to Home Screen steps', function () {
+  var i = A.detect(UA.ipadDesktopMode, false, true), s = A.steps(i);
+  assert.strictEqual(i.ios, true); assert.strictEqual(i.macSafari, false);
+  assert.match(s.title, /Home Screen/); assert.match(s.body, /Share/); assert.match(s.body, /Add to Home Screen/); assert.match(s.body, /iPad/);
+});
+test('Safari on a Mac gets File > Add to Dock; Chrome, Edge and Firefox on a Mac do not', function () {
+  var s = A.detect(UA.macSafari, false, false);
+  assert.strictEqual(s.macSafari, true); assert.strictEqual(s.ios, false);
+  assert.match(A.steps(s).body, /Add to Dock/);
+  [UA.macChrome, UA.macEdge, UA.macFirefox, UA.windowsChrome, UA.iphoneSafari].forEach(function (ua) { assert.strictEqual(A.detect(ua, false, false).macSafari, false, ua); });
+  assert.doesNotMatch(A.steps(A.detect(UA.macChrome)).body, /Dock/);
+});
+test('every browser gets install steps it can follow', function () {
+  Object.keys(UA).forEach(function (k) { var s = A.steps(A.detect(UA[k], false, k === 'ipadDesktopMode')); assert.ok(s.title && s.body, k); });
 });
 
 console.log('\n' + passed + ' passed, ' + failures + ' failed');

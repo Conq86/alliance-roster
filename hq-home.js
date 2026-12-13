@@ -71,16 +71,21 @@
     return html || `<p class="ms-none">Nothing matches “${esc(String(query).trim())}”. Try a player name or a page like Rankings.</p>`;
   }
 
-  // The navigation. Top: every main page by name (wide screens). Bottom: the five a phone needs most,
-  // with Menu lit for the pages that live in the menu.
+  // The navigation. Top (tablets and computers): the main pages by name, then Menu, which opens the same
+  // "Everything POW" sheet as the phone's Menu, so every screen reaches everything (Get the app included).
+  // The last four pages (extra) step back into the menu on medium screens, where the bar is short of room;
+  // Menu is lit for those there, and for any page that has no name on the bar.
+  // Bottom (phones): the five a phone needs most, with Menu lit for the pages that live in the menu.
   const TOP = [['hq', 'HQ', ['go', 'hq']], ['planner', 'Planner', ['go', 'planner']], ['canyon', 'Canyon Clash', null], ['members', 'Members', ['go', 'members']],
-    ['events', 'Events', ['go', 'events']], ['artwork', 'Artwork', ['go', 'artwork']], ['resources', 'Resources', ['go', 'resources']], ['community', 'Community', ['go', 'community']]];
+    ['events', 'Events', ['go', 'events'], 1], ['artwork', 'Artwork', ['go', 'artwork'], 1], ['resources', 'Resources', ['go', 'resources'], 1], ['community', 'Community', ['go', 'community'], 1]];
   // The Canyon button goes back to the team last opened, or with none yet, to the team that names the player
   // (the linked player, or the name this device last looked up).
   const canyonAct = o => ['canyon', o.canyonTeam === 1 || o.canyonTeam === 2 ? String(o.canyonTeam) : 'mine'];
   const cur = on => on ? ' aria-current="page"' : '';
   function topHtml(view, o = {}) {
-    return TOP.map(([k, t, a]) => `<button ${act(a || canyonAct(o))}${cur(view === k)}>${t}</button>`).join('');
+    const top = TOP.find(([k]) => k === view), menuOn = !top ? cur(true) : top[3] ? ' data-extra-on' : '';
+    return TOP.map(([k, t, a, extra]) => `<button${extra ? ' class="top-extra"' : ''} ${act(a || canyonAct(o))}${cur(view === k)}>${t}</button>`).join('')
+      + `<button class="top-menu" data-menu="open" aria-haspopup="dialog"${menuOn}>${icon('menu')}<span>Menu</span></button>`;
   }
   const BOTTOM = [['hq', 'HQ', 'home'], ['planner', 'Planner', 'planner'], ['canyon', 'Canyon', 'map'], ['members', 'Members', 'members']];
   function bottomHtml(view, o = {}) {

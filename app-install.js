@@ -1,6 +1,8 @@
 // POW 713 app: the "Get the app" buttons install this site as an app on a phone or computer.
 // - Chrome, Edge and Samsung Internet (Android and desktop) get the browser's own install prompt.
 // - iPhone and iPad browsers can't be prompted, so the button shows the Share > Add to Home Screen steps.
+//   An iPad in Safari's desktop mode says it is a Mac; a touch screen gives it away.
+// - Safari on a Mac can't be prompted either; it gets File > Add to Dock.
 // - In-app browsers (a link opened inside Facebook, Messenger, Instagram, Discord and the like) can't
 //   install and often lose saved data, so the button says to open the site in the real browser first.
 // Any element with data-appinstall is a "Get the app" button. Static ones start hidden and are shown here.
@@ -15,8 +17,10 @@
     var android = /Android/.test(ua);
     // Android WebViews say "; wv)"; iOS in-app views leave out the "Safari/" token every real iOS browser has.
     var inApp = IN_APP.test(ua) || (android && /; wv\)/.test(ua)) || (ios && !/Safari\//.test(ua));
+    var otherBrowser = /Chrome\/|Chromium|CriOS|Edg\/|EdgiOS|OPR\/|Firefox\/|FxiOS/.test(ua);
     return {installed: !!standalone, ios: ios, android: android, inApp: !standalone && inApp,
-      firefox: /Firefox\//.test(ua) && !android && !ios};
+      firefox: /Firefox\//.test(ua) && !android && !ios,
+      macSafari: !ios && /Macintosh/.test(ua) && /Safari\//.test(ua) && !otherBrowser};
   }
 
   var win = typeof window === 'object' ? window : null;
@@ -47,13 +51,18 @@
     };
     if (i.ios) return {
       title: 'Add POW 713 to your Home Screen',
-      body: '<ol><li>Tap the <b>Share</b> button (the square with the arrow). In Safari it is at the bottom or top of the screen.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Open POW 713 from your Home Screen from now on.</li></ol>' +
+      body: '<ol><li>Tap the <b>Share</b> button (the square with the arrow). On iPad it is at the top right; on iPhone at the bottom or top. If you don\'t see it, tap <b>⋯</b> first.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Open POW 713 from your Home Screen from now on.</li></ol>' +
         '<p class="app-note">On iPhone and iPad the app keeps its own saved progress, separate from Safari. If you already saved planner progress in Safari, open the planner there, tap <b>Export backup</b>, then <b>Import backup</b> in the app.</p>'
     };
     if (i.android) return {
       title: 'Install the POW 713 app',
       body: '<ol><li>Open the browser menu (<b>⋮</b>, top right in Chrome).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Tap <b>Install</b>. Open POW 713 from your home screen from now on.</li></ol>' +
         '<p class="app-note">The app uses the same saved progress as Chrome on this phone, so nothing is lost.</p>'
+    };
+    if (i.macSafari) return {
+      title: 'Add POW 713 to your Dock',
+      body: '<ol><li>In the menu bar at the top of the screen, click <b>File</b>.</li><li>Choose <b>Add to Dock</b>, then click <b>Add</b>.</li><li>Open POW 713 from your Dock from now on.</li></ol>' +
+        '<p class="app-note">Add to Dock needs macOS Sonoma or newer. On an older Mac, open this page in <b>Chrome</b> or <b>Edge</b> and press <b>Get the app</b> there.</p>'
     };
     if (i.firefox) return {
       title: 'Install with Chrome or Edge',
@@ -117,7 +126,7 @@
     if (win.document.readyState === 'loading') win.document.addEventListener('DOMContentLoaded', start); else start();
   }
 
-  var api = {detect: detect, open: open, refresh: refreshButtons,
+  var api = {detect: detect, steps: steps, open: open, refresh: refreshButtons,
     installed: function () { return info().installed; }, inApp: function () { return info().inApp; }, ios: function () { return info().ios; }};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.POWApp = api;
