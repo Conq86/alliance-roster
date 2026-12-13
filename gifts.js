@@ -1,4 +1,4 @@
-/* POW gift codes and the weekly Lucky Rose, from POW's Discord (see tools/discord_feed.js).
+/* POW gift codes and the weekly Lucky Rose, gathered by tools/discord_feed.js.
    POWGifts.fill(el) draws both cards on the Events page; POWGifts.strip(el) draws the short HQ strip.
    Data: data/gifts/codes.json and data/gifts/roses.json; rules in gifts-core.js. */
 (() => {
@@ -38,12 +38,12 @@
   function roseCard(d, now) {
     if (!d.weeks) return '<section class="panel gf-rose"><div class="eyebrow">Lucky Rose</div><p>The lucky number couldn’t load right now. Try again in a minute.</p></section>';
     const found = Core.currentRose(d.weeks, now, d.offset);
-    if (!found) return '<section class="panel gf-rose"><div class="eyebrow">Lucky Rose</div><h3>Not posted yet.</h3><p>The lucky number shows here once it’s posted in POW’s Discord.</p></section>';
+    if (!found) return '<section class="panel gf-rose"><div class="eyebrow">Lucky Rose</div><h3>Not posted yet.</h3><p>The lucky number shows here soon after the new week starts.</p></section>';
     const w = found.week, earlier = d.weeks.filter(x => x !== w && x.from < w.from).slice(0, 6);
     return `<section class="panel gf-rose${found.current ? '' : ' gf-old'}"><div class="eyebrow">Lucky Rose · ${esc(range(w.from, w.to))}</div>`
       + `<div class="gf-rose-main"><strong class="gf-num">${esc(w.number)}</strong><div><b>${esc(roseName(w))}</b><small>${found.current ? 'This week’s lucky number' : 'Last week’s lucky number'}</small></div></div>`
       + (w.buffs.length || w.duration ? `<ul class="gf-buffs">${w.buffs.map(b => `<li><span>${esc(b.name)}</span><b>${esc(b.value)}</b></li>`).join('')}${w.duration ? `<li><span>Buff lasts</span><b>${esc(w.duration)}</b></li>` : ''}</ul>` : '')
-      + (found.current ? '' : `<p class="notice gf-wait">This week’s number isn’t posted yet. It usually goes up in POW’s Discord when the new week starts.</p>`)
+      + (found.current ? '' : `<p class="notice gf-wait">This week’s number isn’t in yet. It usually shows up within a few hours of the new week starting.</p>`)
       + (earlier.length ? `<details class="gf-more"><summary>Earlier weeks</summary><ol class="gf-history">${earlier.map(x => `<li><span>${esc(range(x.from, x.to))}</span><b>${esc(x.number)} ${esc(roseName(x))}</b>${x.buffs[0] ? `<small>${esc(x.buffs[0].name)} ${esc(x.buffs[0].value)}</small>` : ''}</li>`).join('')}</ol></details>` : '')
       + '</section>';
   }

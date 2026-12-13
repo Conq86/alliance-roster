@@ -90,3 +90,41 @@ test('a forwarded #lucky-roses post reads like the original', () => {
   assert.deepEqual([r.from, r.to, r.number, r.rose, r.duration], ['2026-12-07', '2026-12-13', 4, 'Yellow', '24 hours']);
   assert.equal(G.parseCodes(fwd).length, 0);
 });
+
+// ---- The public weekly rose log page ----
+test('reads a weekly rose log table, skipping rows that are not real weeks', () => {
+  const row = (...c) => '<tr>' + c.map(x => `<td>${x}</td>`).join('') + '</tr>';
+  const html = '<table><tr><th>Week of</th><th>Lucky #</th><th>Reward</th><th>Updated</th></tr>'
+    + row('21 Dec 2026', '3', 'Troop Load — +15% for 24 hours (Yellow Roses)', '21 Dec 2026, 03:00 UTC')       // later than tomorrow: skipped
+    + row('7 Dec 2026', '4', 'Allied Help Duration &mdash; +120 seconds for 24 hours (Yellow Roses)', '9 Dec 2026, 19:53 UTC')
+    + row('<a href="#">23 Nov 2026</a>', '2', 'Troop Load — +15% for 24 hours (Yellow Roses)', '23 Nov 2026, 10:40 UTC')
+    + row('8 Jun 2026', '4', 'Fragrance Lingers — Allied Help Duration +120s for 24h (Yellow Roses)', '8 Jun 2026, 12:00 UTC')
+    + row('3 Jun 2026', '6', '+120s Alliance Help boost for 24h', '3 Jun 2026, 21:15 UTC')                    // a Wednesday: skipped
+    + row('9 Nov 2026', '25', 'Research Speed-Up — +20% for 2 hours (Yellow Roses)', '')                     // no such number: skipped
+    + row('2 Nov 2026', '7', 'Troop Attack Buff — +10% for 2 hours (Yellow Roses)', '')
+    + '</table>';
+  const log = G.parseWeekLog(html, Date.parse('2026-12-13T09:00:00Z'));
+  assert.deepEqual(log.weeks.map(w => [w.from, w.to, w.number]), [['2026-12-07', '2026-12-13', 4], ['2026-11-23', '2026-11-29', 2], ['2026-11-02', '2026-11-08', 7], ['2026-06-08', '2026-06-14', 4]]);
+  assert.equal(log.skipped, 3);
+  assert.deepEqual(log.weeks[0], { from: '2026-12-07', to: '2026-12-13', number: 4, rose: 'Yellow', buffs: [{ name: 'Allied Help Duration', value: '+120 seconds' }],
+    duration: '24 hours', postedAt: '2026-12-09T19:53:00.000Z', id: '', via: 'web' });
+  assert.deepEqual(log.weeks[3].buffs, [{ name: 'Allied Help Duration', value: '+120s' }]);
+  assert.equal(log.weeks[2].postedAt, '2026-11-02T02:00:00.000Z');   // no log time: the week's start
+  assert.deepEqual(G.parseWeekLog('<p>gone</p>', Date.now()).weeks, []);
+});
+
+test('reward wording in its different forms', () => {
+  assert.deepEqual(G.parseReward('+120s Alliance Help boost for 24h'), { buffs: [{ name: 'Alliance Help boost', value: '+120s' }], duration: '24 hours', rose: '' });
+  assert.deepEqual(G.parseReward('Construction Buff — 20% boost for 2 hours (Yellow Roses)'), { buffs: [{ name: 'Construction Buff', value: '20% boost' }], duration: '2 hours', rose: 'Yellow' });
+  assert.equal(G.parseReward('—'), null);
+  assert.equal(G.decodeEntities('A &amp; B &#x2014; &rsquo;s &bogus;'), 'A & B — ’s &bogus;');
+});
+
+test('weeks from two sources: one per week, the later word wins', () => {
+  const a = { from: '2026-12-07', to: '2026-12-13', number: 4, buffs: [], postedAt: '2026-12-07T02:21:00Z', via: 'discord' };
+  const b = { ...a, number: 5, postedAt: '2026-12-09T19:53:00Z', via: 'web' };
+  assert.equal(G.mergeWeeks([a], [b])[0].number, 5);
+  assert.equal(G.mergeWeeks([b], [a])[0].number, 5);
+  assert.equal(G.mergeWeeks([a], [{ ...b, postedAt: 'soon' }])[0].number, 4);
+  assert.equal(G.mergeWeeks([a, { ...a, from: '2026-11-30', to: '2026-12-06' }], []).length, 2);
+});
