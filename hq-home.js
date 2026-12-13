@@ -90,36 +90,55 @@
   }
 
   // The linked player's own parts of the HQ page (me-core.js keeps the link; headquarters.js gathers the numbers).
-  // me: { uid, name, label, rank, hq, power, change: { text, up } | null, place, of } with numbers already
+  // me: { uid, name, label, rank, hq, power, change: { text, up, down } | null, place, of, pic } with numbers already
   // formatted, or { uid, name, missing: true } when the player is in none of the latest reads.
+  // pic: { src, kind: 'ch' | 'bd' } — the member's character art, else their badge — or null.
+  // No box: the name and power sit on the page with the picture fading in behind them on the right.
+  // A member with no art yet gets the first letter of their name in its place.
   function meCardHtml(me) {
-    if (me.missing) return `<button class="cg-me" data-go="me">${icon('me')}<span class="cg-me-name"><b dir="auto">${esc(me.name)}</b><small>Not in the latest member lists</small></span><span class="cg-me-go">My Player →</span></button>`;
-    const role = [me.label, Number.isInteger(me.rank) ? 'R' + me.rank : '', me.hq != null ? 'HQ ' + me.hq : ''].filter(Boolean).map(esc).join(' · ');
-    return `<button class="cg-me" data-go="me">${icon('me')}<span class="cg-me-name"><b dir="auto">${esc(me.name)}</b><small>${role}</small></span>`
-      + `<span class="cg-me-num"><b>${esc(me.power ?? '—')}</b><small${me.change ? ` class="me-delta ${me.change.up ? 'me-up' : me.change.down ? 'me-down' : ''}"` : ''}>${me.change ? esc(me.change.text) : 'Power'}</small></span>`
-      + (me.place ? `<span class="cg-me-num"><b>#${esc(me.place)}</b><small>of ${esc(me.of)} by power</small></span>` : '')
-      + '<span class="cg-me-go">My Player →</span></button>';
+    const pic = me.pic && me.pic.src
+      ? `<img class="cg-me-pic cg-me-${me.pic.kind === 'bd' ? 'bd' : 'ch'}" src="${esc(me.pic.src)}" alt="" decoding="async">`
+      : `<span class="cg-me-pic cg-me-letter" aria-hidden="true">${esc([...String(me.name || '?')][0].toUpperCase())}</span>`;
+    const go = '<span class="cg-me-go">My Player →</span>';
+    if (me.missing) return `<button class="cg-me" data-go="me">${pic}<span class="cg-me-text"><b class="cg-me-name" dir="auto">${esc(me.name)}</b><span class="cg-me-sub">Not in the latest member lists</span>${go}</span></button>`;
+    const delta = me.change ? ` <small class="me-delta ${me.change.up ? 'me-up' : me.change.down ? 'me-down' : ''}">${esc(me.change.text)}</small>` : '';
+    return `<button class="cg-me" data-go="me">${pic}<span class="cg-me-text"><b class="cg-me-name" dir="auto">${esc(me.name)}</b>`
+      + `<span class="cg-me-power"><strong>${esc(me.power ?? '—')}</strong>${delta}</span>`
+      + `<span class="cg-me-go">${me.place ? `#${esc(me.place)} of ${esc(me.of)} · ` : ''}My Player →</span></span></button>`;
   }
-  // Next to this week's codes: the player ID the gift center asks for, ready to copy.
-  function meIdHtml(me, copied) {
-    return `<p class="cg-id me-id"><span>Your player ID</span><code>${esc(me.uid)}</code><button class="btn" data-me="copy">${copied ? 'Copied ✓' : 'Copy'}</button></p>`;
+  // Canyon Clash on HQ: the header and the two team buttons, nothing more. Linked, the team whose plan names
+  // the player is lit and marked as theirs; until that's known, or if neither names them, the last team
+  // opened on this device is lit. c: null while the plans load, { error: true }, or { teams: [{ team }] }.
+  // The section keeps its id when linked so the page can swap the loading version for the answer.
+  function canyonHtml(c, last, linked) {
+    const mine = c && c.teams ? c.teams.map(t => t.team) : [];
+    const lit = t => mine.length ? mine.includes(t) : last === t;
+    const btn = t => `<button class="cg-team${lit(t) ? ' last' : ''}" data-canyon="${t}">Team ${t}${mine.includes(t) ? ' · yours' : ' plan'}</button>`;
+    return `<section class="cg-canyon"${linked ? ' id="cgCanyonMe"' : ''} aria-labelledby="cgCanyon"><div class="cg-canyon-head"><span class="cg-badge">${icon('map')}</span>`
+      + `<div><h2 id="cgCanyon">Canyon Clash</h2><p>This week’s plan and your building</p></div></div>`
+      + `<div class="cg-canyon-teams">${btn(1)}${btn(2)}</div></section>`;
   }
-  // Canyon Clash for the linked player: where this week's plans send them, one tap to that team's map.
-  // c: null while the plans load, { error: true }, or { teams: [{ team, spots: [{ phase, phaseLabel, placeLabel }] }], stale }.
-  // The section keeps its id so the page can swap the loading version for the answer.
-  function meCanyonHtml(c, last) {
-    const team = (t, main) => `<button class="cg-team${main ? ' last' : ''}" data-canyon="${t}">${main ? `Open my spot on Team ${t}` : `Team ${t} plan`}</button>`;
-    const both = () => `<div class="cg-canyon-teams">${team(1, last === 1)}${team(2, last === 2)}</div>`;
-    const head = sub => `<div class="cg-canyon-head"><span class="cg-badge">${icon('map')}</span><div><h2 id="cgCanyon">Canyon Clash</h2><p>${sub}</p></div></div>`;
-    const shell = body => `<section class="cg-canyon" id="cgCanyonMe" aria-labelledby="cgCanyon">${body}</section>`;
-    if (!c) return shell(head('Checking this week’s plans for your spot…') + both());
-    if (c.error) return shell(head('This week’s plans couldn’t be checked right now.') + both());
-    if (!c.teams || !c.teams.length) return shell(head('You’re not named in either team’s plan this week. Follow your squad’s orders.') + both());
-    const named = c.teams.map(t => t.team);
-    const spots = c.teams.map(t => `<ul class="cg-spots">${t.spots.map(s => `<li><span>${c.teams.length > 1 ? `Team ${t.team} · ` : ''}Phase ${s.phase + 1}${s.phaseLabel ? ' · ' + esc(s.phaseLabel) : ''}</span><b>${esc(s.placeLabel)}</b></li>`).join('')}</ul>`).join('');
-    return shell(head(c.teams.length > 1 ? 'You’re in both teams’ plans this week' : `Your spot on Team ${c.teams[0].team} this week`) + spots
-      + (c.stale ? '<p class="cg-stale">From this device’s saved copy of the plan, so it may be out of date.</p>' : '')
-      + `<div class="cg-canyon-teams">${[1, 2].map(t => team(t, named.includes(t))).join('')}</div>`);
+  const meCanyonHtml = (c, last) => canyonHtml(c, last, true);
+  // Unlinked, the banner's place holds the box to link: type a name or paste the player ID, pick yourself,
+  // then confirm. Once linked the page redraws with the banner here instead.
+  // l: { query, hits: the results html (POWMeView.hitsHtml, so typing can redraw #meHits on its own),
+  //      pick: { uid, name, label, rank, hq, power } with power formatted, or null }
+  function linkBoxHtml(l = {}) {
+    const hide = '<button class="link-button cg-hide" data-me="hidehome">Hide</button>';
+    const head = (title, sub, extra) => `<div class="cg-link-head">${icon('me')}<div><h2 id="cgLink">${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${extra || ''}</div>`;
+    const shell = body => `<section class="cg-link" aria-labelledby="cgLink">${body}</section>`;
+    if (l.pick) {
+      const p = l.pick, role = [p.label, Number.isInteger(p.rank) ? 'R' + p.rank : '', p.hq != null ? 'HQ ' + p.hq : '', p.power ? p.power + ' power' : ''].filter(Boolean).map(esc).join(' · ');
+      return shell(head('Is this you?', '')
+        + `<p class="cg-link-who"><b dir="auto">${esc(p.name)}</b><span>${role}</span></p>`
+        + `<p class="cg-link-note">Player ID ${esc(p.uid)}. It should match the ID on your profile in the game.</p>`
+        + '<div class="cg-link-row"><button class="btn primary" data-me="confirm">That’s me</button><button class="btn quiet" data-me="cancel">Not me</button></div>'
+        + '<p class="cg-link-note">Saved on this device only. No password, and nothing is sent anywhere.</p>');
+    }
+    return shell(head('Make this page yours', 'Find your player to see your power, your Canyon team and your next upgrade here.', hide)
+      + '<label class="sr-only" for="meFind">Your name in game, or your player ID</label>'
+      + `<input id="meFind" class="cg-link-find" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Your name or player ID" value="${esc(l.query || '')}">`
+      + `<div id="meHits">${l.hits || '<p class="small muted">Type at least 2 letters of your name, or paste your player ID.</p>'}</div>`);
   }
   // The planner button's second line for the linked player: their next goal in the plan they have open.
   // plan: POWPlannerCore.planSummary of this device's planner save, or null.
@@ -134,9 +153,10 @@
   // The HQ page. Live parts are slots that events.js (#powToday) and gifts.js (#powGifts) fill.
   // o: { members, power, rank, server, freshness, changes: { since, joined, left } | null, artwork: { done, of } | null,
   //      installed, canyonTeam, rosterMissing: html shown instead of the alliance line,
-  //      me: the linked player (see meCardHtml) or null, meCanyon, plan, copied, linkHidden: the member hid the "link" line }
-  // Linked, the page leads with the player and each part fills in with them. Unlinked, it is the alliance's
-  // page, with one line, which can be hidden, that offers to link.
+  //      me: the linked player (see meCardHtml) or null, meCanyon, plan, link: the link box (see linkBoxHtml),
+  //      linkHidden: the member hid the link box }
+  // This week's rose and code lead for everyone. Linked, the player comes next and each part fills in with
+  // them. Unlinked, it is the alliance's page, with the box to link, which can be hidden, where the player goes.
   const TOOLS = ['events', 'rankings', 'find', 'growth', 'warbook', 'artwork', 'videos', 'submit', 'cities'];
   function homeHtml(o = {}) {
     const me = o.me && o.me.uid ? o.me : null;
@@ -146,13 +166,11 @@
     const team = o.canyonTeam;
     const art = o.artwork ? `${o.artwork.done} of ${o.artwork.of} drawn` : 'Characters and badges';
     const c = o.changes;
-    const link = me || o.linkHidden ? '' : `<p class="cg-linkme">${icon('me')}<span>Link your player to make this page yours.</span><button class="link-button" data-go="me">Link my player →</button><button class="link-button cg-hide" data-me="hidehome">Hide</button></p>`;
-    const canyon = me && !me.missing ? meCanyonHtml(o.meCanyon || null, team)
-      : `<section class="cg-canyon" aria-labelledby="cgCanyon"><div class="cg-canyon-head"><span class="cg-badge">${icon('map')}</span><div><h2 id="cgCanyon">Canyon Clash</h2><p>This week’s plan and your building</p></div></div>`
-        + `<div class="cg-canyon-teams"><button class="cg-team${team === 1 ? ' last' : ''}" data-canyon="1">Team 1 plan</button><button class="cg-team${team === 2 ? ' last' : ''}" data-canyon="2">Team 2 plan</button></div></section>`;
+    const link = me || o.linkHidden ? '' : linkBoxHtml(o.link);
+    const canyon = canyonHtml(me && !me.missing ? o.meCanyon || null : null, team, !!(me && !me.missing));
     const memberLine = me && me.place ? `You’re #${esc(me.place)} of ${esc(me.of)} by power` : `${o.members != null ? esc(o.members) + ' · ' : ''}stats and art`;
-    return `<h1 class="sr-only">POW 713 Headquarters</h1>${me ? meCardHtml(me) : link}${meta}`
-      + '<div id="powGifts" class="cg-live"></div>' + (me ? meIdHtml(me, o.copied) : '') + '<div id="powToday"></div>'
+    return '<h1 class="sr-only">POW 713 Headquarters</h1><div id="powGifts" class="cg-live"></div>'
+      + `${me ? meCardHtml(me) : link}${meta}<div id="powToday"></div>`
       + canyon
       + `<div class="cg-big"><button data-go="planner">${icon('planner')}<span><b>POW Planner</b><small>${esc(me ? planLine(o.plan) : 'Your upgrades')}</small></span></button>`
       + `<button data-hqtab="roster">${icon('members')}<span><b>Members</b><small>${memberLine}</small></span></button></div>`
@@ -161,5 +179,5 @@
       + `<p class="cg-change"><span>${c && c.since ? `Since ${esc(c.since)}: ${esc(c.joined)} joined · ${esc(c.left)} left` : 'Membership changes show after the next verified comparison.'}</span><button class="link-button" data-hqtab="history">Joined and left →</button></p>`;
   }
 
-  window.POWHome = { icon, places, menuHtml, searchHtml, topHtml, bottomHtml, homeHtml, meCanyonHtml, planLine, TOOLS };
+  window.POWHome = { icon, places, menuHtml, searchHtml, topHtml, bottomHtml, homeHtml, meCanyonHtml, linkBoxHtml, planLine, TOOLS };
 })();
