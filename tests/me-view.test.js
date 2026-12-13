@@ -108,3 +108,26 @@ test('the planner keeps one link with the rest of the site', () => {
   }
   assert.match(src, /if\(restored\.player&&window\.POWMe&&!window\.POWMe\.get\(\)\)window\.POWMe\.set\(restored\.player\)/);
 });
+
+test('My Player shows the Canyon spots, says when you are not named, and never invents one', () => {
+  const loading = V.canyonHtml(null);
+  assert.match(loading, /id="meCanyon"/);
+  assert.match(text(loading), /Checking this week’s plans/);
+  const found = V.canyonHtml({ teams: [{ team: 2, spots: [{ phase: 1, phaseLabel: 'Before the military bases open', placeLabel: 'Our Field Hospital', note: '' }] }], stale: false });
+  assert.match(text(found), /Team 2 Phase 2 · Before the military bases open Our Field Hospital/);
+  assert.match(found, /data-canyon="2">Open my spot on Team 2/);
+  const none = V.canyonHtml({ teams: [], stale: true });
+  assert.match(text(none), /not named in either team’s plan/);
+  assert.match(text(none), /saved copy, so it may be out of date/);
+  assert.match(none, /data-canyon="1"/);
+  assert.match(text(V.canyonHtml({ error: true })), /couldn’t be checked/);
+  assert.match(V.pageHtml({ me: { uid: SHAWN, name: 'Conq86' }, player: { name: 'Conq86' }, canyon: loading }), /id="meCanyon"/);
+});
+
+test('the site hands Canyon Clash the linked player and the roster, and fills My Player’s Canyon part', () => {
+  const hq = read('headquarters.js');
+  assert.match(hq, /who: meWho\(\), people: Me \? meLists\(\) : \[\]/);
+  assert.match(hq, /if \(state\.view === 'me'\) fillCanyon\(\);/);
+  assert.match(hq, /Me\.names\(me\.uid, name,/);   // old names from the membership log come along
+  assert.match(hq, /a\.canyon === '2' \? 2 : a\.canyon === '1' \? 1 : null/);
+});

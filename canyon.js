@@ -173,12 +173,18 @@
   // ---------- the member view ----------
   function view(el, ctx) {
     const { b, team, plan, source, onRoute } = ctx;
-    let name = store.get(NAME_KEY) || '';
+    // Whose spots to show: a name typed here, else the player this device is linked to (My Player), else
+    // the name this page remembered before linking existed.
+    const linked = ctx.who && ctx.who.uid ? ctx.who : null;
+    let typed = linked ? '' : store.get(NAME_KEY) || '';
+    const target = () => typed || linked || '';
+    const shown = () => typed || (linked ? linked.name : '');
     // Open on the first phase that names you, so a member sees their own spot first.
-    let phase = (Core.findName(plan, name)[0] || { phase: 0 }).phase;
+    let phase = (Core.findName(plan, target())[0] || { phase: 0 }).phase;
     const draw = () => {
       const empty = Core.isEmpty(plan), p = plan.phases[phase];
-      const found = Core.findName(plan, name);
+      const q = Core.who(target()), name = shown(), mine = !typed && !!linked;
+      const found = Core.findName(plan, q);
       const placeName = id => b.byId[id]?.label || id;
       const src = { live: plan.updatedAt ? `Saved ${when(plan.updatedAt)}${plan.updatedBy ? ' by ' + plan.updatedBy : ''}.` : 'Saved plan.',
         seed: plan.updatedAt ? `Posted ${when(plan.updatedAt)}${plan.updatedBy ? ' by ' + plan.updatedBy : ''}.` : '',
@@ -192,14 +198,18 @@
         + `<div class="row spread cc-top"><div class="segmented" role="group" aria-label="Team">${Core.TEAMS.map(t => `<button data-cc-team="${t}" aria-pressed="${t === team}">Team ${t}</button>`).join('')}</div><button class="btn quiet" data-cc-edit>Edit plan</button></div>`;
       if (source === 'device' || source === 'offline') html += `<div class="notice cc-stale" role="status">${esc(src)}</div>`;
       if (empty) { el.innerHTML = html + (missing ? '' : `<section class="panel empty"><strong>Nothing here yet.</strong>Team ${team}'s leader can post this week's plan with Edit plan.</section>`); return; }
-      html += `<form class="cc-find panel" data-cc-find><label for="ccName">Find your name</label><div class="row"><input id="ccName" type="search" autocomplete="nickname" placeholder="Your game name" value="${esc(name)}"><button class="btn primary">Find</button></div>`
-        + (name ? `<p role="status">${found.length ? found.map(f => `Phase ${f.phase + 1}: <b>${esc(placeName(f.place))}</b>${f.note ? ' (' + esc(f.note) + ')' : ''}`).join(' · ') : `${esc(name)} isn't named in this plan. Follow your squad's orders.`}</p>` : '<p>Your name is remembered on this device.</p>') + '</form>';
+      const spots = found.length ? found.map(f => `Phase ${f.phase + 1}: <b>${esc(placeName(f.place))}</b>${f.note ? ' (' + esc(f.note) + ')' : ''}`).join(' · ') : '';
+      html += `<form class="cc-find panel" data-cc-find><label for="ccName">${linked ? 'Find another name' : 'Find your name'}</label><div class="row"><input id="ccName" type="search" autocomplete="nickname" placeholder="${linked ? 'Another player' : 'Your game name'}" value="${esc(typed)}"><button class="btn primary">Find</button>${linked && typed ? `<button type="button" class="btn quiet" data-cc-me>Back to ${esc(linked.name)}</button>` : ''}</div>`
+        + (name ? `<p role="status">${spots ? (mine ? `<b>${esc(name)}</b> (you) · ` : '') + spots
+            : `${mine ? `<b>${esc(name)}</b> (you)` : esc(name)} isn't named in Team ${team}'s plan. Follow your squad's orders.`}</p>`
+          : '<p>Your name is remembered on this device.</p>')
+        + (linked ? '' : '<p class="cc-linkme">Link your player on <button type="button" class="link-button" data-go="me">My Player</button> and this page opens on your spot, even after a name change.</p>') + '</form>';
       html += `<div class="cc-phases" role="tablist" aria-label="Phases">${plan.phases.map((ph, i) => `<button role="tab" data-cc-phase="${i}" aria-selected="${i === phase}"><small>${esc(ph.label || 'Phase ' + (i + 1))}</small>${esc(ph.title)}</button>`).join('')}</div>`;
-      html += `<section class="cc-phase" role="tabpanel"><div class="cc-board">${mapHtml(b, p, plan.phases[phase - 1], Core.pins(p, name), p.title)}${legendHtml()}</div>`
+      html += `<section class="cc-phase" role="tabpanel"><div class="cc-board">${mapHtml(b, p, plan.phases[phase - 1], Core.pins(p, q), p.title)}${legendHtml()}</div>`
         + `<div class="cc-side"><div class="eyebrow">Phase ${phase + 1} of ${plan.phases.length}${p.label ? ' · ' + esc(p.label) : ''}</div><h2>${esc(p.title)}</h2>`
         + (p.timers.length ? `<ul class="cc-timers">${p.timers.map(t => `<li><span class="cc-at">${esc(t.at)}</span><span class="cc-what"><b>${esc(t.title)}</b>${t.note ? `<small>${esc(t.note)}</small>` : ''}</span><span class="cc-who">${t.squads.map(s => `<i class="sq sq-${s}">${s}</i>`).join('')}</span></li>`).join('')}</ul>` : '')
         + (p.orders.length ? `<h3>Squad orders</h3><ul class="cc-orders">${p.orders.map(o => `<li><i class="sq sq-${o.squad}" aria-label="${SQUAD_NAMES[o.squad]}">${o.squad}</i><span><b>${esc(o.text || o.places.map(placeName).join(' and '))}</b>${o.text && o.places.length ? `<small>${esc(o.places.map(placeName).join(' and '))}</small>` : ''}</span></li>`).join('')}</ul>` : '')
-        + (p.assign.length ? `<h3>Who goes where</h3><ul class="cc-assign">${p.assign.map(a => `<li><b>${esc(placeName(a.place))}</b>${a.note ? `<small>${esc(a.note)}</small>` : ''}<span class="cc-names">${a.names.map(n => `<span class="${Core.key(n) === Core.key(name) ? 'you' : ''}">${esc(n)}</span>`).join('')}</span></li>`).join('')}</ul>` : '')
+        + (p.assign.length ? `<h3>Who goes where</h3><ul class="cc-assign">${p.assign.map(a => `<li><b>${esc(placeName(a.place))}</b>${a.note ? `<small>${esc(a.note)}</small>` : ''}<span class="cc-names">${a.names.map((n, i) => `<span class="${Core.isYou(a, i, q) ? 'you' : ''}">${esc(n)}</span>`).join('')}</span></li>`).join('')}</ul>` : '')
         + (p.note ? `<p class="cc-note">${esc(p.note)}</p>` : '') + '</div></section>';
       if (plan.notes.length) html += `<section class="panel cc-notes"><h3>For everyone</h3><ul>${plan.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>`;
       el.innerHTML = html;
@@ -209,15 +219,17 @@
       if (t.dataset.ccTeam) onRoute({ canyonTeam: Number(t.dataset.ccTeam), canyonEdit: false });
       else if ('ccEdit' in t.dataset) onRoute({ canyonTeam: team, canyonEdit: true });
       else if (t.dataset.ccPhase) { phase = Number(t.dataset.ccPhase); draw(); el.querySelector(`[data-cc-phase="${phase}"]`)?.focus(); }
+      else if ('ccMe' in t.dataset) { typed = ''; open(); }
     };
+    // Show the first phase that names whoever is being looked for.
+    const open = () => { const f = Core.findName(plan, target()); if (f.length) phase = f[0].phase; draw(); };
     el.onsubmit = e => {
       if (!e.target.matches('[data-cc-find]')) return;
       e.preventDefault();
-      name = el.querySelector('#ccName').value.trim().slice(0, 24);
-      if (name) store.set(NAME_KEY, name); else store.del(NAME_KEY);
-      // Open the first phase that names you.
-      const f = Core.findName(plan, name); if (f.length) phase = f[0].phase;
-      draw();
+      typed = el.querySelector('#ccName').value.trim().slice(0, 24);
+      // Linked, a name typed here is a one-off look at someone else; unlinked, it is remembered as yours.
+      if (!linked) { if (typed) store.set(NAME_KEY, typed); else store.del(NAME_KEY); }
+      open();
     };
     draw();
   }
@@ -231,6 +243,39 @@
     if (!draft) draft = JSON.parse(JSON.stringify(ctx.plan));
     if (!draft.phases.length) draft.phases = [1, 2, 3].map(Core.blankPhase);
     draft.team = team;
+    // Members to pick names from (the roster), and every name already in the plan matched to its player
+    // where exactly one roster player has that name, so the plan keeps finding them after a name change.
+    const people = Array.isArray(ctx.people) ? ctx.people : [];
+    draft.phases.forEach(p => p.assign.forEach(a => Core.linkNames(a, people)));
+    const listId = 'ccPeople' + team;
+    const datalist = people.length ? `<datalist id="${listId}">${people.map(p => `<option value="${esc(p.name)}">${esc(p.label || '')}</option>`).join('')}</datalist>` : '';
+    // The names on one building: each a chip that can be removed, then a box to add more. A chip matched
+    // to a roster player says so; a name that matched no one is shown as typed.
+    const namesBox = (p, i, ai) => {
+      const a = p.assign[ai];
+      const chips = a.names.map((n, k) => {
+        const linkedTo = a.ids && a.ids[k];
+        return `<span class="cc-chip${linkedTo ? ' cc-linked' : ''}" title="${linkedTo ? 'Matched to this roster player' : 'Not matched to a roster player; found by name only'}">${esc(n)}<button type="button" data-cc-unname="${i}.${ai}.${k}" aria-label="Remove ${esc(n)}">×</button></span>`;
+      }).join('');
+      const full = a.names.length >= Core.LIMITS.names;
+      return `<div class="cc-field cc-namebox"><span>Names</span><div class="cc-chips">${chips}${full ? '' : `<input data-addname="${i}.${ai}" ${people.length ? `list="${listId}"` : ''} autocomplete="off" maxlength="${Core.LIMITS.name * 4}" placeholder="Add a member" aria-label="Add a name to this building">`}</div></div>`;
+    };
+    // Adds typed names (commas or new lines split several) to one building, each with its player ID when
+    // the roster has exactly one player by that name.
+    const addNames = (ref, text) => {
+      const [i, ai] = ref.split('.').map(Number), a = draft.phases[i] && draft.phases[i].assign[ai];
+      if (!a) return false;
+      const ids = a.names.map((n, k) => (a.ids && a.ids[k]) || '');
+      let added = false;
+      String(text).split(/[\n,]+/).map(x => x.trim().slice(0, Core.LIMITS.name)).filter(Boolean).forEach(n => {
+        if (a.names.length >= Core.LIMITS.names || a.names.some(m => Core.key(m) === Core.key(n))) return;
+        a.names.push(n); ids.push(Core.idFor(n, people)); added = true;
+      });
+      if (ids.some(Boolean)) a.ids = ids; else delete a.ids;
+      return added;
+    };
+    // After a redraw, put the cursor back in the box the name went into.
+    const refocus = ref => { const box = el.querySelector(`[data-addname="${ref}"]`); if (box && box.focus) box.focus(); };
     let previewing = false, status = '', busy = false;
     const keep = () => store.set(DRAFT_KEY(team), JSON.stringify(draft));
     const opts = (sel, blank) => (blank ? `<option value="">${blank}</option>` : '') + b.places.map(p => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.label)}</option>`).join('');
@@ -254,18 +299,18 @@
           }).join('')
           + `<h3>Timers</h3>` + p.timers.map((t, ti) => `<div class="cc-timer-row">${field(`phases.${i}.timers.${ti}.at`, 'Time', t.at, 'maxlength="12" placeholder="05:00"')}${field(`phases.${i}.timers.${ti}.title`, 'What', t.title, 'maxlength="80" placeholder="First Captain"')}${field(`phases.${i}.timers.${ti}.note`, 'Details', t.note, 'maxlength="300"')}<fieldset class="cc-checks"><legend>Squads</legend>${Core.SQUADS.map(s => `<label><input type="checkbox" data-squad="${i}.${ti}.${s}" ${t.squads.includes(s) ? 'checked' : ''}> ${s}</label>`).join('')}</fieldset><button class="btn quiet" data-cc-del="timers.${i}.${ti}" aria-label="Remove this timer">Remove</button></div>`).join('')
           + `<button class="btn" data-cc-add="timers.${i}">+ Add a timer</button>`
-          + `<h3>Who goes where</h3>` + p.assign.map((a, ai) => `<div class="cc-assign-row"><label class="cc-field"><span>Building</span><select data-path="phases.${i}.assign.${ai}.place">${opts(a.place)}</select></label><label class="cc-field"><span>Names, one per line or with commas</span><textarea data-names="${i}.${ai}" rows="2">${esc(a.names.join(', '))}</textarea></label>${field(`phases.${i}.assign.${ai}.note`, 'Note', a.note, 'maxlength="120"')}<button class="btn quiet" data-cc-del="assign.${i}.${ai}" aria-label="Remove this building">Remove</button></div>`).join('')
+          + `<h3>Who goes where</h3>` + p.assign.map((a, ai) => `<div class="cc-assign-row"><label class="cc-field"><span>Building</span><select data-path="phases.${i}.assign.${ai}.place">${opts(a.place)}</select></label>${namesBox(p, i, ai)}${field(`phases.${i}.assign.${ai}.note`, 'Note', a.note, 'maxlength="120"')}<button class="btn quiet" data-cc-del="assign.${i}.${ai}" aria-label="Remove this building">Remove</button></div>`).join('')
           + `<button class="btn" data-cc-add="assign.${i}">+ Add a building</button>`
           + `<label class="cc-field"><span>Phase note</span><textarea data-path="phases.${i}.note" rows="2" maxlength="300">${esc(p.note)}</textarea></label>`
           + `<div class="row">${i > 0 ? `<button class="btn quiet" data-cc-move="${i}.-1">Move up</button>` : ''}${i < draft.phases.length - 1 ? `<button class="btn quiet" data-cc-move="${i}.1">Move down</button>` : ''}<button class="btn quiet" data-cc-del="phases.${i}">Remove phase ${i + 1}</button></div></fieldset>`;
       });
       html += draft.phases.length < Core.LIMITS.phases ? '<button class="btn" data-cc-add="phases">+ Add a phase</button>' : '';
       html += `<label class="cc-field panel cc-notes-edit"><span>Notes for everyone, one per line</span><textarea data-notes rows="5">${esc(draft.notes.join('\n'))}</textarea></label>`;
-      const name = store.get(NAME_KEY) || draft.updatedBy || '';
+      const name = (ctx.who && ctx.who.uid && ctx.who.name) || store.get(NAME_KEY) || draft.updatedBy || '';
       html += `<section class="panel cc-save"><h3>Save for Team ${team}</h3><div class="cc-two"><label class="cc-field"><span>Your game name</span><input id="ccEditor" autocomplete="nickname" maxlength="24" value="${esc(name)}"></label><label class="cc-field"><span>Team ${team} editor key</span><input id="ccKey" type="password" autocomplete="off" maxlength="80"></label></div>`
         + `<p class="small muted">The editor key comes from the alliance owner. It is not saved on this device.</p><div class="row"><button class="btn quiet" data-cc-preview>Preview</button><button class="btn primary" data-cc-save ${busy ? 'disabled' : ''}>${busy ? 'Saving…' : 'Save and post'}</button><button class="btn quiet" data-cc-download>Download plan file</button></div>`
         + `<p class="cc-status" role="status">${esc(status)}</p></section>`;
-      el.innerHTML = html;
+      el.innerHTML = html + datalist;
     };
     const setPath = (path, value) => {
       const parts = path.split('.'); let o = draft;
@@ -277,14 +322,32 @@
     el.oninput = e => {
       const t = e.target;
       if (t.dataset.path) setPath(t.dataset.path, t.value);
-      else if (t.dataset.names) { const [i, ai] = t.dataset.names.split('.').map(Number); draft.phases[i].assign[ai].names = t.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).slice(0, Core.LIMITS.names); }
+      else if (t.dataset.addname) {
+        // A name picked from the member list, or a comma or new line typed after a name, adds it straight away.
+        // Picking from the list arrives as a whole replacement (no inputType in some browsers); typing a name
+        // that happens to match someone waits for Enter, a comma or leaving the box, so "Jay" can become "Jay725".
+        const v = t.value, picked = (!e.inputType || e.inputType === 'insertReplacementText') && people.some(p => p.name === v.trim());
+        if (!picked && !/[\n,]/.test(v)) return;
+        if (addNames(t.dataset.addname, v)) { keep(); note = ''; draw(); refocus(t.dataset.addname); } else t.value = '';
+        return;
+      }
       else if (t.dataset.squad) { const [i, ti, s] = t.dataset.squad.split('.'); const list = draft.phases[i].timers[ti].squads; const at = list.indexOf(s); if (t.checked && at < 0) list.push(s); if (!t.checked && at >= 0) list.splice(at, 1); list.sort(); }
       else if ('notes' in t.dataset) draft.notes = t.value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, Core.LIMITS.notes);
       else return;
       keep();
     };
     // A building picked or cleared can move the other picks along, so the row is redrawn to match.
-    el.onchange = e => { el.oninput(e); if ((e.target.dataset.path || '').includes('.places.')) draw(); };
+    el.onchange = e => {
+      // Leaving a names box with a name still in it adds that name.
+      if (e.target.dataset.addname) { if (e.target.value.trim() && addNames(e.target.dataset.addname, e.target.value)) { keep(); draw(); } return; }
+      el.oninput(e); if ((e.target.dataset.path || '').includes('.places.')) draw();
+    };
+    el.onkeydown = e => {
+      if (e.key !== 'Enter' || !e.target.dataset || !e.target.dataset.addname) return;
+      e.preventDefault();
+      const ref = e.target.dataset.addname;
+      if (addNames(ref, e.target.value)) { keep(); note = ''; draw(); refocus(ref); }
+    };
     el.onclick = e => {
       const t = e.target.closest('button'); if (!t || !el.contains(t)) return;
       const d = t.dataset;
@@ -294,7 +357,8 @@
       if ('ccPreview' in d) { previewing = true; draw(); window.scrollTo(0, 0); return; }
       if ('ccDownload' in d) { download(); return; }
       if ('ccSave' in d) { save(); return; }
-      if ('ccClearnames' in d) { if (!confirm('Clear every name from all phases? Squad orders and timers stay.')) return; draft.phases.forEach(p => p.assign.forEach(a => { a.names = []; })); }
+      if ('ccClearnames' in d) { if (!confirm('Clear every name from all phases? Squad orders and timers stay.')) return; draft.phases.forEach(p => p.assign.forEach(a => { a.names = []; delete a.ids; })); }
+      else if (d.ccUnname) { const [i, ai, k] = d.ccUnname.split('.').map(Number), a = draft.phases[i].assign[ai]; a.names.splice(k, 1); if (a.ids) { a.ids.splice(k, 1); if (!a.ids.some(Boolean)) delete a.ids; } }
       else if ('ccBlank' in d) { if (!confirm('Start a blank plan? Your changes on this device are replaced.')) return; draft = { ...draft, phases: [1, 2, 3].map(Core.blankPhase), notes: [] }; }
       else if (d.ccAdd) { const [what, i] = d.ccAdd.split('.'); if (what === 'phases') draft.phases.push(Core.blankPhase(draft.phases.length + 1)); else if (what === 'timers' && draft.phases[i].timers.length < Core.LIMITS.timers) draft.phases[i].timers.push({ at: '', title: '', note: '', squads: [] }); else if (what === 'assign' && draft.phases[i].assign.length < Core.LIMITS.assign) draft.phases[i].assign.push({ place: 'our-hospital', names: [], note: '' }); }
       else if (d.ccDel) { const [what, i, j] = d.ccDel.split('.'); if (what === 'phases') { if (!confirm(`Remove phase ${Number(i) + 1}?`)) return; draft.phases.splice(i, 1); } else draft.phases[i][what].splice(j, 1); }
@@ -348,21 +412,46 @@
   }
 
   // ---------- mount ----------
-  // opts: { team: 1 | 2, edit: boolean, onRoute(changes) } — onRoute moves the site to another team or
-  // to and from the editor, so each has its own address.
+  // opts: { team: 1 | 2 | null, edit: boolean, onRoute(changes), who, people }. onRoute moves the site to
+  // another team or to and from the editor, so each has its own address. who is the linked player
+  // { uid, name, names: every name they have gone by } or null; people is the roster [{ uid, name, label }]
+  // for the editor's name list. With no team chosen, the page opens on the linked player's team.
   async function mount(el, opts) {
     el.classList.add('pow-canyon');
     el.innerHTML = '<p>Loading the plan…</p>';
-    const team = Core.TEAMS.includes(opts.team) ? opts.team : 1;
     let b;
     try { b = await loadBase(); } catch (e) {
       el.innerHTML = `<section class="panel load-error" role="status"><h3>The Canyon Clash plan could not load right now.</h3><p>Check your connection and try again.</p><button class="btn" data-retry>Try again</button></section>`;
       return;
     }
-    const { plan, source } = await loadPlan(team, b);
+    const who = opts.who && opts.who.uid ? opts.who : null;
+    // With no team picked, open the team whose plan names this member: the linked player, or else the
+    // name this device last looked up.
+    const lookFor = who || store.get(NAME_KEY) || '';
+    let team = Core.TEAMS.includes(opts.team) ? opts.team : null, loaded;
+    if (!team && lookFor) {
+      const both = await Promise.all(Core.TEAMS.map(t => loadPlan(t, b).then(r => ({ team: t, ...r }))));
+      loaded = both.find(r => Core.findName(r.plan, lookFor).length) || both[0];
+      team = loaded.team;
+    }
+    if (!team) team = 1;
+    const { plan, source } = loaded || await loadPlan(team, b);
     if (!el.isConnected) return;
-    const ctx = { b, team, plan, source, onRoute: opts.onRoute };
+    const ctx = { b, team, plan, source, onRoute: opts.onRoute, who, people: opts.people || [] };
     (opts.edit ? editor : view)(el, ctx);
   }
-  window.POWCanyon = { mount };
+
+  // Where a linked player is sent in each team's plan, for My Player: [{ team, source, spots: [{ phase,
+  // phaseLabel, title, place, placeLabel, note }] }] for the teams that name them, and whether any plan
+  // could only come from this device's copy or the starting plan.
+  async function mine(who) {
+    if (!who || !who.uid) return { teams: [], stale: false };
+    const b = await loadBase();
+    const both = await Promise.all(Core.TEAMS.map(t => loadPlan(t, b).then(r => ({ team: t, ...r }))));
+    const teams = both.map(r => ({ team: r.team, source: r.source, updatedAt: r.plan.updatedAt,
+      spots: Core.findName(r.plan, who).map(f => ({ phase: f.phase, phaseLabel: r.plan.phases[f.phase].label, title: f.title, place: f.place,
+        placeLabel: (b.byId[f.place] || {}).label || f.place, note: f.note })) })).filter(r => r.spots.length);
+    return { teams, stale: both.some(r => r.source === 'device' || r.source === 'offline') };
+  }
+  window.POWCanyon = { mount, mine };
 })();

@@ -36,8 +36,13 @@ test('old addresses and short alliance names open the right page', () => {
 });
 
 test('Canyon Clash team and editor only read on the Canyon page', () => {
-  assert.deepEqual([parse('?view=canyon&team=3').team, parse('?view=canyon&edit=yes').edit], [1, false]);
+  assert.deepEqual([parse('?view=canyon&team=3').team, parse('?view=canyon&edit=yes').edit], [null, false]);
+  // No team named opens the linked player's team; a team picked stays in the address, Team 1 included.
+  assert.equal(parse('?view=canyon').team, null);
+  assert.equal(build(parse('?view=canyon&team=1')), '?view=canyon&team=1');
   assert.equal(build(parse('?view=events&team=2&edit=1')), '?view=events');
+  // Other pages carry no team, so arriving on Canyon from them opens the linked player's team, not Team 1.
+  for (const s of ['', '?view=me', '?view=hq', '?view=members']) assert.equal(parse(s).team, null, s);
 });
 
 test('unknown or unsafe values fall back to defaults', () => {

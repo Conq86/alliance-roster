@@ -77,7 +77,7 @@ const slugOf = a => a.label.toLowerCase().replace(/[^a-z0-9]/g, '');
 const routeOpts = { main: MAIN.key, alliances: Object.fromEntries(index.map(a => [a.key, true])),
   shortNames: Object.fromEntries(index.filter(a => a.key !== MAIN.key).flatMap(a => [[a.key, a.key], [slugOf(a), a.key]])) };
 const state = { view: 'hq', alliance: MAIN.key, tab: 'roster', query: '', sort: 'power', role: 'all', art: 'ch', filter: 'completed',
-  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '', board: 'power', canyonTeam: 1, canyonEdit: false,
+  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '', board: 'power', canyonTeam: null, canyonEdit: false,
   meQuery: '', mePick: null, meChanging: false, meCopied: false };
 // The pop-up on screen: { kind: 'member', key } | { kind: 'compare', key, other } | { kind: 'art', key, t } | { kind: 'page', season, i }
 let open = null;
@@ -101,7 +101,7 @@ function title() {
   if (state.view === 'planner') return 'POW Planner | POW 713';
   if (state.view === 'me') { const me = Me && Me.get(); return (me ? me.name : 'My Player') + ' | POW 713'; }
   if (state.view === 'events') return 'Events and server time | POW 713';
-  if (state.view === 'canyon') return `Canyon Clash Team ${state.canyonTeam}${state.canyonEdit ? ' editor' : ''} | POW 713`;
+  if (state.view === 'canyon') return `Canyon Clash${state.canyonTeam ? ' Team ' + state.canyonTeam : ''}${state.canyonEdit ? ' editor' : ''} | POW 713`;
   if (state.view === 'members') return (state.alliance !== MAIN.key ? cur().a.label + ' ' : '') + tabNames[state.tab] + ' | POW 713';
   return names[state.view] + ' | POW 713';
 }
@@ -398,6 +398,28 @@ function community() { return head('Beyond the battlefield', 'This is our commun
 const Me = window.POWMe, MeView = window.POWMeView;
 const meLists = () => Me.people(ctxList.filter(c => c.published).map(c => ({ key: c.a.key, label: c.a.label, members: c.roster.members || [] })));
 const readDay = () => M && M.roster.collectedAt ? day(M.roster.collectedAt) : '';
+// The linked player as Canyon Clash looks for them: their ID and every name they have gone by, so a plan
+// written before a name change still finds them.
+function meWho() {
+  if (!Me) return null;
+  const me = Me.get(); if (!me) return null;
+  const found = Me.locate(me, meLists()), name = found ? found.name : me.name;
+  const names = Me.names(me.uid, name, found && CTX[found.key] ? CTX[found.key].membership : null);
+  if (me.name && !names.includes(me.name)) names.push(me.name);
+  return { uid: me.uid, name, names };
+}
+// Where this week's Canyon plans send the linked player, kept for five minutes so a redraw (copying the
+// ID, say) doesn't ask the plan service again.
+let meCanyon = null;
+const meCanyonFresh = uid => meCanyon && meCanyon.uid === uid && Date.now() - meCanyon.at < 300000;
+function fillCanyon() {
+  const who = meWho();
+  if (!document.getElementById('meCanyon') || !who || meCanyonFresh(who.uid)) return;
+  window.POWCanyon.mine(who)
+    .then(data => { meCanyon = { uid: who.uid, at: Date.now(), data }; },
+      () => { meCanyon = { uid: who.uid, at: Date.now() - 240000, data: { error: true } }; })   // try again after a minute
+    .then(() => { const slot = document.getElementById('meCanyon'); if (slot && state.view === 'me' && Me.get() && Me.get().uid === who.uid) slot.outerHTML = MeView.canyonHtml(meCanyon.data); });
+}
 function meLink() {
   const all = meLists(), hits = Me.search(all, state.meQuery);
   return MeView.linkHtml({ query: state.meQuery, hits, pick: state.mePick && all.find(p => p.key === state.mePick.key && p.uid === state.mePick.uid) || null,
@@ -418,6 +440,7 @@ function myPlayer() {
   return MeView.pageHtml({ me, badge: p ? badge(p) : '', standing: st, sinceDay: day(st.since), peers: pe, copied: state.meCopied,
     player: { name: found.name, label: x.a.label, rank: found.rank, power: found.power, kills: found.kills, hq: found.hq, readAt: day(x.roster.collectedAt) },
     boards: POWTracker.playerBoards(rankingDoc, found.uid, x.a.server, heroNames).map(b => ({ label: b.label, text: b.text })),
+    canyon: window.POWCanyon && window.POWCanyon.mine ? MeView.canyonHtml(meCanyonFresh(me.uid) ? meCanyon.data : null) : '',
     details: !!p, closest: near ? near.uid : null });
 }
 // Linking, changing and unlinking happen here or in the planner; either way every page redraws.
@@ -455,11 +478,12 @@ function render() {
   }
   if (state.view === 'canyon') {
     page.innerHTML = '<div id="powCanyon"></div>';
-    window.POWCanyon.mount(document.getElementById('powCanyon'), { team: state.canyonTeam, edit: state.canyonEdit,
+    window.POWCanyon.mount(document.getElementById('powCanyon'), { team: state.canyonTeam, edit: state.canyonEdit, who: meWho(), people: Me ? meLists() : [],
       onRoute: c => go('canyon', { canyonTeam: c.canyonTeam === 2 ? 2 : 1, canyonEdit: !!c.canyonEdit }) });
     document.title = title(); return;
   }
   page.innerHTML = ({ hq, me: myPlayer, members, artwork, resources, community }[state.view])();
+  if (state.view === 'me') fillCanyon();
   const today = document.getElementById('powToday');
   if (today) window.POWEvents.mountToday(today);
   const gifts = document.getElementById('powGifts');
@@ -593,7 +617,7 @@ function applyRoute(r, first) {
     || (r.view === 'canyon' && (r.team !== state.canyonTeam || r.edit !== state.canyonEdit));
   if (alliance !== state.alliance) { state.query = ''; state.role = 'all'; }
   Object.assign(state, { view: r.view, alliance, tab: r.tab, board: r.board || 'power', community: communityTabs().some(([k]) => k === r.community) ? r.community : 'videos',
-    canyonTeam: r.team === 2 ? 2 : 1, canyonEdit: !!r.edit });
+    canyonTeam: r.team === 1 || r.team === 2 ? r.team : null, canyonEdit: !!r.edit });
   if (first) { state.art = r.art; if (r.filter) state.filter = r.filter; }
   if (pageChanged) { AllianceSubmit.hide(); page.hidden = false; nav(); render(); }
   const want = Route.dialogOf(r);
@@ -643,7 +667,7 @@ function act(b) {
   const a = b.dataset;
   if (a.retry !== undefined) location.reload();
   else if (a.go) go(a.go);
-  else if (a.canyon) go('canyon', { canyonTeam: a.canyon === '2' ? 2 : 1, canyonEdit: false });
+  else if (a.canyon) go('canyon', { canyonTeam: a.canyon === '2' ? 2 : a.canyon === '1' ? 1 : null, canyonEdit: false });
   else if (a.alliance || a.alliancego) { const k = a.alliance || a.alliancego; if (CTX[k]) go('members', { alliance: k, query: '', role: 'all', tab: a.alliancego ? 'roster' : state.tab }); }
   else if (a.tab) go('members', { tab: a.tab });
   else if (a.member) member(a.member);

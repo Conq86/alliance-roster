@@ -75,7 +75,9 @@
   // with Menu lit for the pages that live in the menu.
   const TOP = [['hq', 'HQ', ['go', 'hq']], ['planner', 'Planner', ['go', 'planner']], ['canyon', 'Canyon Clash', null], ['members', 'Members', ['go', 'members']],
     ['events', 'Events', ['go', 'events']], ['artwork', 'Artwork', ['go', 'artwork']], ['resources', 'Resources', ['go', 'resources']], ['community', 'Community', ['go', 'community']]];
-  const canyonAct = o => ['canyon', String(o.canyonTeam === 2 ? 2 : 1)];
+  // The Canyon button goes back to the team last opened, or with none yet, to the team that names the player
+  // (the linked player, or the name this device last looked up).
+  const canyonAct = o => ['canyon', o.canyonTeam === 1 || o.canyonTeam === 2 ? String(o.canyonTeam) : 'mine'];
   const cur = on => on ? ' aria-current="page"' : '';
   function topHtml(view, o = {}) {
     return TOP.map(([k, t, a]) => `<button ${act(a || canyonAct(o))}${cur(view === k)}>${t}</button>`).join('');
@@ -95,7 +97,7 @@
     const all = Object.fromEntries(places(o).map(p => [p.id, p]));
     all.find = { label: 'Find my player', icon: 'find', act: ['menu', 'find'] };
     const meta = o.rosterMissing || `<p class="cg-meta"><span><b>${esc(o.members ?? '—')}</b> members</span><span><b>${esc(o.power ?? '—')}</b> power</span><span><b>${o.rank ? '#' + esc(o.rank) : '—'}</b> on server ${esc(o.server ?? '')}</span>${o.freshness ? `<small class="freshness">${esc(o.freshness)}</small>` : ''}</p>`;
-    const team = o.canyonTeam === 2 ? 2 : 1;
+    const team = o.canyonTeam;
     const art = o.artwork ? `${o.artwork.done} of ${o.artwork.of} drawn` : 'Characters and badges';
     const c = o.changes;
     return `<h1 class="sr-only">POW 713 Headquarters</h1>${meta}`

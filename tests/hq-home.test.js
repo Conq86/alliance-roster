@@ -22,8 +22,9 @@ const home = (o = {}) => H.homeHtml({ members: 98, power: '23B', rank: 1, server
 test('the phone bar is HQ, Planner, Canyon, Members and Menu, and lights the page you are on', () => {
   const html = H.bottomHtml('hq', {});
   assert.deepEqual(buttons(html).map(b => b.label), ['HQ', 'Planner', 'Canyon', 'Members', 'Menu']);
-  assert.match(html, /data-canyon="1"/);
+  assert.match(html, /data-canyon="mine"/);   // no team opened yet: the linked player's own team
   assert.match(H.bottomHtml('canyon', { canyonTeam: 2 }), /data-canyon="2" aria-current="page"/);
+  assert.match(H.bottomHtml('hq', { canyonTeam: 1 }), /data-canyon="1"/);
   for (const v of ['events', 'artwork', 'resources', 'community']) assert.match(H.bottomHtml(v, {}), /data-menu="open" aria-haspopup="dialog" aria-current="page"/, v);
   assert.equal((H.bottomHtml('planner', {}).match(/aria-current/g) || []).length, 1);
 });

@@ -32,7 +32,7 @@
     var alliances = opts.alliances || {}, shortNames = opts.shortNames || {};
     var r = { view: 'hq', alliance: opts.main || null, tab: 'roster', community: 'videos', art: 'ch',
               filter: null, board: 'power', player: null, compare: null, artwork: null, season: null, page: null, submit: false, canonical: false,
-              team: 1, edit: false };
+              team: null, edit: false };
     if (pick(requested, VIEWS)) r.view = requested;
     else if (shortNames[requested]) { r.view = 'members'; r.alliance = shortNames[requested]; r.canonical = true; }
     else if (ALIASES[requested]) { r.view = ALIASES[requested]; r.canonical = true; }
@@ -54,7 +54,8 @@
       if (other && UID.test(other) && other !== player) r.compare = other;
     }
     else if (art && SLUG.test(art)) r.artwork = art;
-    if (r.view === 'canyon') { r.team = q.get('team') === '2' ? 2 : 1; r.edit = q.get('edit') === '1'; }
+    // No team named means "my team": the page opens on the team whose plan names the linked player.
+    if (r.view === 'canyon') { var t = q.get('team'); r.team = t === '1' ? 1 : t === '2' ? 2 : null; r.edit = q.get('edit') === '1'; }
     var season = q.get('season'), page = Number(q.get('page'));
     if (season && SLUG.test(season)) {
       r.season = season;
@@ -73,7 +74,7 @@
       if (r.tab && r.tab !== 'roster') q.set('tab', r.tab);
       if (r.tab === 'rankings' && r.board && r.board !== 'power') q.set('board', r.board);
     }
-    if (r.view === 'canyon') { if (r.team === 2) q.set('team', '2'); if (r.edit) q.set('edit', '1'); }
+    if (r.view === 'canyon') { if (r.team === 1 || r.team === 2) q.set('team', String(r.team)); if (r.edit) q.set('edit', '1'); }
     if (r.view === 'community' && r.community && r.community !== 'videos') q.set('community', r.community);
     if (r.view === 'artwork' && r.art === 'bd' && !r.player && !r.artwork) q.set('type', 'bd');
     if (r.player) { q.set('player', r.player); if (r.compare) q.set('compare', r.compare); }
