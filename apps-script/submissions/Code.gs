@@ -13,6 +13,9 @@
  * Script Properties (Project Settings > Script Properties):
  *   DRIVE_FOLDER_ID — private Drive folder for submitted originals (created by Admin setupDrive).
  *   SHEET_ID        — tracking Sheet (same one the Admin project uses).
+ *   CANYON_KEY_TEAM1, CANYON_KEY_TEAM2 — editor keys for each Canyon Clash team's weekly plan
+ *                     (any long random text; give each to that team's leader only). Without a
+ *                     key, that team's plan can't be saved, but members can still read it.
  *
  * Security notes:
  * - No credentials live in this file. The only secrets are the two IDs above, which are
@@ -133,6 +136,7 @@ function doGet(e) {
   var q = (e && e.parameter) || {};
   // Handshake for the Submit tab: proves the web app itself answered (not a Google error page).
   if (q.action === 'ping') return answer_({ ok: true, ping: true, nonce: text_(q.nonce, 64) });
+  if (q.action === 'canyon') return json_(canyonRead_(q.team));
   var out = { ok: true, service: 'alliance-submissions', version: 1 };
   return ContentService.createTextOutput(JSON.stringify(out))
     .setMimeType(ContentService.MimeType.JSON);
@@ -146,6 +150,7 @@ function doPost(e) {
     try {
       var p = (e && e.parameter) || {};
       nonce = text_(p.nonce, 64);
+      if (p.action === 'canyonSave') return answer_(canyonSave_(p, nonce));
       if (p.action !== 'submit') fail_('Bad request.');
       if (p.website) fail_('That did not go through. Please try again.'); // honeypot
       var type = text_(p.type, 20);
@@ -240,6 +245,88 @@ function doPost(e) {
   } catch (err) {
     return answer_({ ok: false, error: String(err && err.message || err), nonce: nonce });
   }
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---- Canyon Clash weekly plans ----
+// Each team's leader posts the plan from the site's Canyon page with their team's editor key.
+// Every save is a new row on the 'Canyon' tab, so earlier weeks stay as history; members read the
+// newest row for their team. The site cleans and escapes every plan again before showing it.
+var CANYON_TEAMS = { '1': 'CANYON_KEY_TEAM1', '2': 'CANYON_KEY_TEAM2' };
+var CANYON_HEADERS = ['savedAt', 'team', 'editor', 'plan'];
+var CANYON_MAX_CHARS = 40000;   // matches LIMITS.planChars in canyon-core.js; a Sheet cell holds 50,000
+var CANYON_MAX_TRIES = 10;      // wrong editor keys per team per 15 minutes before saving pauses
+
+function canyonSheet_() {
+  var id = props_().getProperty('SHEET_ID');
+  if (!id) fail_('Plans are not configured yet.');
+  var ss = SpreadsheetApp.openById(id);
+  var sh = ss.getSheetByName('Canyon') || ss.insertSheet('Canyon');
+  if (sh.getLastRow() === 0) sh.appendRow(CANYON_HEADERS);
+  return sh;
+}
+
+function canyonRead_(teamParam) {
+  var team = text_(teamParam, 2);
+  if (!CANYON_TEAMS[team]) return { ok: false, canyon: true, error: 'Unknown team.' };
+  try {
+    var sh = canyonSheet_();
+    var last = sh.getLastRow();
+    var rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, CANYON_HEADERS.length).getValues();
+    // Newest first; older rows are kept as history but not served.
+    for (var r = rows.length - 1; r >= 0; r--) {
+      var row = rows[r];
+      if (String(row[1]) === team) {
+        return { ok: true, canyon: true, team: Number(team), plan: String(row[3]),
+          savedAt: row[0] instanceof Date ? row[0].toISOString() : String(row[0]), editor: String(row[2]) };
+      }
+    }
+    return { ok: true, canyon: true, team: Number(team), plan: null };
+  } catch (err) {
+    return { ok: false, canyon: true, error: 'Plans could not be read right now.' };
+  }
+}
+
+// Same-length comparison that doesn't stop at the first different character.
+function sameText_(a, b) {
+  a = String(a); b = String(b);
+  var diff = a.length ^ b.length;
+  for (var i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
+function canyonSave_(p, nonce) {
+  var team = text_(p.team, 2);
+  var keyName = CANYON_TEAMS[team];
+  if (!keyName) fail_('Unknown team.');
+  var expected = props_().getProperty(keyName);
+  if (!expected) fail_('Saving is not switched on for Team ' + team + ' yet.');
+  var cache = CacheService.getScriptCache(), triesKey = 'canyonTries' + team;
+  var tries = Number(cache.get(triesKey) || 0);
+  if (tries >= CANYON_MAX_TRIES) fail_('Too many wrong editor keys. Saving is paused for 15 minutes.');
+  if (typeof p.key !== 'string' || !sameText_(p.key, expected)) {
+    cache.put(triesKey, String(tries + 1), 900);
+    fail_('That editor key is not right for Team ' + team + '.');
+  }
+  var editor = text_(p.editor, 24);
+  if (!editor) fail_('Enter your game name.');
+  var raw = typeof p.plan === 'string' ? p.plan : '';
+  if (!raw || raw.length > CANYON_MAX_CHARS) fail_('That plan is too long to save. Remove some notes or names.');
+  var plan;
+  try { plan = JSON.parse(raw); } catch (e) { fail_('The plan did not arrive intact. Please try again.'); }
+  if (!plan || typeof plan !== 'object' || !Array.isArray(plan.phases) || !plan.phases.length) fail_('A plan needs at least one phase.');
+  if (String(plan.team) !== team) fail_('That plan is for a different team.');
+  var now = new Date();
+  plan.updatedAt = now.toISOString();
+  plan.updatedBy = editor;
+  var text = JSON.stringify(plan);
+  if (text.length > CANYON_MAX_CHARS) fail_('That plan is too long to save. Remove some notes or names.');
+  canyonSheet_().appendRow([now, Number(team), editor, text]);
+  cache.remove(triesKey);
+  return { ok: true, canyon: true, team: Number(team), savedAt: now.toISOString(), nonce: nonce };
 }
 
 // The answer is a tiny page that postMessages the result to the site. The form on the

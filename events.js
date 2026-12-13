@@ -101,6 +101,7 @@
           + `<div class="ev-grid">${duelCard(s, now, w)}${prepCard(s, now)}</div>`
           + `<div class="section-head"><h2>This week’s duel</h2></div>${weekList(s, w)}`
           + `<div class="section-head"><h2>Alliance events</h2></div>${eventList(s, now)}`
+          + `<section class="panel ev-canyon"><div><div class="eyebrow">Canyon Clash</div><h3>This week’s plan and where you go.</h3><p>Each team’s leader posts the plan on our map. Find your name to see your building.</p></div><div class="row"><button class="btn primary" data-canyon="1">Team 1 plan</button><button class="btn" data-canyon="2">Team 2 plan</button></div></section>`
           + (result.warnings.length ? `<details class="notice ev-warn"><summary>${result.warnings.length} event${result.warnings.length > 1 ? 's' : ''} in the schedule file could not be shown</summary><ul>${result.warnings.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : '')
           + `<p class="small muted ev-source">Duel days run Monday to Saturday, server midnight to midnight. Times update by themselves.</p>`;
       } };

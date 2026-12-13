@@ -10,14 +10,16 @@
   //   &player=<uid>&compare=<uid>                    two members side by side
   //   &art=<slug>&type=ch|bd                         a character or badge on top of it
   //   &season=s3&page=12                             a warbook page (1-based) on top of it
-  var VIEWS = ['hq', 'members', 'artwork', 'resources', 'community', 'planner', 'events'];
+  //   ?view=canyon&team=2&edit=1                     Canyon Clash: a team's plan, or its editor
+  var VIEWS = ['hq', 'members', 'artwork', 'resources', 'community', 'planner', 'events', 'canyon'];
   var TABS = ['roster', 'rankings', 'growth', 'history', 'cities'];
   var BOARDS = ['power', 'kills', 'hq', 'hero-power', 'strongest-hero', 'alliance-power', 'alliance-kills'];
   var COMMUNITY = ['videos', 'music', 'fanart'];
   // Old addresses from earlier layouts still open the right page.
   var ALIASES = { characters: 'artwork', badges: 'artwork', guides: 'resources', tools: 'resources',
                   media: 'community', fanart: 'community', submit: 'community',
-                  calendar: 'events', duel: 'events', schedule: 'events' };
+                  calendar: 'events', duel: 'events', schedule: 'events',
+                  'canyon-clash': 'canyon', canyonclash: 'canyon' };
   var UID = /^\d{1,24}$/, SLUG = /^[a-z0-9_-]{1,60}$/, KEY = /^[a-z0-9][a-z0-9_-]{0,30}$/;
 
   function pick(value, list) { return list.indexOf(value) >= 0 ? value : null; }
@@ -28,7 +30,8 @@
     var q = new URLSearchParams(search || ''), requested = (q.get('view') || '').toLowerCase();
     var alliances = opts.alliances || {}, shortNames = opts.shortNames || {};
     var r = { view: 'hq', alliance: opts.main || null, tab: 'roster', community: 'videos', art: 'ch',
-              filter: null, board: 'power', player: null, compare: null, artwork: null, season: null, page: null, submit: false, canonical: false };
+              filter: null, board: 'power', player: null, compare: null, artwork: null, season: null, page: null, submit: false, canonical: false,
+              team: 1, edit: false };
     if (pick(requested, VIEWS)) r.view = requested;
     else if (shortNames[requested]) { r.view = 'members'; r.alliance = shortNames[requested]; r.canonical = true; }
     else if (ALIASES[requested]) { r.view = ALIASES[requested]; r.canonical = true; }
@@ -50,6 +53,7 @@
       if (other && UID.test(other) && other !== player) r.compare = other;
     }
     else if (art && SLUG.test(art)) r.artwork = art;
+    if (r.view === 'canyon') { r.team = q.get('team') === '2' ? 2 : 1; r.edit = q.get('edit') === '1'; }
     var season = q.get('season'), page = Number(q.get('page'));
     if (season && SLUG.test(season)) {
       r.season = season;
@@ -68,6 +72,7 @@
       if (r.tab && r.tab !== 'roster') q.set('tab', r.tab);
       if (r.tab === 'rankings' && r.board && r.board !== 'power') q.set('board', r.board);
     }
+    if (r.view === 'canyon') { if (r.team === 2) q.set('team', '2'); if (r.edit) q.set('edit', '1'); }
     if (r.view === 'community' && r.community && r.community !== 'videos') q.set('community', r.community);
     if (r.view === 'artwork' && r.art === 'bd' && !r.player && !r.artwork) q.set('type', 'bd');
     if (r.player) { q.set('player', r.player); if (r.compare) q.set('compare', r.compare); }
