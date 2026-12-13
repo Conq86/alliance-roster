@@ -70,14 +70,15 @@ const day = v => v ? new Date(v).toLocaleDateString(undefined, { month: 'short',
 const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v));
 
 // ---------- state and the address bar ----------
-const names = { hq: 'Headquarters', events: 'Events', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
+const names = { hq: 'Headquarters', me: 'My Player', events: 'Events', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
 const Home = window.POWHome;
 const tabNames = { roster: 'Members', rankings: 'Rankings', growth: 'Growth', history: 'History', cities: 'Cities' };
 const slugOf = a => a.label.toLowerCase().replace(/[^a-z0-9]/g, '');
 const routeOpts = { main: MAIN.key, alliances: Object.fromEntries(index.map(a => [a.key, true])),
   shortNames: Object.fromEntries(index.filter(a => a.key !== MAIN.key).flatMap(a => [[a.key, a.key], [slugOf(a), a.key]])) };
 const state = { view: 'hq', alliance: MAIN.key, tab: 'roster', query: '', sort: 'power', role: 'all', art: 'ch', filter: 'completed',
-  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '', board: 'power', canyonTeam: 1, canyonEdit: false };
+  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '', board: 'power', canyonTeam: 1, canyonEdit: false,
+  meQuery: '', mePick: null, meChanging: false, meCopied: false };
 // The pop-up on screen: { kind: 'member', key } | { kind: 'compare', key, other } | { kind: 'art', key, t } | { kind: 'page', season, i }
 let open = null;
 let quietCloses = 0; // closes made by the page itself, which must not step Back
@@ -98,6 +99,7 @@ function title() {
   if (open?.kind === 'page') return 'Warbook page ' + (open.i + 1) + ' | POW 713';
   if (open?.kind === 'compare') { const a = person(open.key), b = person(open.other); if (a && b) return a.name + ' vs ' + b.name + ' | POW 713'; }
   if (state.view === 'planner') return 'POW Planner | POW 713';
+  if (state.view === 'me') { const me = Me && Me.get(); return (me ? me.name : 'My Player') + ' | POW 713'; }
   if (state.view === 'events') return 'Events and server time | POW 713';
   if (state.view === 'canyon') return `Canyon Clash Team ${state.canyonTeam}${state.canyonEdit ? ' editor' : ''} | POW 713`;
   if (state.view === 'members') return (state.alliance !== MAIN.key ? cur().a.label + ' ' : '') + tabNames[state.tab] + ' | POW 713';
@@ -391,6 +393,59 @@ function communityTabs() {
 }
 function community() { return head('Beyond the battlefield', 'This is our community.', 'Videos, music and art from the people behind POW.') + `<div class="row spread">${communityTabs().length > 1 ? `<div class="segmented">${communityTabs().map(([k, t]) => `<button data-community="${k}" aria-pressed="${state.community === k}">${t}</button>`).join('')}</div>` : '<h2 class="community-only">Videos</h2>'}${btn('Submit +', 'submit', '', 'btn quiet')}</div><div class="notice">Member-created. Owner-reviewed. Shared with the alliance.</div><div id="communityResults">${communityContent()}</div>`; }
 
+// My Player: the member this device is linked to (me-core.js), drawn by me-view.js. Unlinked, it is the
+// steps to link; linked, it is their numbers next to the alliance's.
+const Me = window.POWMe, MeView = window.POWMeView;
+const meLists = () => Me.people(ctxList.filter(c => c.published).map(c => ({ key: c.a.key, label: c.a.label, members: c.roster.members || [] })));
+const readDay = () => M && M.roster.collectedAt ? day(M.roster.collectedAt) : '';
+function meLink() {
+  const all = meLists(), hits = Me.search(all, state.meQuery);
+  return MeView.linkHtml({ query: state.meQuery, hits, pick: state.mePick && all.find(p => p.key === state.mePick.key && p.uid === state.mePick.uid) || null,
+    changing: state.meChanging, readAt: readDay() });
+}
+function myPlayer() {
+  if (!Me || !MeView) return unavailable('My Player');
+  const me = Me.get();
+  if (!me || state.meChanging) return meLink();
+  const found = Me.locate(me, meLists());
+  if (!found) return MeView.missingHtml({ me, readAt: readDay() });
+  const x = CTX[found.key], rows = x.roster.members || [], p = person(found.uid);
+  const st = Me.standing(found.uid, rows, x.growth.days);
+  st.series = st.series.map(s => ({ ...s, day: day(s.at) }));
+  const pe = Me.peers(found.uid, rows);
+  if (pe) pe.atDay = day(pe.at);
+  const near = p && p.m ? closest(p) : null;
+  return MeView.pageHtml({ me, badge: p ? badge(p) : '', standing: st, sinceDay: day(st.since), peers: pe, copied: state.meCopied,
+    player: { name: found.name, label: x.a.label, rank: found.rank, power: found.power, kills: found.kills, hq: found.hq, readAt: day(x.roster.collectedAt) },
+    boards: POWTracker.playerBoards(rankingDoc, found.uid, x.a.server, heroNames).map(b => ({ label: b.label, text: b.text })),
+    details: !!p, closest: near ? near.uid : null });
+}
+// Linking, changing and unlinking happen here or in the planner; either way every page redraws.
+// The planner, Canyon Clash and Events draw themselves and read the link on their own, so only the pages
+// drawn here are redrawn.
+window.addEventListener('pow:me', () => {
+  state.mePick = null; state.meChanging = false; state.meQuery = ''; state.meCopied = false;
+  if (['hq', 'me', 'members'].includes(state.view) && !page.hidden) { render(); document.title = title(); }
+});
+function meAct(b) {
+  const a = b.dataset.me;
+  if (a === 'pick') { const [key, uid] = (b.dataset.pick || '').split('|'); state.mePick = { key, uid }; render(); window.scrollTo(0, 0); }
+  else if (a === 'confirm') {
+    const p = state.mePick && meLists().find(x => x.key === state.mePick.key && x.uid === state.mePick.uid);
+    if (p) Me.set({ uid: p.uid, alliance: p.key, name: p.name });
+  }
+  else if (a === 'cancel') { if (state.mePick) state.mePick = null; else state.meChanging = false; render(); }
+  else if (a === 'change') { state.meChanging = true; state.mePick = null; state.meQuery = ''; render(); window.scrollTo(0, 0); }
+  else if (a === 'unlink') Me.unlink();
+  else if (a === 'copy') {
+    const me = Me.get(); if (!me) return;
+    const done = () => { state.meCopied = true; render(); };
+    // Without clipboard access (an older browser or an in-app one), select the number so it can be copied by hand.
+    const select = () => { const c = page.querySelector('.me-id code'); if (c) { const r = document.createRange(); r.selectNodeContents(c); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(me.uid).then(done, select); else select();
+  }
+}
+
 function render() {
   if (state.view === 'planner') { page.innerHTML = '<div id="powPlanner"></div>'; window.POWPlanner.mount(document.getElementById('powPlanner')); document.title = title(); return; }
   if (state.view === 'events') {
@@ -404,7 +459,7 @@ function render() {
       onRoute: c => go('canyon', { canyonTeam: c.canyonTeam === 2 ? 2 : 1, canyonEdit: !!c.canyonEdit }) });
     document.title = title(); return;
   }
-  page.innerHTML = ({ hq, members, artwork, resources, community }[state.view])();
+  page.innerHTML = ({ hq, me: myPlayer, members, artwork, resources, community }[state.view])();
   const today = document.getElementById('powToday');
   if (today) window.POWEvents.mountToday(today);
   const gifts = document.getElementById('powGifts');
@@ -578,7 +633,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') { e.preventDefault(); guide(open.season, open.i - 1); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-creator],button[data-submit],button[data-retry],button[data-board],button[data-compare],button[data-hqtab],button[data-canyon],button[data-menu],button[data-menuclose],button[data-events],button[data-membersearch]');
+  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-creator],button[data-submit],button[data-retry],button[data-board],button[data-compare],button[data-hqtab],button[data-canyon],button[data-menu],button[data-menuclose],button[data-events],button[data-membersearch],button[data-me]');
   if (!b) return;
   // Anything chosen in the menu sheet closes it first (see leaveMenu).
   if (b.closest('#menuSheet') && b.dataset.menuclose === undefined) { leaveMenu(() => act(b)); return; }
@@ -615,10 +670,12 @@ function act(b) {
   else if (a.menu) openMenu(a.menu === 'find');
   else if (a.menuclose !== undefined) sheet.close();
   else if (a.events) go('events', { eventsFocus: a.events });
+  else if (a.me) meAct(b);
   else if (a.membersearch !== undefined) go('members', { query: a.membersearch, tab: 'roster', alliance: MAIN.key, role: 'all' });
 }
 document.addEventListener('input', e => {
   if (e.target.id === 'memberSearch') { state.query = e.target.value; document.getElementById('memberResults').innerHTML = memberRows(); }
+  if (e.target.id === 'meFind') { state.meQuery = e.target.value; state.mePick = null; const box = document.getElementById('meHits'); if (box) box.innerHTML = MeView.hitsHtml({ query: state.meQuery, hits: Me.search(meLists(), state.meQuery) }); }
   if (e.target.id === 'artSearch') { state.artQuery = e.target.value; state.showIndex = 0; document.getElementById('artResults').innerHTML = artResults(); }
 });
 document.addEventListener('change', e => {

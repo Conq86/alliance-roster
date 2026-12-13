@@ -17,7 +17,7 @@
     growth: 'M4 19h16 M5 15l4-4 3 3 6-7 M14 7h4v4', history: 'M4 12a8 8 0 1 0 3-6 M4 4v4h4 M12 8v4l3 2', city: 'M4 20V9l5-3v14 M9 20V4l7 4v12 M16 20v-8l4 2v6 M3 20h18',
     shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', book: 'M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1z M12 6v14',
     art: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15 9h.01', play: 'M6 4l13 8-13 8z', upload: 'M12 16V5 M7 10l5-5 5 5 M5 20h14', app: 'M12 4v11 M7 10l5 5 5-5 M5 20h14',
-    clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M12 8v4l3 2' };
+    clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M12 8v4l3 2', me: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4 4-6 8-6s8 2 8 6' };
   const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${ICONS[k]}"/></svg>`;
   const act = ([attr, value]) => `data-${attr}="${esc(value)}"`;
 
@@ -36,6 +36,7 @@
       { id: 'history', label: 'Joined and left', icon: 'history', act: ['hqtab', 'history'], group: 'alliance', words: 'history membership new left renamed' },
       { id: 'cities', label: 'Cities', icon: 'city', act: ['hqtab', 'cities'], group: 'alliance', words: 'territory towns buildings map' },
       ...sister,
+      { id: 'me', label: 'My player', icon: 'me', act: ['go', 'me'], group: 'tools', words: 'me my profile player id uid link dashboard my numbers' },
       { id: 'planner', label: 'POW Planner', icon: 'planner', act: ['go', 'planner'], group: 'tools', words: 'upgrades research buildings heroes resources' },
       { id: 'warbook', label: 'Warbook and guides', icon: 'book', act: ['go', 'resources'], group: 'tools', words: 'resources guide season field' },
       { id: 'artwork', label: 'Artwork', icon: 'art', act: ['go', 'artwork'], group: 'creative', words: 'character badge gallery' },

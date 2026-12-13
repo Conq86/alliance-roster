@@ -273,8 +273,15 @@
     return out;
   }
   let persistAsked = false;
+  // Who you are is kept once for the whole site (me-core.js, shared with My Player, HQ and Canyon Clash).
+  // The planner keeps a copy in its own save only so a backup carries it; the site's link always wins.
+  function syncMe() {
+    if (!window.POWMe || !store) return;
+    const me = window.POWMe.get();
+    if (me) store.player = {uid: me.uid, name: me.name, alliance: me.alliance}; else delete store.player;
+  }
   function save() {
-    freshStart = false;
+    freshStart = false; syncMe();
     try { localStorage.setItem(KEY, JSON.stringify(store)); storageProblem = ''; }
     catch (_) { storageProblem = 'This browser is not saving your changes (private mode, an in-app browser or full storage). They last until you close this page. Export a backup, or use the POW app.'; return; }
     // Ask the browser to keep this site's data instead of clearing it to free space. Installed apps get this by default.
@@ -819,6 +826,7 @@
   }
   function render() {
     if(!root?.isConnected)return;
+    syncMe();
     let view=root.querySelector(':scope>[data-view]');const place=view?notePlace(view):null;
     if(!view){root.innerHTML='<div data-view></div>';view=root.firstChild;}
     const tabList=[['research','Research'],['buildings','Buildings'],['heroes','Heroes'],['squads','Squads'],['vehicle','Vehicle'],['seasons','Seasons'],['account','Bonuses'],['plans','Plan totals']];
@@ -856,7 +864,7 @@
   }
   function pickProfile(key, uid){
     const p=people&&people.find(x=>x.key===key&&x.uid===uid), e=byKey.get('b:headquarters'); if(!p||!e)return;
-    checkpoint(); store.player={uid:p.uid,name:p.name,alliance:p.key};
+    checkpoint(); if(window.POWMe)window.POWMe.set({uid:p.uid,name:p.name,alliance:p.key}); else store.player={uid:p.uid,name:p.name,alliance:p.key};
     if(p.hq)store.current['b:headquarters']=Math.max(current('b:headquarters'),Math.min(e.max,p.hq));
     save(); section='buildings'; tree=null;
     message=p.hq?`HQ ${p.hq} filled in for ${p.name} from the ${readDay(p.at)} read. Enter your Laboratory level next.`:`Linked to ${p.name}. The latest read has no HQ level, so enter it under Buildings.`;
@@ -1011,7 +1019,10 @@
         if(file.size>2000000)throw Error('Backup must be smaller than 2 MB.');
         let parsed;try{parsed=JSON.parse(await file.text());}catch(_){throw Error('This file is not a POW Planner backup.');}const report={skipped:0},restored=validate(parsed,report);
         if(!await ask('Replace progress, plans and inventory on this device with this backup? Export first if you want to keep the existing data.'))return;
-        checkpoint();store=restored;save();message=report.skipped?`Backup imported. ${report.skipped} ${report.skipped===1?'entry was':'entries were'} out of range for this version and ${report.skipped===1?'was':'were'} fixed or left out.`:'Backup imported.';render();
+        checkpoint();store=restored;
+        // A backup moved from another device carries who it belongs to; it links this device only when nobody is linked yet.
+        if(restored.player&&window.POWMe&&!window.POWMe.get())window.POWMe.set(restored.player);
+        save();message=report.skipped?`Backup imported. ${report.skipped} ${report.skipped===1?'entry was':'entries were'} out of range for this version and ${report.skipped===1?'was':'were'} fixed or left out.`:'Backup imported.';render();
       }catch(e){message=`Import stopped: ${e.message}`;render();}
     }
   }

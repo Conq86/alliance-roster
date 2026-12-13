@@ -8,7 +8,7 @@ const parse = s => R.parse(s, opts), build = r => R.build(r, opts);
 
 test('pages, sub-tabs and pop-ups read back from their own address', () => {
   for (const url of ['?view=hq', '?view=members', '?view=members&alliance=p0wx&tab=rankings', '?view=members&tab=cities',
-    '?view=artwork&type=bd', '?view=community&community=fanart', '?view=planner', '?view=events', '?view=canyon', '?view=canyon&team=2', '?view=canyon&team=2&edit=1', '?view=canyon&edit=1', '?view=members&player=1601671101000713',
+    '?view=artwork&type=bd', '?view=community&community=fanart', '?view=planner', '?view=me', '?view=events', '?view=canyon', '?view=canyon&team=2', '?view=canyon&team=2&edit=1', '?view=canyon&edit=1', '?view=members&player=1601671101000713',
     '?view=artwork&art=conq86&type=bd', '?view=resources&season=s3&page=12', '?view=members&tab=rankings&board=alliance-kills',
     '?view=members&alliance=p0wx&tab=growth', '?view=members&tab=history', '?view=members&player=1601671101000713&compare=2030893170000713']) {
     assert.equal(build(parse(url)), url, url);
@@ -45,4 +45,10 @@ test('unknown or unsafe values fall back to defaults', () => {
   assert.deepEqual([r.view, r.alliance, r.tab, r.player, r.artwork, r.page, r.community], ['hq', 'p0w', 'roster', null, null, null, 'videos']);
   assert.equal(build({ view: 'members', alliance: 'p0w', tab: 'roster' }), '?view=members');
   assert.equal(build({ view: 'hq', alliance: 'p0wx', tab: 'rankings' }), '?view=hq');
+});
+
+test('My Player has its own address, and the spelled-out names open it', () => {
+  assert.equal(parse('?view=me').view, 'me');
+  for (const old of ['myplayer', 'my-player']) { const r = parse('?view=' + old); assert.equal(r.view, 'me'); assert.equal(r.canonical, true); assert.equal(build(r), '?view=me'); }
+  assert.equal(build(parse('?view=me&player=1871970987000713')), '?view=me&player=1871970987000713');
 });
