@@ -181,8 +181,10 @@ function hq() {
   const o = { ...homeOpts(), server: MAIN.server };
   if (!M || !M.published) return Home.homeHtml({ ...o, rosterMissing: unavailable('The member list') });
   const alliance = M.roster.alliance || {}, changes = M.roster.changes || {};
-  return Home.homeHtml({ ...o, members: M.C.members, power: num(alliance.power), rank: alliance.serverRank, server: M.a.server, freshness: M.freshness,
-    artwork: { done: M.C.characters, of: M.C.members },
+  // The member count comes from the roster itself; artwork counts only once the directory has joined the two.
+  const joined = M.dir.membership !== 'unavailable', members = joined ? M.C.members : (M.roster.members || []).length;
+  return Home.homeHtml({ ...o, members, power: num(alliance.power), rank: alliance.serverRank, server: M.a.server, freshness: M.freshness,
+    artwork: joined ? { done: M.C.characters, of: M.C.members } : null,
     changes: changes.since ? { since: day(changes.since), joined: (changes.joined || []).length, left: (changes.left || []).length } : null });
 }
 

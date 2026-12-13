@@ -145,3 +145,10 @@ test('every class the home page and menu use has a style', () => {
   const used = new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap(m => m[1].split(/\s+/)).filter(c => /^(cg|ms|ic|find|menu|gf-live|sr)/.test(c)));
   for (const c of used) assert.match(css, new RegExp(`\\.${c.replace(/-/g, '\\-')}\\b`), c);
 });
+
+test('the nine tools sit in rows of three or one row of nine, so no tile is left alone', () => {
+  const css = read('headquarters.css');
+  const cols = [...css.matchAll(/\.cg-tools\{[^}]*grid-template-columns:repeat\((\d+)/g)].map(m => Number(m[1]));
+  assert.ok(cols.length >= 2);
+  for (const n of cols) assert.equal(H.TOOLS.length % n, 0, `${H.TOOLS.length} tiles in rows of ${n}`);
+});
