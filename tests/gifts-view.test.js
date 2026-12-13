@@ -48,16 +48,37 @@ test('a new week before the new number is in shows last week’s number and says
   assert.match(t, /No new codes this week\./);
 });
 
-test('the HQ strip shows the rose and the newest code, and hides when there is neither', async () => {
+test('HQ shows the rose and the newest code live, with Copy, the gift center and the rest of the week', async () => {
   const a = setup('2026-12-13T09:00:00Z', [code('NEW2', '2026-12-12T15:00:00Z'), code('MORERSS', '2026-12-07T15:00:00Z')]), s = a.el();
-  await a.W.strip(s);
+  await a.W.live(s);
   const t = text(s.innerHTML);
-  assert.match(t, /Lucky Rose 4 Yellow Roses Until Dec 13 · Allied Help Duration \+120 seconds/);
-  assert.match(t, /Newest gift code NEW2 Copy 1 more this week/);
-  assert.match(s.innerHTML, /data-go="events"/);
+  assert.match(t, /^Lucky Rose 4 Yellow Roses Allied Help Duration \+120 seconds Until Sun, Dec 13 Newest code NEW2 Copy code Gift center ↗ 1 more this week →$/);
+  assert.match(s.innerHTML, /data-copy="NEW2"/);
+  assert.match(s.innerHTML, /href="https:\/\/last-z\.com\/#\/en\/order" target="_blank" rel="noopener"/);
+  assert.match(s.innerHTML, /data-events="codes"/);
+  assert.equal(typeof s.onclick, 'function');
+});
+
+test('HQ keeps both cards when there is no new code or no rose yet, and says why', async () => {
+  // Monday after the Dec 7 to 13 week: no rose for the new week yet, and the only code is a week old.
+  const a = setup('2026-12-21T15:00:00Z', [code('MORERSS', '2026-12-07T15:00:00Z')]), s = a.el();
+  await a.W.live(s);
+  const t = text(s.innerHTML);
+  assert.match(t, /Lucky Rose/);
+  assert.match(t, /Newest code No new code this week\. New codes show here as soon as they are posted\. All codes →/);
+  assert.doesNotMatch(s.innerHTML, /data-copy=/);
   const b = setup('2026-12-21T15:00:00Z'), s2 = b.el();
-  await b.W.strip(s2);
-  assert.equal(s2.innerHTML, '');
+  await b.W.live(s2);
+  assert.doesNotMatch(text(s2.innerHTML), /All codes/); // nothing older to show
+  assert.notEqual(s2.innerHTML, '');
+});
+
+test('HQ says which part could not load, and still shows the other', async () => {
+  const a = setup('2026-12-13T09:00:00Z', [], { 'data/gifts/codes.json': undefined }), s = a.el();
+  await a.W.live(s);
+  const t = text(s.innerHTML);
+  assert.match(t, /4 Yellow Roses/);
+  assert.match(t, /The codes couldn’t load right now\./);
 });
 
 test('a file that fails to load says so on the Events page instead of showing nothing', async () => {

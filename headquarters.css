@@ -35,14 +35,14 @@ img{display:block;max-width:100%}
 .desktop-nav button[aria-current=page]{color:#b5e57a;background:#a4dc5810}
 .get-app{min-height:44px;padding:7px 14px;margin-left:6px;white-space:nowrap}
 .mobile-title{display:none}
-.mobile-menu{display:none;position:relative;margin-left:auto}
-.mobile-menu summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #405134;border-radius:8px;color:#d3efb1;font-size:14px;background:#18231b}
-.mobile-menu summary::-webkit-details-marker{display:none}
-.mobile-links{position:absolute;right:0;top:calc(100% + 8px);width:220px;padding:6px;background:#101923;border:1px solid #405134;border-radius:10px;box-shadow:0 12px 35px #000b;z-index:20;display:grid}
-.mobile-links button{text-align:left;min-height:46px;padding:10px 14px;border-radius:6px;background:none;color:#c6d0dc;font-size:15px}
-.mobile-links button[aria-current=page]{background:#293b28;color:#d3efb1}
-.mobile-links .menu-app{color:#14200c;background:#b0e76b;font-weight:700}
+.desktop-nav button{white-space:nowrap}
+/* Search: opens the "Everything POW" menu sheet with the search box ready. */
+.find-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;padding:0 14px;border:1px solid #34414d;border-radius:8px;background:#17212c;color:#d3efb1;font-size:14px;font-weight:600;white-space:nowrap}
+.find-btn .ic{width:20px;height:20px}
 .bottom-nav{display:none}
+/* Line icons from hq-home.js: drawn in the text colour. */
+.ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 /* The planner's section tabs stick just under the top bar. */
 .app .pow-planner .p-tabs{top:var(--topbar-h)}
 
@@ -86,36 +86,70 @@ select{width:auto;max-width:100%;font-size:14px}
 .photo-error{visibility:hidden}
 audio,video{max-width:100%}
 
-/* ---------- HQ ---------- */
-.hero{position:relative;overflow:hidden;min-height:310px;border-radius:14px;background:radial-gradient(ellipse at 80% 50%,#394923 0,transparent 65%),linear-gradient(120deg,#15221d,#0b1019);padding:35px;isolation:isolate}
-.hero:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0e1719 22%,transparent 78%)}
-.hero-copy{position:relative;z-index:2;max-width:56%}
-.hero h1{font-size:clamp(34px,5cqw,54px);letter-spacing:-2px;line-height:1.04;margin:14px 0}
-.hero p{color:#b5c3c7;max-width:340px;font-size:15px;margin-bottom:22px}
-.hero-art{position:absolute;right:16px;bottom:0;width:42%;height:100%;object-fit:contain;object-position:bottom;z-index:-2;filter:drop-shadow(0 0 24px #b5e57a18)}
-.hero-caption{position:absolute;bottom:15px;right:18px;font-size:12px;color:#c5d1bd;background:#0a0d12c9;padding:5px 8px;border-radius:5px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#253029;border:1px solid #253029;border-radius:12px;overflow:hidden;margin:20px 0 10px}
-.stat{background:#10171d;padding:18px 20px}
-.stat strong{display:block;font-size:25px;letter-spacing:-.7px;font-variant-numeric:tabular-nums}
-.stat span{display:block;font-size:13px;color:#97a694;margin-top:6px}
+/* ---------- HQ (Command Grid, drawn by hq-home.js) ----------
+   The alliance line, the live rose and code (gifts.css), today (events.css), Canyon Clash in its desert
+   colours (the event's own theme), the two big buttons and the tools grid. Everything else stays green. */
 .planner-launch,.app-panel{margin-top:22px}
 .planner-launch h2{font-size:24px;margin:10px 0 6px}
 .app-panel{display:flex;align-items:center;justify-content:space-between;gap:18px;border-color:#3b5130;background:linear-gradient(120deg,#16241a,#101720)}
 .app-panel p{margin-bottom:0}
 .app-panel .btn{flex:none}
-.hq-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:24px}
-.sister-one{display:block}
-.sister .detail-grid{margin:14px 0 10px}
-.sister p.small{margin:0 0 16px}
-.find-form{display:flex;gap:8px}
-.mini-art{display:flex;gap:16px;align-items:center}
-.mini-art img{width:70px;height:90px;object-fit:contain;border-radius:6px;background:#070b11;flex:none}
-.mini-art p{margin:4px 0 10px}
-.progress-pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:16px 0}
-.progress-pair strong{font-size:20px}
-.progress-pair span{display:block;color:#9aa9ba;font-size:13px;margin:5px 0 9px}
-.track{height:4px;background:#24312d;border-radius:4px;overflow:hidden}
-.track i{height:100%;background:#a5d76d;display:block}
+.cg-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:0 0 16px;font-size:14px;color:#97a5b6;line-height:1.4}
+.cg-meta b{color:#eef2f6;font-variant-numeric:tabular-nums}
+.cg-meta .freshness{font-size:12px}
+.cg-canyon{margin-top:14px;padding:18px;border:1px solid #a8642c;border-radius:14px;background:linear-gradient(135deg,#5a2c12,#2a1409)}
+.cg-canyon-head{display:flex;align-items:center;gap:14px}
+.cg-badge{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:11px;background:#ffc15a;color:#3a1d08}
+.cg-badge .ic{width:26px;height:26px}
+.cg-canyon h2{margin:0;font-size:21px;color:#ffd08a;letter-spacing:-.3px}
+.cg-canyon p{margin:2px 0 0;font-size:14px;color:#e8c9a6}
+.cg-canyon-teams{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.cg-team{min-height:48px;border-radius:10px;border:1px solid #c98a45;background:#3a1d0c;color:#ffe2b6;font-size:15px;font-weight:700}
+.cg-team.last{background:#ffc15a;border-color:#ffc15a;color:#2e1606}
+.cg-big{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.cg-big button{display:flex;align-items:center;gap:12px;min-height:74px;padding:12px 14px;text-align:left;border:1px solid #5d7a45;border-radius:14px;background:#16231a;color:#eef2f6}
+.cg-big .ic{width:44px;height:44px;padding:10px;border-radius:11px;background:#b0e76b;color:#14200c;stroke-width:2}
+.cg-big b{display:block;font-size:16px}
+.cg-big small{display:block;font-size:12px;color:#a9bba0;margin-top:2px}
+.cg-tools-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:24px 0 10px}
+.cg-tools-head h2{margin:0;font-size:18px;letter-spacing:-.3px}
+.cg-tools-head small{font-size:12px;color:#97a5b6}
+.cg-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+/* Nine tiles: three rows of three, or one row of nine when there is room, never a lone tile. */
+@container (min-width:900px){.cg-tools{grid-template-columns:repeat(9,minmax(0,1fr))}}
+.cg-tools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:92px;padding:12px 6px;border:1px solid #202c38;border-radius:12px;background:#101923;color:#e4edf6;font-size:13px;font-weight:600;text-align:center}
+.cg-tools .ic{width:36px;height:36px;padding:8px;border-radius:9px;background:#a4dc5818;color:#c5ef82}
+.cg-tools small{font-size:12px;font-weight:400;color:#97a5b6;margin-top:-4px}
+.cg-big button:hover,.cg-tools button:hover{border-color:#7ea34e}
+.cg-change{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin:18px 0 0;font-size:13px;color:#97a5b6}
+
+/* ---------- the menu sheet ("Everything POW") ---------- */
+.menu-sheet{width:min(640px,calc(100vw - 26px));max-height:88dvh;padding:0;border:1px solid #3f513e;border-radius:16px;background:#101821;color:#ecf2f8;box-shadow:0 25px 100px #000b;overscroll-behavior:contain;display:none;flex-direction:column}
+.menu-sheet[open]{display:flex}
+.menu-sheet::backdrop{background:#03060ad9;backdrop-filter:blur(5px)}
+.ms-top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 8px 20px}
+.ms-top h2{margin:0;font-size:19px;letter-spacing:-.3px}
+.ms-grab{display:none}
+.ms-find{display:flex;align-items:center;gap:10px;margin:0 16px 4px;padding:0 12px;border:1px solid #31404e;border-radius:10px;background:#0b111a;color:#97a5b6}
+.ms-find input{border:0;background:none;padding:10px 0;min-height:48px}
+.ms-find input:focus-visible{outline:none}
+.ms-find:focus-within{border-color:#b0e76b}
+.ms-body{overflow-y:auto;padding:4px 16px 20px}
+.ms-group h3{margin:16px 0 8px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#b3dc83}
+.ms-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ms-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:84px;padding:10px 4px;border:1px solid #202c38;border-radius:11px;background:#131d27;color:#e4edf6;font-size:12px;font-weight:600;text-align:center;line-height:1.25}
+.ms-tile .ic{color:#c5ef82}
+.ms-tile.canyon{border-color:#8a5428;background:#2a170b;color:#ffe2b6}
+.ms-tile.canyon .ic{color:#ffc15a}
+.ms-list{display:grid;gap:6px}
+.ms-row{display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 12px;border:1px solid #202c38;border-radius:10px;background:#131d27;color:#e4edf6;text-align:left;font-size:15px}
+.ms-row span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ms-row small{font-size:13px;color:#97a5b6;font-variant-numeric:tabular-nums}
+.ms-row .ic{color:#c5ef82}
+.ms-row.canyon .ic{color:#ffc15a}
+.ms-all span{color:#c5ef82}
+.ms-none{color:#9aa9ba;font-size:14px;margin:18px 4px}
+.ms-tile:hover,.ms-row:hover{border-color:#7ea34e}
 
 /* ---------- Members ---------- */
 .alliance-switch{display:inline-flex;flex-wrap:wrap;margin:0 0 12px}
@@ -300,6 +334,19 @@ audio,video{max-width:100%}
 #submitBtn{min-height:44px;background:#b0e76b;color:#14200c;border-radius:8px;padding:12px 20px;font-weight:600}
 .submit-status{padding:15px;border:1px solid #485d3c}
 
+/* ---------- medium windows: the full top bar, tighter ---------- */
+@container (min-width:701px) and (max-width:1180px){
+  .topbar{gap:12px;padding:0 20px}
+  .desktop-nav{gap:0}
+  .desktop-nav button{padding:0 9px;font-size:13px}
+  .get-app{display:none}
+  .find-btn span{display:none}
+  .find-btn{padding:0;width:44px;justify-content:center}
+}
+@container (min-width:701px) and (max-width:960px){
+  .brand span{display:none}
+}
+
 /* ---------- phone (and any narrow window) ---------- */
 @container (max-width:700px){
   .topbar{height:60px;padding:0 16px;gap:10px}
@@ -307,27 +354,24 @@ audio,video{max-width:100%}
   .brand strong{font-size:16px}
   .brand small{font-size:12px;letter-spacing:1px}
   .desktop-nav,.get-app{display:none}
-  .mobile-menu{display:block}
+  .find-btn{margin-left:auto;padding:0;width:44px;justify-content:center}
+  .find-btn span{display:none}
   .page{padding:22px 16px 28px}
   #submitHub{padding:22px 16px 28px}
   .bottom-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:sticky;bottom:0;z-index:25;background:#101820f5;backdrop-filter:blur(8px);border-top:1px solid #34402e;padding:6px 4px max(6px,env(safe-area-inset-bottom))}
-  .bottom-nav button{min-width:0;min-height:54px;padding:4px 1px;background:none;color:#93a2b2;border-radius:8px;font-size:12px;font-weight:600}
-  .bottom-nav button span{display:block;font-size:20px;height:26px;font-weight:400}
+  .bottom-nav button{min-width:0;min-height:54px;padding:4px 1px;background:none;color:#93a2b2;border-radius:8px;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
   .bottom-nav button[aria-current=page]{background:#a4dc5810;color:#c3eb95}
   .heading{font-size:27px}
   .subhead{font-size:14px;margin-bottom:18px}
-  .hero{padding:23px;min-height:285px}
-  .hero-copy{max-width:68%}
-  .hero h1{font-size:34px;margin-top:13px;letter-spacing:-1.2px}
-  .hero p{font-size:14px;max-width:210px}
-  .hero-art{width:55%;right:-22px;height:94%;opacity:.8}
-  .hero:after{background:linear-gradient(90deg,#0e1719c7 15%,transparent 100%)}
-  .hero-caption{right:9px;bottom:9px}
-  .stats{margin-top:14px}
-  .stat{padding:14px 12px}
-  .stat strong{font-size:21px}
-  .stat span{font-size:12px}
-  .hq-grid{grid-template-columns:1fr;gap:14px}
+  .cg-meta{gap:2px 12px;font-size:13px;margin-bottom:12px}
+  .cg-meta .freshness{flex-basis:100%}
+  .cg-canyon{padding:15px}
+  .cg-big{gap:10px}
+  .cg-big button{gap:10px;padding:10px;min-height:68px}
+  .cg-big .ic{width:38px;height:38px;padding:8px}
+  .cg-big b{font-size:15px}
+  .cg-tools{gap:8px}
+  .cg-tools button{min-height:86px}
   .section-head{margin:24px 0 12px}
   .section-head h2{font-size:17px}
   .panel{padding:18px}
@@ -408,6 +452,10 @@ audio,video{max-width:100%}
 .pow-planner .p-profile-hits small{color:#9fb0a5;font-size:12px}
 .pow-planner .p-profile .link-button{justify-self:start;min-height:44px}
 @media (max-width:700px){
+  .menu-sheet{width:100vw;max-width:100vw;max-height:90dvh;margin:auto 0 0;border-radius:18px 18px 0 0;border-width:1px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  .ms-top{padding-top:20px}
+  .ms-grab{display:block;position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#3a4756}
+  .ms-grid{gap:6px}
   .dialog{width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;margin:0;border-radius:0;border:0}
   .dialog-body{padding:18px 16px 32px}
   .detail-grid b{font-size:19px}

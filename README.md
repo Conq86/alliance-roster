@@ -3,14 +3,15 @@
 Alliance character roster: full-body character art for all ~100 members, plus the showcase page and the members' Music & Videos hub.
 
 ## Layout
-- `index.html` loads one app shell (`headquarters.js` + `headquarters.css`) with five pages in the bottom bar: **HQ**, **Members**, **Artwork**, **Resources** and **Community**. Members has **Members**, **Rankings**, **Growth**, **History** and **Cities** tabs and a POW / POWX switch; every tab works the same for both alliances. Resources holds the season guides, the warbook reader, the POW Planner and the Last Z Tools card. Community holds Music & Videos, Fan Art and Submit.
+- `index.html` loads one app shell (`headquarters.js` + `headquarters.css`; the HQ page, both navigation bars and the menu sheet are drawn by `hq-home.js`). Wide screens name every main page in the top bar: **HQ**, **Planner**, **Canyon Clash**, **Members**, **Events**, **Artwork**, **Resources** and **Community**. On phones the bottom bar holds **HQ**, **Planner**, **Canyon**, **Members** and **Menu**; Menu (and the search button in the top bar) opens **Everything POW**, a sheet with every page in four groups (War room, Alliance, Tools, Creative) and a search box that finds pages and members. Members has **Members**, **Rankings**, **Growth**, **History** and **Cities** tabs and a POW / POWX switch; every tab works the same for both alliances. Resources holds the season guides, the warbook reader, the POW Planner and the Last Z Tools card. Community holds Music & Videos, Fan Art and Submit.
+- HQ (`hq-home.js`, `window.POWHome`): the alliance line, then live at the top the Lucky Rose and newest gift code (`gifts.js`) and today's duel and reset (`events.js`), then Canyon Clash (Team 1 and Team 2, in the event's desert colours), big **POW Planner** and **Members** buttons, nine **More tools** tiles (Events, Rankings, Find my player, Growth, Warbook, Artwork, Videos and music, Submit, Cities) and the membership change line. No hero picture and no sister alliance card (POWX is on the Members page). Tests: `tests/hq-home.test.js`.
 - `hq-route.js` (`window.POWRoute`): reads and writes the page address, so every page, tab, member, artwork and warbook page has its own link and the phone's Back button steps back through them (see Addresses).
 - `guide-render.js` (`window.POWGuides`): builds season guide sections, graphics and sources from `guides.json` as plain text elements.
 - `directory.js` and `data/artwork/links.json`: the shared player directory. It joins the live member list with the artwork in `characters/` and `badges/` by stable player ID (see Player directory and artwork progress).
 - `characters/` and `badges/`: one file per member, named after the member (e.g. `characters/scatcat.png`). Every edit is a new commit, so each file keeps its history.
 - `media.json` and `media/`: the Music & Videos list and approved member files. `fanart.json` and `fanart/`: approved fan art. `guides.json` and `guides/`: season guides and warbooks.
 - `data/roster/` (POW) and `data/alliances/<key>/` (sister alliances such as POWX): the member lists, written daily by `collector/` from the Last Z PC client. `data/alliances.json` lists the alliances.
-- `events-core.js` / `events.js` / `events.css`: the Events page (server clock, Alliance Duel week, alliance events) and the HQ "Today" panel. Data: `data/events/schedule.json`.
+- `events-core.js` / `events.js` / `events.css`: the Events page (server clock, Alliance Duel week, alliance events) and the HQ "Today" bar. Data: `data/events/schedule.json`.
 - `canyon-core.js` / `canyon.js` / `canyon.css`: Canyon Clash, each team's weekly plan on our own map and the editor team leaders post it with. Data: `data/canyon/map.json` (the map) and `data/canyon/plans.json` (starting plans); saved plans live in the submissions Sheet.
 - `planner*.js` / `planner*.css`: the POW Planner. `tracker-view.js`: the member details pop-up. `submit.js`: the submission form. `sw.js` / `app-install.js`: the phone app.
 - `apps-script/`: the Google Apps Script backend (public submissions endpoint and private owner approval screen). See `apps-script/README.md`.
@@ -147,7 +148,7 @@ Optional season `graphic`: `{ id, heading, src, alt, sections }`, with a guide i
 - Season 3's warbook (`guides/season-3/warbook/`: 37 page images at 1280×1920, 37 thumbnails and the 6 MB PDF) is the owner's ChatGPT-made "Cinematic Warbook" pack, published unchanged. The PDF is byte-identical to the Drive original.
 
 ## Phone and desktop layout
-The page scrolls as one page. The top bar stays at the top and the five-item bottom bar stays at the bottom on every screen size. At 700px and below the top bar is 60px tall, pop-ups open full screen, and buttons, chips and switches are at least 44px tall. No text is smaller than 12px.
+The page scrolls as one page. The top bar stays at the top; at 700px and below the five-item bottom bar stays at the bottom. At 700px and below the top bar is 60px tall, pop-ups open full screen, and buttons, chips and switches are at least 44px tall. No text is smaller than 12px.
 
 ## Rankings, growth, history and compare
 All from files the daily read already saves; none adds a game request.
@@ -251,7 +252,7 @@ Artwork images load lazily with dark placeholders. Pages are drawn from data wit
 
 ## Events and server time
 
-Open the **Events** link in the top menu, the *Open calendar* button in the HQ "Today" panel, or `?view=events`. On phones the bottom bar keeps its five pages; Events is in the ☰ menu and on HQ.
+Open **Events** in the top bar, the *Today* bar on HQ, **Events** or **Codes and roses** in the menu, or `?view=events`.
 
 - **Server clock**: Last Z's Apocalypse Time. Server 713 is UTC−2, so the daily reset is 02:00 UTC (8 PM in Saskatchewan). Worked out from the Alliance Duel that ended Saturday Dec 12 2026 at about 8 PM Regina time.
 - **Alliance Duel**: Monday to Saturday, Sunday is rest. Shows today's theme, what scores, the countdown to the day's end and what to save for tomorrow. The week list names each server day and when it starts in your own time.
@@ -268,7 +269,7 @@ Times need a time zone (`-06:00` is Saskatchewan, `Z` is UTC). `repeat` is optio
 
 ## Gift codes and Lucky Rose
 
-The Events page shows this week's **Lucky Rose** (the lucky number, its buff and how long the buff lasts, plus earlier weeks) and the **gift codes** from the last week, each with a **Copy** button and a link to the official gift center. Codes older than a week sit under *Older codes (may have expired)*. HQ shows a short strip with the rose and the newest code.
+The Events page shows this week's **Lucky Rose** (the lucky number, its buff and how long the buff lasts, plus earlier weeks) and the **gift codes** from the last week, each with a **Copy** button and a link to the official gift center. Codes older than a week sit under *Older codes (may have expired)*. HQ shows both live at the top of the page, always: the rose with its buff and end day, and the newest code with **Copy code**, the gift center and how many more came this week (or that no new code came this week).
 
 Codes come from Discord. The Lucky Rose comes from two places, and either one is enough: a public weekly rose log page, read with its owners' permission, and POW's posts in Discord. Discord is read by a bot that lives in a small server the site owner runs, so nobody has to add a bot to POW's server or to the official one:
 
@@ -328,7 +329,7 @@ Why browser progress can still disappear (outside this site's control): in-app b
 
 The site is an installable web app. `index.html` links `site.webmanifest` (start page `?view=hq`, standalone display, 192/512 icons) and Apple home-screen tags. `sw.js` is a network-first service worker: pages and same-origin scripts, styles, JSON and icons are refreshed from the network and cached for offline use; badge, character, media and guide folders are not cached. `app-install.js` (`window.POWApp`) handles the browser install prompt where one exists and otherwise shows short steps for iPhone/iPad (Safari Share, Add to Home Screen), Android, desktop Chrome/Edge and Firefox. In an in-app browser it explains that the page must be opened in Safari or Chrome first and offers a copy-link button.
 
-**Get the app** buttons: desktop top bar, the phone menu, an HQ and Resources panel, and a reminder strip in the planner (hidden for 7 days after **Not now**, always shown inside in-app browsers, hidden once installed). Everything is hidden when the site is already running as the installed app. Tests: `tests/app-install.test.js` covers device detection.
+**Get the app** buttons: desktop top bar, the menu sheet, a Resources panel, and a reminder strip in the planner (hidden for 7 days after **Not now**, always shown inside in-app browsers, hidden once installed). Everything is hidden when the site is already running as the installed app. Tests: `tests/app-install.test.js` covers device detection.
 
 Costs: 19 research trees / 379 nodes, 32 building types (including duplicate copies), 300 vehicle modifications, hero EXP through level 175, and equipment enhancement alloy. HQ cost tables end at 35. Building power is cumulative-row subtraction; research arrays are zero-indexed level costs. Research parent budgeting conservatively uses maximum levels because exact prerequisite thresholds are missing. Unlock gates remain reminders. Vehicle full-level blueprint cost is verified only for 0→1 (45); other ranges are explicitly incomplete.
 

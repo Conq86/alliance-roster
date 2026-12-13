@@ -1,7 +1,8 @@
 (async () => {
 'use strict';
 // POW 713 Alliance Headquarters: the five pages (HQ, Members, Artwork, Resources, Community), the
-// planner, the Events calendar (events.js) and the Canyon Clash plans (canyon.js). Every page and pop-up has its own address (hq-route.js), so Back steps back through
+// planner, the Events calendar (events.js) and the Canyon Clash plans (canyon.js). The HQ page, the
+// navigation and the menu sheet are drawn by hq-home.js. Every page and pop-up has its own address (hq-route.js), so Back steps back through
 // what was opened and links can be shared. Each part loads its own data, so one file failing to
 // load only affects the part of the site that uses it.
 
@@ -70,9 +71,7 @@ const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v));
 
 // ---------- state and the address bar ----------
 const names = { hq: 'Headquarters', events: 'Events', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
-// The phone's bottom bar has room for five; Events is reached from the HQ "Today" panel and the menu.
-const bottomNames = Object.fromEntries(Object.entries(names).filter(([k]) => k !== 'events'));
-const icons = { hq: '⌂', members: '♟', artwork: '◇', resources: '▤', community: '▷' };
+const Home = window.POWHome;
 const tabNames = { roster: 'Members', rankings: 'Rankings', growth: 'Growth', history: 'History', cities: 'Cities' };
 const slugOf = a => a.label.toLowerCase().replace(/[^a-z0-9]/g, '');
 const routeOpts = { main: MAIN.key, alliances: Object.fromEntries(index.map(a => [a.key, true])),
@@ -115,21 +114,55 @@ function writeUrl(mode, extra = {}) {
 
 // ---------- navigation ----------
 function appInstalled() { return !!(window.POWApp && window.POWApp.installed()); }
+// The top bar (wide screens) names every main page; the phone's bottom bar holds HQ, Planner, Canyon,
+// Members and Menu. Both come from hq-home.js; the menu sheet holds everything else.
+function homeOpts() {
+  return { installed: appInstalled(), canyonTeam: state.canyonTeam,
+    sisters: ctxList.filter(c => c.a.key !== MAIN.key).map(c => ({ key: c.a.key, label: c.a.label, tag: c.a.tag })) };
+}
 function nav() {
-  for (const el of document.querySelectorAll('nav')) {
-    const bottom = el.classList.contains('bottom-nav');
-    const here = k => state.view === k || (state.view === 'planner' && k === 'resources') || (state.view === 'canyon' && k === (bottom ? 'hq' : 'events'))
-      || (bottom && state.view === 'events' && k === 'hq');
-    el.innerHTML = Object.entries(bottom ? bottomNames : names).map(([k, n]) => `<button data-go="${k}" ${here(k) ? 'aria-current="page"' : ''} aria-label="${n}">${bottom ? `<span aria-hidden="true">${icons[k]}</span>${k === 'hq' ? 'HQ' : n}` : n}</button>`).join('')
-      + (el.classList.contains('mobile-links') && !appInstalled() ? '<button class="menu-app" data-appinstall>Get the app</button>' : '');
-  }
+  const o = homeOpts();
+  document.querySelector('.desktop-nav').innerHTML = Home.topHtml(state.view, o);
+  document.querySelector('.bottom-nav').innerHTML = Home.bottomHtml(state.view, o);
   document.getElementById('mobileTitle').textContent = state.view === 'planner' ? 'Planner' : state.view === 'canyon' ? 'Canyon Clash' : names[state.view];
 }
+
+// ---------- the menu sheet ("Everything POW") ----------
+// Opening it adds a step to Back, so a phone's Back button closes it. Choosing something in it closes
+// the sheet, takes that step off again, and only then acts, so Back history stays as if it was never open.
+const sheet = document.getElementById('menuSheet'), sheetBody = document.getElementById('menuBody'), sheetSearch = document.getElementById('menuSearch');
+let menuBacks = 0, afterMenu = null;
+function menuPlayers() { return M ? M.live.map(p => ({ id: id(p), name: p.name, search: p.search, power: num(p.m?.p) })) : []; }
+function fillMenu() { sheetBody.innerHTML = Home.searchHtml(sheetSearch.value, menuPlayers(), homeOpts()); }
+function openMenu(find) {
+  if (sheet.open) { if (find) sheetSearch.focus(); return; }
+  dropDialog();
+  sheetSearch.value = '';
+  fillMenu();
+  sheet.showModal();
+  history.pushState({ ...(history.state || {}), menu: true }, '', location.href);
+  if (find) sheetSearch.focus(); else sheet.querySelector('[data-menuclose]').focus();
+}
+// Close the sheet, then run then() once its Back step is gone.
+function leaveMenu(then) {
+  afterMenu = then || null;
+  if (sheet.open) sheet.close(); else if (afterMenu) { afterMenu = null; then(); }
+}
+sheet.addEventListener('close', () => {
+  if (history.state?.menu) { menuBacks++; history.back(); }
+  else if (afterMenu) { const f = afterMenu; afterMenu = null; f(); }
+});
+sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
+sheetSearch.addEventListener('input', fillMenu);
+document.getElementById('menuFind').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = sheetSearch.value.trim();
+  if (q) leaveMenu(() => go('members', { query: q, tab: 'roster', alliance: MAIN.key, role: 'all' }));
+});
 function dropDialog() { if (dlg.open) { quietCloses++; dlg.close(); } open = null; }
 function go(v, changes = {}) {
   dropDialog();
   AllianceSubmit.hide(); page.hidden = false;
-  document.querySelector('.mobile-menu').open = false;
   Object.assign(state, changes, { view: v });
   writeUrl('push');
   nav(); render(); window.scrollTo(0, 0);
@@ -142,26 +175,17 @@ function plannerPanel() { return `<section class="planner-launch panel"><div cla
 // The newest season that has a warbook.
 const book = () => { const s = (guides?.seasons || []).filter(s => s.book?.pages?.length); return s.length ? s[s.length - 1] : null; };
 
+// HQ: the alliance line, then what members check most, live at the top (rose, newest code, today),
+// then Canyon Clash, the planner and members, and one tap to every other page. hq-home.js draws it.
 function hq() {
-  if (!M) return unavailable('The member list') + '<div id="powToday"></div><div id="powGifts"></div>' + plannerPanel();
-  const C = M.C, P = M.P, live = M.live, alliance = M.roster.alliance || {}, changes = M.roster.changes || {};
-  const featured = P.find(p => p.slug === 'conq86' && p.ch) || live.find(p => p.ch);
-  const stats = M.published ? `<div class="stats"><div class="stat"><strong>${C.members}</strong><span>POW members</span></div><div class="stat"><strong>${num(alliance.power)}</strong><span>Alliance power</span></div><div class="stat"><strong>${alliance.serverRank ? '#' + esc(alliance.serverRank) : '—'}</strong><span>Alliance · server 713</span></div></div><div class="freshness">${esc(M.freshness)}</div>` : unavailable('The member list');
-  const warbook = book();
-  return `<section class="hero"><div class="hero-copy"><span class="eyebrow">One alliance. Our people.</span><h1>THIS IS<br>POW.</h1><p>Your alliance, your artwork.<br>Everything in one place.</p>${btn('Meet the alliance ↗', 'go', 'members', 'btn primary')}</div>${featured ? image(featured.ch, featured.name + ' character', 'hero-art', false) + `<span class="hero-caption">${esc(featured.name)} · POW original</span>` : ''}</section>`
-    + stats + '<div id="powToday"></div><div id="powGifts"></div>'
-    + plannerPanel() + appPanel() + sisterCards()
-    + `<div class="section-head"><h2>Your next stop</h2></div><div class="hq-grid"><section class="panel"><h3>Find your player</h3><p>Stats, character and badge, connected by player ID.</p><form class="find-form" id="findForm"><input id="hqSearch" type="search" aria-label="Find a POW member" placeholder="Search a member…" autocomplete="off"><button class="btn primary">Find →</button></form><div class="section-head"><h2>Made for our members</h2>${btn('Artwork ↗', 'go', 'artwork', 'link-button')}</div><div class="progress-pair"><div><strong>${C.characters} / ${C.members}</strong><span>Characters completed</span><div class="track"><i style="width:${C.characterPct}%"></i></div></div><div><strong>${C.badges} / ${C.members}</strong><span>Badges completed</span><div class="track"><i style="width:${C.badgePct}%"></i></div></div></div></section>`
-    + (warbook ? `<section class="panel"><div class="eyebrow">Field guide · ${esc(warbook.label)}</div><h3>Know the next move.</h3><div class="mini-art">${image(warbook.book.pages[0].thumb, warbook.label + ' warbook cover')}<div><p>${esc(warbook.title || warbook.label)}<br>${warbook.book.pages.length} pages, built for POW.</p>${btn('Open the warbook →', 'go', 'resources', 'btn')}</div></div></section>` : '')
-    + `</div><div class="section-head"><h2>Membership update</h2>${btn('Joined and left →', 'hqtab', 'history', 'link-button')}</div><p class="small muted">${esc(changes.since ? `${(changes.joined || []).length} joined · ${(changes.left || []).length} left · ${(changes.renamed || []).length} renamed since ${when(changes.since)}` : 'Membership changes will appear after the next verified comparison.')}</p>`;
-}
-function sisterCards() {
-  const others = ctxList.filter(c => c.a.key !== MAIN.key);
-  if (!others.length) return '';
-  return `<div class="section-head"><h2>Sister alliance${others.length > 1 ? 's' : ''}</h2></div><div class="${others.length > 1 ? 'hq-grid' : 'sister-one'}">${others.map(x => {
-    const al = x.roster.alliance || {}, seen = boardRows(x.a.tag).length;
-    return `<section class="panel sister"><div class="eyebrow">Server ${esc(x.a.server)} · ${esc(x.a.tag)}</div><h3>${esc(x.a.label)}</h3>${x.published ? `<div class="detail-grid"><div><b>${x.C.members}</b><span>Members</span></div><div><b>${num(al.power)}</b><span>Alliance power</span></div><div><b>${al.serverRank ? '#' + esc(al.serverRank) : '—'}</b><span>Server rank</span></div></div><p class="small muted">${esc(x.freshness)}</p>` : `<p>Member list, power and profiles arrive with the next daily read from the game, the same way as POW’s.${seen ? ` ${seen} ${esc(x.a.tag)} players are on the server ${esc(x.a.server)} power board now.` : ''}</p>`}${btn('Open ' + esc(x.a.label) + ' →', 'alliancego', x.a.key, 'btn primary')}</section>`;
-  }).join('')}</div>`;
+  const o = { ...homeOpts(), server: MAIN.server };
+  if (!M || !M.published) return Home.homeHtml({ ...o, rosterMissing: unavailable('The member list') });
+  const alliance = M.roster.alliance || {}, changes = M.roster.changes || {};
+  // The member count comes from the roster itself; artwork counts only once the directory has joined the two.
+  const joined = M.dir.membership !== 'unavailable', members = joined ? M.C.members : (M.roster.members || []).length;
+  return Home.homeHtml({ ...o, members, power: num(alliance.power), rank: alliance.serverRank, server: M.a.server, freshness: M.freshness,
+    artwork: joined ? { done: M.C.characters, of: M.C.members } : null,
+    changes: changes.since ? { since: day(changes.since), joined: (changes.joined || []).length, left: (changes.left || []).length } : null });
 }
 
 // Members: the list comes first; rankings and cities have their own tabs.
@@ -369,7 +393,11 @@ function community() { return head('Beyond the battlefield', 'This is our commun
 
 function render() {
   if (state.view === 'planner') { page.innerHTML = '<div id="powPlanner"></div>'; window.POWPlanner.mount(document.getElementById('powPlanner')); document.title = title(); return; }
-  if (state.view === 'events') { page.innerHTML = '<div id="powEvents"></div>'; window.POWEvents.mount(document.getElementById('powEvents')); document.title = title(); return; }
+  if (state.view === 'events') {
+    page.innerHTML = '<div id="powEvents"></div>';
+    window.POWEvents.mount(document.getElementById('powEvents'), { focus: state.eventsFocus });
+    state.eventsFocus = null; document.title = title(); return;
+  }
   if (state.view === 'canyon') {
     page.innerHTML = '<div id="powCanyon"></div>';
     window.POWCanyon.mount(document.getElementById('powCanyon'), { team: state.canyonTeam, edit: state.canyonEdit,
@@ -380,7 +408,7 @@ function render() {
   const today = document.getElementById('powToday');
   if (today) window.POWEvents.mountToday(today);
   const gifts = document.getElementById('powGifts');
-  if (gifts && window.POWGifts) window.POWGifts.strip(gifts);
+  if (gifts && window.POWGifts) window.POWGifts.live(gifts);
   if (state.view === 'resources' && guides) fillSeasons();
   const sortBox = document.getElementById('memberSort'), artBox = document.getElementById('artDisplay');
   if (sortBox) sortBox.value = state.sort;
@@ -526,6 +554,9 @@ function applyRoute(r, first) {
   return want && !shown; // the address named something that is no longer there
 }
 window.addEventListener('popstate', e => {
+  // The menu sheet's own Back step: closed by the page (then run what was chosen) or by the Back button.
+  if (menuBacks) { menuBacks--; const f = afterMenu; afterMenu = null; if (f) f(); return; }
+  if (sheet.open) { sheet.close(); return; }
   const r = Route.parse(location.search, routeOpts);
   applyRoute(r, false);
   if (!Route.dialogOf(r) && Number.isFinite(e.state?.y)) requestAnimationFrame(() => window.scrollTo(0, e.state.y));
@@ -547,8 +578,13 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') { e.preventDefault(); guide(open.season, open.i - 1); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-creator],button[data-submit],button[data-retry],button[data-board],button[data-compare],button[data-hqtab],button[data-canyon]');
+  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-creator],button[data-submit],button[data-retry],button[data-board],button[data-compare],button[data-hqtab],button[data-canyon],button[data-menu],button[data-menuclose],button[data-events],button[data-membersearch]');
   if (!b) return;
+  // Anything chosen in the menu sheet closes it first (see leaveMenu).
+  if (b.closest('#menuSheet') && b.dataset.menuclose === undefined) { leaveMenu(() => act(b)); return; }
+  act(b);
+});
+function act(b) {
   const a = b.dataset;
   if (a.retry !== undefined) location.reload();
   else if (a.go) go(a.go);
@@ -576,7 +612,11 @@ document.addEventListener('click', e => {
   else if (a.board) { state.board = a.board; render(); writeUrl('replace'); }
   else if (a.compare) { const [k, o] = a.compare.split('|'); compare(k, o); }
   else if (a.hqtab) go('members', { alliance: MAIN.key, tab: a.hqtab, query: '', role: 'all' });
-});
+  else if (a.menu) openMenu(a.menu === 'find');
+  else if (a.menuclose !== undefined) sheet.close();
+  else if (a.events) go('events', { eventsFocus: a.events });
+  else if (a.membersearch !== undefined) go('members', { query: a.membersearch, tab: 'roster', alliance: MAIN.key, role: 'all' });
+}
 document.addEventListener('input', e => {
   if (e.target.id === 'memberSearch') { state.query = e.target.value; document.getElementById('memberResults').innerHTML = memberRows(); }
   if (e.target.id === 'artSearch') { state.artQuery = e.target.value; state.showIndex = 0; document.getElementById('artResults').innerHTML = artResults(); }
@@ -587,7 +627,6 @@ document.addEventListener('change', e => {
   if (e.target.id === 'chapterSelect') guide(e.target.dataset.season, Number(e.target.value));
   if (e.target.id === 'compareSelect' && open?.kind === 'compare') compare(open.key, e.target.value);
 });
-document.addEventListener('submit', e => { if (e.target.id === 'findForm') { e.preventDefault(); go('members', { query: document.getElementById('hqSearch').value, tab: 'roster', alliance: MAIN.key }); } });
 dlg.querySelector('.close').onclick = () => dlg.close();
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 document.addEventListener('error', e => { if (e.target.tagName === 'IMG') { e.target.classList.add('photo-error'); e.target.alt = 'Image temporarily unavailable'; } }, true);

@@ -111,15 +111,20 @@
     v.draw(Date.now());
     track(v);
   }
-  async function mount(el) {
+  // opts.focus 'codes': open the page at the gift codes and the Lucky Rose (the menu's "Codes and roses").
+  async function mount(el, opts = {}) {
     el.classList.add('pow-events');
     el.innerHTML = '<p>Loading the calendar…</p>';
     const r = await load();
     if (!el.isConnected) return;
-    if (r.error) problem(el, r.error); else page(el, r);
+    if (r.error) { problem(el, r.error); return; }
+    page(el, r);
+    const slot = opts.focus === 'codes' && el.querySelector('[data-gifts]');
+    if (slot && slot.scrollIntoView) slot.scrollIntoView({ block: 'start' });
   }
 
   // ---------- the small "today" panel on HQ ----------
+  const CLOCK = 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M12 8v4l3 2';
   async function mountToday(el) {
     el.dataset.compact = '1';
     const r = await load();
@@ -130,7 +135,9 @@
       draw(now) {
         this.lastKey = this.key(now);
         const p = Core.serverParts(now, off), d = Core.duelDay(s, p.weekday), reset = Core.nextReset(now, off);
-        el.innerHTML = `<section class="panel ev-today"><div><div class="eyebrow">Today on ${esc(s.server)} · ${esc(Core.WEEKDAYS[p.weekday])}</div><h3>${d ? 'Duel: ' + esc(d.theme) : 'Rest day, no duel'}</h3><p>Reset in <b>${until(reset)}</b> at ${esc(localTime(reset))}.</p></div><button class="btn" data-go="events">Open calendar →</button></section>`;
+        el.innerHTML = `<button class="ev-today" data-go="events"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${CLOCK}"/></svg>`
+          + `<span class="ev-today-what"><b>Today on ${esc(s.server)} · ${esc(Core.WEEKDAYS[p.weekday])}</b><small>${d ? 'Duel: ' + esc(d.theme) : 'Rest day, no duel'}</small></span>`
+          + `<span class="ev-today-reset"><small>Reset in</small><b data-until="${reset}">${Core.countdown(reset - now)}</b></span></button>`;
       } };
     v.draw(Date.now());
     track(v);

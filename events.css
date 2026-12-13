@@ -37,9 +37,14 @@
 .ev-warn summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 .ev-warn ul{margin:6px 0 0;padding-left:18px}
 .ev-source{margin-top:22px}
-.ev-today{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px;border-color:#2e3f2a}
-.ev-today h3{margin:8px 0 4px}
-.ev-today p{margin:0}
+.ev-today{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;margin-top:12px;padding:10px 16px;border:1px solid #2e3f2a;border-radius:14px;background:#101923;color:#eef2f6;text-align:left}
+.ev-today>.ic{color:#c5ef82}
+.ev-today-what{flex:1;min-width:0}
+.ev-today-what b{display:block;font-size:15px;color:#eef2f6}
+.ev-today-what small,.ev-today-reset small{display:block;font-size:13px;color:#97a5b6}
+.ev-today-reset{text-align:right;white-space:nowrap}
+.ev-today-reset b{display:block;font-size:17px}
+.ev-today:hover{border-color:#7ea34e}
 @container (max-width:700px){
   .ev-clock strong{font-size:24px}
   .ev-clock>div{padding:14px}
@@ -47,8 +52,6 @@
   .ev-duel h2{font-size:22px}
   .ev-week li{grid-template-columns:52px minmax(0,1fr) auto;padding:8px 12px;gap:10px}
   .ev-events li{flex-direction:column;gap:8px}
-  .ev-today{flex-direction:column;align-items:stretch}
-  .ev-today .btn{width:100%}
 }
 .ev-canyon{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:22px;border-color:#2e3f2a}
 .ev-canyon h3{margin:8px 0 4px}
