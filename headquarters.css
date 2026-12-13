@@ -122,6 +122,27 @@ audio,video{max-width:100%}
 .cg-tools small{font-size:12px;font-weight:400;color:#97a5b6;margin-top:-4px}
 .cg-big button:hover,.cg-tools button:hover{border-color:#7ea34e}
 .cg-change{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin:18px 0 0;font-size:13px;color:#97a5b6}
+/* The personal parts, once a player is linked (or the one line that offers to link). */
+.cg-linkme{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin:0 0 14px;padding:4px 14px;border:1px solid #2c3a2a;border-radius:12px;background:#121c14;font-size:14px;color:#cfdcc6}
+.cg-linkme .ic{width:20px;height:20px;color:#b0e76b}
+.cg-linkme span{flex:1 1 220px}
+.cg-linkme .cg-hide{color:#97a5b6}
+.cg-me{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;width:100%;margin:0 0 12px;padding:14px 16px;text-align:left;border:1px solid #5d7a45;border-radius:14px;background:linear-gradient(135deg,#1c2d1c,#111a14);color:#eef2f6}
+.cg-me:hover{border-color:#7ea34e}
+.cg-me .ic{width:44px;height:44px;flex:none;padding:10px;border-radius:11px;background:#b0e76b;color:#14200c;stroke-width:2}
+.cg-me small{display:block;font-size:12px;color:#a9bba0;margin-top:2px}
+.cg-me-name{flex:1 1 160px;min-width:0}
+.cg-me-name b{display:block;font-size:19px;letter-spacing:-.3px;overflow-wrap:anywhere}
+.cg-me-num b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.cg-me .cg-me-num small.me-up{color:#b0e76b}
+.cg-me .cg-me-num small.me-down{color:#ff9a7a}
+.cg-me-go{margin-left:auto;font-size:14px;font-weight:600;color:#b5e57a}
+.cg-id{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 0;font-size:13px;color:#97a5b6}
+.cg-id code{font-size:15px}
+.cg-spots{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.cg-spots li{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;padding:9px 12px;border-radius:10px;background:#00000033;font-size:14px;color:#e8c9a6}
+.cg-spots b{color:#ffe2b6;font-size:15px}
+.cg-stale{font-size:12px!important}
 
 /* ---------- the menu sheet ("Everything POW") ---------- */
 .menu-sheet{width:min(640px,calc(100vw - 26px));max-height:88dvh;padding:0;border:1px solid #3f513e;border-radius:16px;background:#101821;color:#ecf2f8;box-shadow:0 25px 100px #000b;overscroll-behavior:contain;display:none;flex-direction:column}
@@ -163,6 +184,8 @@ audio,video{max-width:100%}
 .member-list{border-top:1px solid #29343d}
 .member-row{padding:14px 15px;border-bottom:1px solid #202a36}
 .member-row:hover{background:#111a22}
+.member-row.me-row{background:#132016;box-shadow:inset 3px 0 0 #b0e76b}
+.you-tag{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;background:#b0e76b;color:#14200c;font-size:12px;font-weight:700}
 .who{display:flex;align-items:center;gap:12px;background:none;padding:0;width:100%;min-width:0;text-align:left;min-height:44px}
 .badge{width:44px;height:44px;object-fit:contain;flex:none;border-radius:8px;background:#0d131a}
 .empty-badge{display:grid;place-items:center;color:#7d91a4;font-size:14px;border:1px solid #26313c}

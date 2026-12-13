@@ -165,7 +165,7 @@ function dropDialog() { if (dlg.open) { quietCloses++; dlg.close(); } open = nul
 function go(v, changes = {}) {
   dropDialog();
   AllianceSubmit.hide(); page.hidden = false;
-  Object.assign(state, changes, { view: v });
+  Object.assign(state, { meCopied: false }, changes, { view: v });
   writeUrl('push');
   nav(); render(); window.scrollTo(0, 0);
 }
@@ -180,7 +180,7 @@ const book = () => { const s = (guides?.seasons || []).filter(s => s.book?.pages
 // HQ: the alliance line, then what members check most, live at the top (rose, newest code, today),
 // then Canyon Clash, the planner and members, and one tap to every other page. hq-home.js draws it.
 function hq() {
-  const o = { ...homeOpts(), server: MAIN.server };
+  const o = { ...homeOpts(), server: MAIN.server, ...homeMe() };
   if (!M || !M.published) return Home.homeHtml({ ...o, rosterMissing: unavailable('The member list') });
   const alliance = M.roster.alliance || {}, changes = M.roster.changes || {};
   // The member count comes from the roster itself; artwork counts only once the directory has joined the two.
@@ -197,9 +197,10 @@ function artCell(p) {
 }
 function memberRows() {
   const x = cur(), C = x.C, q = state.query.toLowerCase();
+  const mine = Me && Me.get() ? Me.get().uid : null;   // the linked player's row is marked "You"
   const rows = x.live.filter(p => (p.search + ' ' + p.name).toLowerCase().includes(q) && (state.role === 'all' || (state.role === 'lead' ? p.m.r >= 4 : String(p.m.r) === state.role)));
   rows.sort((a, b) => state.sort === 'name' ? a.name.localeCompare(b.name) : state.sort === 'rank' ? (b.m.r - a.m.r || b.m.p - a.m.p) : b.m.p - a.m.p);
-  return `<div class="info-line">${rows.length} of ${C.members} ${esc(x.a.label)} members · daily snapshot, not real-time presence</div><div class="member-head" aria-hidden="true"><span>Member</span><div class="metrics"><span>Power</span><span>Kills</span><span>HQ</span></div><span>Artwork</span></div><div class="member-list">${rows.map(p => `<article class="member-row"><button class="who" data-member="${esc(id(p))}">${badge(p)}<span class="identity"><b>${esc(p.name)}</b><small>View member details</small></span><span class="role">R${p.m.r}</span></button><div class="metrics"><div class="metric"><strong>${num(p.m.p)}</strong><label>Power</label></div><div class="metric"><strong>${num(p.m.k)}</strong><label>Kills</label></div><div class="metric"><strong>${p.m.hq ?? '—'}</strong><label>HQ</label></div></div><div class="art-actions">${artCell(p)}</div></article>`).join('') || '<div class="empty">No member matches this search.</div>'}</div>`;
+  return `<div class="info-line">${rows.length} of ${C.members} ${esc(x.a.label)} members · daily snapshot, not real-time presence</div><div class="member-head" aria-hidden="true"><span>Member</span><div class="metrics"><span>Power</span><span>Kills</span><span>HQ</span></div><span>Artwork</span></div><div class="member-list">${rows.map(p => `<article class="member-row${p.uid === mine ? ' me-row' : ''}"><button class="who" data-member="${esc(id(p))}">${badge(p)}<span class="identity"><b>${esc(p.name)}</b><small>${p.uid === mine ? '<span class="you-tag">You</span> View your details' : 'View member details'}</small></span><span class="role">R${p.m.r}</span></button><div class="metrics"><div class="metric"><strong>${num(p.m.p)}</strong><label>Power</label></div><div class="metric"><strong>${num(p.m.k)}</strong><label>Kills</label></div><div class="metric"><strong>${p.m.hq ?? '—'}</strong><label>HQ</label></div></div><div class="art-actions">${artCell(p)}</div></article>`).join('') || '<div class="empty">No member matches this search.</div>'}</div>`;
 }
 function allianceSwitch() { return index.length > 1 ? `<div class="alliance-switch segmented" role="group" aria-label="Choose an alliance">${index.map(a => `<button data-alliance="${esc(a.key)}" aria-pressed="${state.alliance === a.key}">${esc(a.label)}</button>`).join('')}</div>` : ''; }
 function tabSwitch() { return `<div class="sub-tabs segmented" role="group" aria-label="Members sections">${Object.entries(tabNames).map(([k, t]) => `<button data-tab="${k}" aria-pressed="${state.tab === k}">${t}</button>`).join('')}</div>`; }
@@ -412,13 +413,35 @@ function meWho() {
 // ID, say) doesn't ask the plan service again.
 let meCanyon = null;
 const meCanyonFresh = uid => meCanyon && meCanyon.uid === uid && Date.now() - meCanyon.at < 300000;
+// Both My Player (#meCanyon) and the HQ page (#cgCanyonMe) show it; whichever is on screen when the answer
+// comes is swapped for the answer.
+const CANYON_SLOTS = { me: ['meCanyon', d => MeView.canyonHtml(d)], hq: ['cgCanyonMe', d => Home.meCanyonHtml(d, state.canyonTeam)] };
 function fillCanyon() {
-  const who = meWho();
-  if (!document.getElementById('meCanyon') || !who || meCanyonFresh(who.uid)) return;
+  const who = meWho(), slot = CANYON_SLOTS[state.view];
+  if (!slot || !document.getElementById(slot[0]) || !who || !window.POWCanyon || !window.POWCanyon.mine || meCanyonFresh(who.uid)) return;
   window.POWCanyon.mine(who)
     .then(data => { meCanyon = { uid: who.uid, at: Date.now(), data }; },
       () => { meCanyon = { uid: who.uid, at: Date.now() - 240000, data: { error: true } }; })   // try again after a minute
-    .then(() => { const slot = document.getElementById('meCanyon'); if (slot && state.view === 'me' && Me.get() && Me.get().uid === who.uid) slot.outerHTML = MeView.canyonHtml(meCanyon.data); });
+    .then(() => {
+      const now = CANYON_SLOTS[state.view], el = now && document.getElementById(now[0]);
+      if (el && !page.hidden && Me.get() && Me.get().uid === who.uid) el.outerHTML = now[1](meCanyon.data);
+    });
+}
+// The HQ page for the linked player: their card, their Canyon spot, their planner goal and their place in
+// the alliance. Unlinked, only whether they hid the line that offers to link.
+const LINK_HIDDEN = 'pow713.home.linkHidden';
+function homeMe() {
+  const me = Me && Me.get();
+  if (!me) { let linkHidden = false; try { linkHidden = !!localStorage.getItem(LINK_HIDDEN); } catch (_) { /* storage blocked: show the line */ } return { linkHidden }; }
+  const found = Me.locate(me, meLists());
+  if (!found) return { me: { uid: me.uid, name: me.name, missing: true } };
+  const x = CTX[found.key], st = Me.standing(found.uid, x.roster.members || [], x.growth.days);
+  let plan = null;
+  try { const saved = localStorage.getItem('pow713.planner.v1'); plan = saved && window.POWPlannerCore ? window.POWPlannerCore.planSummary(JSON.parse(saved)) : null; } catch (_) { plan = null; }
+  return { copied: state.meCopied, plan, meCanyon: meCanyonFresh(me.uid) ? meCanyon.data : null,
+    me: { uid: me.uid, name: found.name, label: x.a.label, rank: found.rank, hq: found.hq, power: num(found.power),
+      change: Number.isFinite(st.change) ? { text: `${signed(st.change)} since ${day(st.since)}`, up: st.change > 0, down: st.change < 0 } : null,
+      place: st.place, of: st.of } };
 }
 function meLink() {
   const all = meLists(), hits = Me.search(all, state.meQuery);
@@ -460,6 +483,8 @@ function meAct(b) {
   else if (a === 'cancel') { if (state.mePick) state.mePick = null; else state.meChanging = false; render(); }
   else if (a === 'change') { state.meChanging = true; state.mePick = null; state.meQuery = ''; render(); window.scrollTo(0, 0); }
   else if (a === 'unlink') Me.unlink();
+  // Hiding the HQ line that offers to link: kept on this device, and linking later makes it moot.
+  else if (a === 'hidehome') { try { localStorage.setItem(LINK_HIDDEN, String(Date.now())); } catch (_) { /* can't keep it: hide for now */ } render(); if (state.view === 'hq') { const l = page.querySelector('.cg-linkme'); if (l) l.remove(); } }
   else if (a === 'copy') {
     const me = Me.get(); if (!me) return;
     const done = () => { state.meCopied = true; render(); };
@@ -483,7 +508,7 @@ function render() {
     document.title = title(); return;
   }
   page.innerHTML = ({ hq, me: myPlayer, members, artwork, resources, community }[state.view])();
-  if (state.view === 'me') fillCanyon();
+  if (state.view === 'me' || state.view === 'hq') fillCanyon();
   const today = document.getElementById('powToday');
   if (today) window.POWEvents.mountToday(today);
   const gifts = document.getElementById('powGifts');

@@ -301,5 +301,36 @@
     var day = typeof file.collectedAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(file.collectedAt) ? file.collectedAt.slice(0, 10) : null;
     return {levels: levels, asOf: day, source: 'game'};
   }
-  return {allianceLevels, formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearMax, gearUnlock, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet, moduleStats, pluginPower, exclusiveState, exclusiveShards, cleanLevels};
+  // What the home page says about a member's saved planner: the plan they have open, how many upgrades it
+  // raises above their progress, and the one to name first. Only goals the home page can name without the
+  // planner's data files: HQ first, then the other buildings and the vehicle, lowest step first, so the
+  // home page never shows a code in place of a name. Settings (cfg:) are choices, not upgrades.
+  // saved: the planner's save (pow713.planner.v1) as parsed JSON, or null.
+  function planSummary(saved) {
+    if (!saved || typeof saved !== 'object' || !Array.isArray(saved.plans) || !saved.plans.length) return null;
+    var plan = saved.plans.filter(function (p) { return p && p.id === saved.selected; })[0] || saved.plans[0];
+    if (!plan || typeof plan !== 'object') return null;
+    var cur = saved.current && typeof saved.current === 'object' ? saved.current : {};
+    var targets = plan.targets && typeof plan.targets === 'object' ? plan.targets : {};
+    var level = function (v) { return Number.isInteger(v) && v >= 0 ? v : 0; };
+    var raised = [];
+    Object.keys(targets).forEach(function (key) {
+      if (key.indexOf('cfg:') === 0) return;
+      var from = level(cur[key]), to = level(targets[key]);
+      if (to > from) raised.push({key: key, from: from, to: to});
+    });
+    var word = function (s) { return s.replace(/-/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); }); };
+    var name = function (key) {
+      if (key === 'b:headquarters') return 'HQ';
+      if (key === 'v:level') return 'Vehicle';
+      var m = key.match(/^b:([a-z0-9-]+)(?::(\d+))?$/);
+      return m ? word(m[1]) + (m[2] ? ' ' + m[2] : '') : null;
+    };
+    var named = raised.filter(function (r) { return name(r.key); })
+      .sort(function (a, b) { return (b.key === 'b:headquarters') - (a.key === 'b:headquarters') || (a.to - a.from) - (b.to - b.from) || (a.key < b.key ? -1 : 1); });
+    var first = named[0] || null;
+    return {plan: typeof plan.name === 'string' ? plan.name.slice(0, 80) : 'My plan', upgrades: raised.length,
+      next: first ? {name: name(first.key), from: first.from, to: first.to} : null, hq: level(cur['b:headquarters']) || null};
+  }
+  return {planSummary, allianceLevels, formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearMax, gearUnlock, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet, moduleStats, pluginPower, exclusiveState, exclusiveShards, cleanLevels};
 });
