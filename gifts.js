@@ -1,5 +1,5 @@
 /* POW gift codes and the weekly Lucky Rose, gathered by tools/discord_feed.js.
-   POWGifts.fill(el) draws both cards on the Events page; POWGifts.strip(el) draws the short HQ strip.
+   POWGifts.fill(el) draws both cards on the Events page; POWGifts.live(el) draws the two live cards at the top of HQ.
    Data: data/gifts/codes.json and data/gifts/roses.json; rules in gifts-core.js. */
 (() => {
   'use strict';
@@ -58,15 +58,30 @@
       + (older.length ? `<details class="gf-more"><summary>Older codes (may have expired)</summary><ul class="gf-list">${older.map(codeRow).join('')}</ul></details>` : '')
       + '</section>';
   }
-  function stripHtml(d, now) {
-    const found = d.weeks && Core.currentRose(d.weeks, now, d.offset), fresh = d.codes ? Core.splitCodes(d.codes, now, FRESH_DAYS).fresh : [];
-    if (!(found && found.current) && !fresh.length) return '';
-    const w = found && found.current ? found.week : null, c = fresh[0];
-    return '<section class="panel gf-strip">'
-      + (w ? `<div class="gf-strip-part"><span class="ev-label">Lucky Rose</span><b>${esc(w.number)} ${esc(roseName(w))}</b><small>Until ${esc(shortDay(w.to))}${w.buffs[0] ? ' · ' + esc(w.buffs[0].name) + ' ' + esc(w.buffs[0].value) : ''}</small></div>` : '')
-      + (c ? `<div class="gf-strip-part"><span class="ev-label">Newest gift code</span><span class="gf-strip-code"><code class="gf-code">${esc(c.code)}</code><button class="btn" data-copy="${esc(c.code)}" aria-label="Copy code ${esc(c.code)}">Copy</button></span>${fresh.length > 1 ? `<small>${fresh.length - 1} more this week</small>` : ''}</div>` : '')
-      + '<button class="btn" data-go="events">Codes and roses →</button></section>';
+  // The two live cards at the top of HQ: this week's rose and the newest code, with Copy. They always
+  // show, so members never have to open another page to see either; an empty or failed file says so.
+  const weekday = iso => { const [y, m, d] = iso.split('-').map(Number); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
+  function liveRose(d, now) {
+    const head = '<span class="gf-live-label">Lucky Rose</span>';
+    if (!d.weeks) return `<section class="gf-live gf-live-rose">${head}<p>The lucky number couldn’t load right now.</p></section>`;
+    const found = Core.currentRose(d.weeks, now, d.offset);
+    if (!found) return `<section class="gf-live gf-live-rose">${head}<p>Not posted yet. It shows here soon after the new week starts.</p></section>`;
+    const w = found.week, b = w.buffs[0];
+    return `<section class="gf-live gf-live-rose${found.current ? '' : ' gf-old'}">${head}`
+      + `<div class="gf-live-num"><strong>${esc(w.number)}</strong><b>${esc(roseName(w))}</b></div>`
+      + (b ? `<small>${esc(b.name)} ${esc(b.value)}</small>` : '')
+      + `<small>${found.current ? `Until ${esc(weekday(w.to))}, ${esc(shortDay(w.to))}` : 'Last week’s number. This week’s isn’t in yet.'}</small></section>`;
   }
+  function liveCode(d, now) {
+    const head = '<span class="gf-live-label">Newest code</span>', all = '<button class="gf-live-more" data-events="codes">All codes →</button>';
+    if (!d.codes) return `<section class="gf-live gf-live-code">${head}<p>The codes couldn’t load right now.</p></section>`;
+    const { fresh, older } = Core.splitCodes(d.codes, now, FRESH_DAYS), c = fresh[0];
+    if (!c) return `<section class="gf-live gf-live-code">${head}<p>No new code this week.</p><small>New codes show here as soon as they are posted.</small>${older.length ? all : ''}</section>`;
+    return `<section class="gf-live gf-live-code">${head}<code class="gf-code gf-live-box">${esc(c.code)}</code>`
+      + `<button class="btn primary gf-live-copy" data-copy="${esc(c.code)}" aria-label="Copy code ${esc(c.code)}">Copy code</button>`
+      + `<span class="gf-live-links"><a href="${REDEEM}" target="_blank" rel="noopener">Gift center ↗</a>${fresh.length > 1 ? `<button class="gf-live-more" data-events="codes">${fresh.length - 1} more this week →</button>` : ''}</span></section>`;
+  }
+  const liveHtml = (d, now) => liveRose(d, now) + liveCode(d, now);
 
   // Copies a code, with a fallback for browsers without the clipboard API, and says so on the button.
   async function copy(btn) {
@@ -79,9 +94,10 @@
       try { ok = document.execCommand('copy'); } catch (e2) {}
       t.remove();
     }
+    const label = btn.dataset.label || (btn.dataset.label = btn.textContent);
     btn.textContent = ok ? 'Copied' : 'Press and hold the code to copy';
     clearTimeout(btn._t);
-    btn._t = setTimeout(() => { btn.textContent = 'Copy'; }, 2500);
+    btn._t = setTimeout(() => { btn.textContent = label; }, 2500);
   }
   function listen(el) { el.onclick = e => { const b = e.target.closest('button[data-copy]'); if (b && el.contains(b)) copy(b); }; }
 
@@ -93,13 +109,13 @@
     el.innerHTML = `<div class="gf-grid">${roseCard(d, now)}${codesCard(d, now)}</div>`;
     listen(el);
   }
-  async function strip(el) {
+  async function live(el) {
     if (!el) return;
     const d = await load();
     if (!el.isConnected) return;
-    el.innerHTML = stripHtml(d, Date.now());
+    el.innerHTML = liveHtml(d, Date.now());
     listen(el);
   }
 
-  window.POWGifts = { fill, strip };
+  window.POWGifts = { fill, live };
 })();

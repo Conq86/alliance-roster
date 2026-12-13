@@ -90,7 +90,7 @@
 
   function open() {
     if (!win) return;
-    var menu = win.document.querySelector('.mobile-menu'); if (menu) menu.open = false;
+    var menu = win.document.getElementById('menuSheet'); if (menu && menu.open) menu.close(); // the menu sheet (headquarters.js)
     var i = info();
     if (i.installed) return;
     if (deferred && !i.inApp) {

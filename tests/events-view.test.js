@@ -79,12 +79,32 @@ test('member-written text is escaped', async () => {
   assert.match(el.innerHTML, /&lt;img/);
 });
 
-test('the HQ panel shows today and links to the calendar', async () => {
-  const { E, el } = setup('2026-12-16T12:00:00Z'); // Wednesday
+test('the HQ bar shows today, the duel and the reset countdown, and opens the calendar', async () => {
+  const { E, el, timers } = setup('2026-12-16T12:00:00Z'); // Wednesday 10:00 server time
   await E.mountToday(el);
-  const t = text(el.innerHTML);
-  assert.match(t, /Today on 713 · Wednesday Duel: Age of Science/);
-  assert.match(el.innerHTML, /data-go="events"/);
+  const t = text(el.innerHTML).trim();
+  assert.equal(t, 'Today on 713 · Wednesday Duel: Age of Science Reset in 14h 00m');
+  assert.match(el.innerHTML, /^<button class="ev-today" data-go="events">/);
+  assert.match(el.innerHTML, /data-until="\d+"/); // the shared timer keeps the countdown running
+  assert.equal(timers.length, 1);
+});
+
+test('the HQ bar on Sunday says rest day', async () => {
+  const { E, el } = setup('2026-12-13T16:00:00Z');
+  await E.mountToday(el);
+  assert.match(text(el.innerHTML), /Today on 713 · Sunday Rest day, no duel Reset in 10h 00m/);
+});
+
+test('the Events page can open at the codes and roses', async () => {
+  const { E, el } = setup('2026-12-13T16:00:00Z');
+  let scrolled = null;
+  const slot = { scrollIntoView: o => { scrolled = o; } };
+  el.querySelector = sel => sel === '[data-gifts]' ? slot : null;
+  await E.mount(el, { focus: 'codes' });
+  assert.equal(scrolled && scrolled.block, 'start');
+  scrolled = null;
+  await E.mount(el);
+  assert.equal(scrolled, null);
 });
 
 test('a broken schedule file says what is wrong instead of a wrong clock', async () => {
