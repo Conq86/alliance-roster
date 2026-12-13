@@ -270,20 +270,22 @@ Times need a time zone (`-06:00` is Saskatchewan, `Z` is UTC). `repeat` is optio
 
 The Events page shows this week's **Lucky Rose** (the lucky number, its buff and how long the buff lasts, plus earlier weeks) and the **gift codes** from the last week, each with a **Copy** button and a link to the official gift center. Codes older than a week sit under *Older codes (may have expired)*. HQ shows a short strip with the rose and the newest code.
 
-Both come from POW's own Discord, read by POW's own bot:
+Both are read by a bot that lives in a small Discord server the site owner runs, so nobody has to add a bot to POW's server or to the official one:
 
-- **Codes**: the official Last Z `#all-gift-codes` channel is followed into a POW channel (Discord's own Follow button), so every official post is copied into our server.
-- **Lucky Rose**: the weekly post in POW's `#lucky-roses` channel, in the usual layout (`[Rose Buff for Game Time (GT) 7 Dec- 13 Dec]`, `Lucky Number ~ 4 Yellow Roses`, the buff, `Duration ~ 24 hours`). A corrected post for the same week replaces the first one.
+- **Codes**: the official Last Z `#all-gift-codes` channel is followed into the owner's server with Discord's own **Follow** button, so every official post is copied there by Discord. Following only needs Manage Webhooks in the server it goes *to*, which the owner has in their own server.
+- **Lucky Rose**: the weekly post in POW's `#lucky-roses` channel, in the usual layout (`[Rose Buff for Game Time (GT) 7 Dec- 13 Dec]`, `Lucky Number ~ 4 Yellow Roses`, the buff, `Duration ~ 24 hours`). If `#lucky-roses` is an announcement channel (it shows a **Follow** button and a megaphone icon), it is followed the same way and needs nothing more. If it isn't, the owner forwards the post each week (long-press the post → **Forward** → the owner's channel); forwarded posts read the same as followed ones. A corrected post for the same week replaces the first one.
 
-`tools/discord_feed.js` reads both channels and saves `data/gifts/codes.json` and `data/gifts/roses.json`; `.github/workflows/discord-feed.yml` runs it every 20 minutes and commits only when something is new. It only reads; it never posts. The rules for reading posts are in `gifts-core.js`. Tests: `tests/gifts-core.test.js`, `tests/discord-feed.test.js` and `tests/gifts-view.test.js`.
+Codes and roses can go to the same channel. `tools/discord_feed.js` reads it (once if both IDs are the same) and saves `data/gifts/codes.json` and `data/gifts/roses.json`; `.github/workflows/discord-feed.yml` runs it every 20 minutes and commits only when something is new. It only reads; it never posts. The rules for reading posts are in `gifts-core.js`. Tests: `tests/gifts-core.test.js`, `tests/discord-feed.test.js` and `tests/gifts-view.test.js`.
 
 **One-time setup (owner):**
 
-1. In the official Last Z Discord, open `#all-gift-codes`, tap **Follow** and pick a channel in POW's server (for example a new `#gift-codes`). This needs Manage Webhooks in POW's server.
-2. At https://discord.com/developers/applications make a **New Application** (any name, like POW Site). Under **Bot**, switch on **Message Content Intent** and press **Reset Token**; copy the token.
-3. Under **OAuth2 → URL Generator** tick `bot`, then the permissions **View Channels** and **Read Message History**. Open the link it makes and add the bot to POW's server.
-4. In GitHub: this repo → Settings → Secrets and variables → Actions. Add the **secret** `DISCORD_BOT_TOKEN` (the token). Add the **variables** `DISCORD_CODES_CHANNEL_ID` and `DISCORD_ROSES_CHANNEL_ID` (in Discord: User Settings → Advanced → Developer Mode on, then right-click a channel → Copy Channel ID).
-5. Actions → *Discord gift codes and Lucky Rose* → **Run workflow** to fill the files straight away.
+1. In Discord, tap **+** (Add a Server) → **Create My Own** → **For me and my friends**. Any name. It's free, and you're its admin.
+2. In the official Last Z Discord, open `#all-gift-codes`, tap **Follow** and pick your new server's `#general`.
+3. In POW's Discord, open `#lucky-roses`. If it has a **Follow** button, follow it into the same `#general`. If not, skip this; forward each week's post there instead.
+4. At https://discord.com/developers/applications make a **New Application** (any name, like POW Site). Under **Bot**, switch on **Message Content Intent** and press **Reset Token**; copy the token.
+5. Under **OAuth2 → URL Generator** tick `bot`, then the permissions **View Channels** and **Read Message History**. Open the link it makes and add the bot to your own server.
+6. In GitHub: this repo → Settings → Secrets and variables → Actions. Add the **secret** `DISCORD_BOT_TOKEN` (the token). Add the **variables** `DISCORD_CODES_CHANNEL_ID` and `DISCORD_ROSES_CHANNEL_ID`, both set to `#general`'s ID (in Discord: User Settings → Advanced → Developer Mode on, then long-press or right-click `#general` → Copy Channel ID).
+7. Actions → *Discord gift codes and Lucky Rose* → **Run workflow** to fill the files straight away.
 
 Until the variables are set the workflow is skipped and the site shows the weeks already in `data/gifts/roses.json`. A run that can't read Discord fails with a message on the run's page saying what to fix (wrong token, missing permission, wrong channel ID, Message Content Intent off), and the saved files stay as they were.
 
