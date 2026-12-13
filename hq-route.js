@@ -1,0 +1,75 @@
+(function (root) {
+  'use strict';
+  // The site's address bar. Every screen and every open pop-up has its own address, so the browser's
+  // Back button (and the phone's back gesture in the installed app) steps back through what was opened,
+  // and a copied link opens the same view for someone else. Pure functions, so tests can check them.
+  //
+  //   ?view=members&alliance=p0wx&tab=rankings     a page, with its alliance and sub-tab
+  //   &player=<uid>                                  a member's details on top of it
+  //   &art=<slug>&type=ch|bd                         a character or badge on top of it
+  //   &season=s3&page=12                             a warbook page (1-based) on top of it
+  var VIEWS = ['hq', 'members', 'artwork', 'resources', 'community', 'planner'];
+  var TABS = ['roster', 'rankings', 'cities', 'history'];
+  var COMMUNITY = ['videos', 'music', 'fanart'];
+  // Old addresses from earlier layouts still open the right page.
+  var ALIASES = { characters: 'artwork', badges: 'artwork', guides: 'resources', tools: 'resources',
+                  media: 'community', fanart: 'community', submit: 'community' };
+  var UID = /^\d{1,24}$/, SLUG = /^[a-z0-9_-]{1,60}$/, KEY = /^[a-z0-9][a-z0-9_-]{0,30}$/;
+
+  function pick(value, list) { return list.indexOf(value) >= 0 ? value : null; }
+
+  // search: location.search. opts: { main: main alliance key, alliances: { key: true }, shortNames: { 'powx': 'p0wx' } }
+  function parse(search, opts) {
+    opts = opts || {};
+    var q = new URLSearchParams(search || ''), requested = (q.get('view') || '').toLowerCase();
+    var alliances = opts.alliances || {}, shortNames = opts.shortNames || {};
+    var r = { view: 'hq', alliance: opts.main || null, tab: 'roster', community: 'videos', art: 'ch',
+              filter: null, player: null, artwork: null, season: null, page: null, submit: false, canonical: false };
+    if (pick(requested, VIEWS)) r.view = requested;
+    else if (shortNames[requested]) { r.view = 'members'; r.alliance = shortNames[requested]; r.canonical = true; }
+    else if (ALIASES[requested]) { r.view = ALIASES[requested]; r.canonical = true; }
+    if (requested === 'badges') r.art = 'bd';
+    if (requested === 'fanart') r.community = 'fanart';
+    if (requested === 'submit') r.submit = true;
+    var a = q.get('alliance');
+    if (a && KEY.test(a) && alliances[a]) r.alliance = a;
+    r.tab = pick(q.get('tab'), TABS) || 'roster';
+    r.community = pick(q.get('community'), COMMUNITY) || r.community;
+    if (q.get('filter') && /^[a-z-]{1,20}$/.test(q.get('filter'))) r.filter = q.get('filter');
+    var type = q.get('type');
+    if (type === 'ch' || type === 'bd') r.art = type;
+    var player = q.get('player'), art = q.get('art');
+    if (player && UID.test(player)) r.player = player;
+    else if (art && SLUG.test(art)) r.artwork = art;
+    var season = q.get('season'), page = Number(q.get('page'));
+    if (season && SLUG.test(season)) {
+      r.season = season;
+      if (Number.isInteger(page) && page >= 1 && page <= 999) r.page = page;
+    }
+    return r;
+  }
+
+  // The address for a route. Defaults are left out so links stay short.
+  function build(r, opts) {
+    opts = opts || {};
+    var q = new URLSearchParams();
+    q.set('view', r.view || 'hq');
+    if (r.view === 'members') {
+      if (r.alliance && r.alliance !== opts.main) q.set('alliance', r.alliance);
+      if (r.tab && r.tab !== 'roster') q.set('tab', r.tab);
+    }
+    if (r.view === 'community' && r.community && r.community !== 'videos') q.set('community', r.community);
+    if (r.view === 'artwork' && r.art === 'bd' && !r.player && !r.artwork) q.set('type', 'bd');
+    if (r.player) q.set('player', r.player);
+    else if (r.artwork) { q.set('art', r.artwork); q.set('type', r.art === 'bd' ? 'bd' : 'ch'); }
+    else if (r.season) { q.set('season', r.season); if (r.page) q.set('page', String(r.page)); }
+    return '?' + q.toString();
+  }
+
+  // Which pop-up a route has open, if any: 'member', 'art', 'page' or null.
+  function dialogOf(r) { return r.player ? 'member' : r.artwork ? 'art' : r.season && r.page ? 'page' : null; }
+
+  var api = { parse: parse, build: build, dialogOf: dialogOf, VIEWS: VIEWS, TABS: TABS };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.POWRoute = api;
+})(typeof window !== 'undefined' ? window : globalThis);

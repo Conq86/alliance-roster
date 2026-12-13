@@ -179,7 +179,7 @@
     const rows=extras.alliance?.rows||[],at=new Map();rows.forEach((r,i)=>r.ids.forEach((id,j)=>at.set(id,{i,j,label:r.label})));
     return {order:e=>{const p=at.get(e.raw.id);return p?p.i*10+p.j:999;},label:e=>at.get(e.raw.id)?.label||''};
   }
-  // POW's levels: the collector's data/alliance-tech-p0w.json when present and checked, else the saved ones in extras.json.
+  // POW's levels: the collector's alliance tech file when it is listed and checked, else the saved ones in extras.json.
   const powTech=()=>Core.allianceLevels(extras.alliance,allianceTechFile,'P0W');
   const allianceDay=()=>new Date((powTech().asOf||'')+'T12:00:00').toLocaleDateString('en',{month:'short',day:'numeric'});
   function allianceIntro(){
@@ -979,12 +979,19 @@
     const go=()=>{for(const h of heroData.heroes){const src=imagePath(`heroes/${h.id}/icon.avif`);if(src){const img=new Image();img.decoding='async';img.src=src;}}};
     if('requestIdleCallback' in window)requestIdleCallback(go,{timeout:3000});else setTimeout(go,1200);
   }
+  // POW's alliance tech levels, only when the collector has listed a tech file in data/alliances.json.
+  // The game shows alliance tech only to the alliance's own members, so there is often no file.
+  function allianceTech(){
+    const dir=window.AllianceDirectory;
+    if(!dir||!dir.alliances)return Promise.resolve(null);
+    return dir.alliances().then(list=>{const main=list&&list[0];return main&&main.tech?fetch(main.tech,{cache:'no-cache'}).then(r=>r.ok?r.json():null):null;}).catch(()=>null);
+  }
   window.POWPlanner = {
     async mount(el) {
       root=el; const ticket=++mountId; document.title='POW Planner | POW 713';
       root.classList.add('pow-planner');root.innerHTML='<p role="status">Loading your planner…</p>';
       try {
-        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-13`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();})).concat(fetch('data/alliance-tech-p0w.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null))).finally(()=>{loading=null;});[data,heroData,art,combatData,extras,allianceTechFile]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
+        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-13`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();})).concat(allianceTech())).finally(()=>{loading=null;});[data,heroData,art,combatData,extras,allianceTechFile]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
         if(ticket!==mountId || !el.isConnected)return;
         load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
         el.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details[data-keep]'))openState.set(d.dataset.keep,d.open);},true);

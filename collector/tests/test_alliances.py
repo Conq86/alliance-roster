@@ -236,3 +236,12 @@ def test_cli_alliance_option_collects_only_that_alliance(tmp_path, monkeypatch):
     # Then its info screen (one get.al.info). No alliance tech request: the observer account isn't in P0WX.
     assert [cmd for cmd, _ in g.sent] == ["alliance.rank.limit", "al.rank", "get.al.info",
                                         "world.get.alliance.city.info"]
+
+
+def test_site_index_lists_an_alliance_tech_file_only_when_it_exists(tmp_path):
+    c = load_config(local=False)
+    assert all("tech" not in a for a in site_index(c, tmp_path)["alliances"])
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "alliance-tech-p0w.json").write_text("{}")
+    listed = {a["key"]: a.get("tech") for a in site_index(c, tmp_path)["alliances"]}
+    assert listed == {"p0w": "data/alliance-tech-p0w.json", "p0wx": None}

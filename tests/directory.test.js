@@ -194,10 +194,11 @@ test('links and lookups are safe: encoded hrefs, digits-only player IDs', functi
   assert.strictEqual(D.naturalFilter(dir, p, 'characters', 'needed'), 'current');
 });
 
-test('page scripts never show the old online flag and never build HTML from data', function () {
-  var members = fs.readFileSync(path.join(ROOT, 'members.js'), 'utf8').replace(/\/\/.*$/gm, '');
-  assert.ok(!/\.online\b|lastOfflineAt/.test(members), 'members.js must not read online/lastOfflineAt');
-  ['members.js', 'gallery.js', 'directory.js'].forEach(function (f) {
+test('page scripts never show the old online flag; data-only scripts never build HTML', function () {
+  var page = fs.readFileSync(path.join(ROOT, 'headquarters.js'), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.ok(!/\.online\b|lastOfflineAt/.test(page), 'headquarters.js must not read online/lastOfflineAt');
+  // These scripts build pages from data files as elements and text only.
+  ['directory.js', 'guide-render.js', 'hq-route.js', 'tracker-view.js'].forEach(function (f) {
     assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f + ' uses HTML strings');
   });
 });

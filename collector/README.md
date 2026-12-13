@@ -7,6 +7,8 @@ The daily collector now also reads four more bounded state boards and shared ter
 and exposes already-returned profile fields on member cards. Existing snapshots use their saved
 profile extras; named fields arrive as profiles rotate, without resetting their dates or refresh budget.
 
+Private fields are never published: the paid pass end date (`monthCardEndTime`, shown in game only to the player) is dropped from member and profile extras, and a member who hides VIP in game has `vip: null` with `vipHidden: true`. Profiles carried forward from older snapshots are scrubbed the same way.
+
 - Alliances: listed under `alliances` in `config.json` (see Alliances below).
   - P0W (iCe), server 713, ID `6e999ab705b6409b81d480b0b27c7718`. Output: `data/roster/` (`latest.json`, `status.json`, `history/YYYY-MM-DD.json`).
   - P0WX, server 713. Its ID is found by tag on the server's alliance list (see Alliances). Output: `data/alliances/p0wx/`, same files.

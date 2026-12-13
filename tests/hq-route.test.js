@@ -1,0 +1,35 @@
+'use strict';
+// The site's addresses: every page and pop-up has one, old addresses still work, and anything
+// that is not a known page, alliance, player ID or name is ignored.
+const assert = require('node:assert/strict'), { test } = require('node:test');
+const R = require('../hq-route.js');
+const opts = { main: 'p0w', alliances: { p0w: true, p0wx: true }, shortNames: { p0wx: 'p0wx', powx: 'p0wx' } };
+const parse = s => R.parse(s, opts), build = r => R.build(r, opts);
+
+test('pages, sub-tabs and pop-ups read back from their own address', () => {
+  for (const url of ['?view=hq', '?view=members', '?view=members&alliance=p0wx&tab=rankings', '?view=members&tab=cities',
+    '?view=artwork&type=bd', '?view=community&community=fanart', '?view=planner', '?view=members&player=1601671101000713',
+    '?view=artwork&art=conq86&type=bd', '?view=resources&season=s3&page=12']) {
+    assert.equal(build(parse(url)), url, url);
+  }
+  assert.equal(R.dialogOf(parse('?view=members&player=123')), 'member');
+  assert.equal(R.dialogOf(parse('?view=artwork&art=conq86')), 'art');
+  assert.equal(R.dialogOf(parse('?view=resources&season=s3&page=1')), 'page');
+  assert.equal(R.dialogOf(parse('?view=resources&season=s3')), null);
+});
+
+test('old addresses and short alliance names open the right page', () => {
+  assert.deepEqual([parse('?view=badges').view, parse('?view=badges').art], ['artwork', 'bd']);
+  assert.equal(parse('?view=guides').view, 'resources');
+  assert.deepEqual([parse('?view=fanart').view, parse('?view=fanart').community], ['community', 'fanart']);
+  assert.equal(parse('?view=submit').submit, true);
+  assert.deepEqual([parse('?view=powx').view, parse('?view=powx').alliance, parse('?view=powx').canonical], ['members', 'p0wx', true]);
+  assert.equal(build(parse('?view=powx')), '?view=members&alliance=p0wx');
+});
+
+test('unknown or unsafe values fall back to defaults', () => {
+  const r = parse('?view=evil&alliance=zzz&tab=x&player=1%20OR%201&art=../x&season=s3&page=0&community=x');
+  assert.deepEqual([r.view, r.alliance, r.tab, r.player, r.artwork, r.page, r.community], ['hq', 'p0w', 'roster', null, null, null, 'videos']);
+  assert.equal(build({ view: 'members', alliance: 'p0w', tab: 'roster' }), '?view=members');
+  assert.equal(build({ view: 'hq', alliance: 'p0wx', tab: 'rankings' }), '?view=hq');
+});

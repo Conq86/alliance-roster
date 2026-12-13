@@ -3,17 +3,25 @@
 Alliance character roster: full-body character art for all ~100 members, plus the showcase page and the members' Music & Videos hub.
 
 ## Layout
-- `characters/` — one file per member, named after the member (e.g. `characters/scatcat.png`). Every edit is a new commit, so the full revision history of each character is kept here.
-- `badges/` — original member-created PNG badges. Use the same filename as the member's character: `badges/scatcat.png`, `badges/lion.png` for ŁIØN, `badges/baqian.png` for 仈仟, or `badges/ace-yen.png` for Ace ¥.
-- `index.html` — a shared 3D carousel with **Characters** and **Badges** tabs. Both use the same rotating wheel, member directory, search, hover pause, and name-jump controls. Direct-link to badges with `?view=badges`. A third **Music & Videos** tab (`?view=media`) replaces the wheel and directory while it is open; the wheel pauses and resumes where it left off. **Fan Art** (`?view=fanart`), **Guides** (`?view=guides`), **Live Roster** (`?view=members`), **Tools & Trackers** (`?view=tools`) and **Submit** (`?view=submit`) tabs work the same way. Switching between these hub tabs hides the previous one (and stops any playing media).
-- `media.json` and `media/`: the Music & Videos list and the approved member MP3/M4A/MP4 files it points to (see below). `media.js` renders it.
-- `fanart.json` and `fanart/`: the approved fan art list and files. `fanart.js` renders the gallery.
-- `guides.json`, `guides.js` and `guides/`: the Season Guides tab (tips and walkthroughs per season) and its downloadable decks.
-- `directory.js` and `data/artwork/links.json`: the shared player directory. It joins the live member list (who is in P0W now) with the artwork in `characters/` and `badges/` by stable player ID, for the Characters, Badges and Live Roster views (see Player directory and artwork progress).
-- `data/roster/` (POW) and `data/alliances/<key>/` (sister alliances such as POWX): the member lists the Members tab reads (see Live Roster). `data/alliances.json` lists the alliances. `collector/` holds the program that writes that data from the Last Z PC client.
-- `tools.js`: the Tools & Trackers tab, a static launch card for POW xD3V3LOP3Rx's tools site (see Tools & Trackers).
-- `submit.js`: the member submission form (posts to the Apps Script backend; see Submissions & approvals).
-- `apps-script/`: the Google Apps Script backend — public submissions endpoint + private owner approval screen. See `apps-script/README.md` for deployment.
+- `index.html` loads one app shell (`headquarters.js` + `headquarters.css`) with five pages in the bottom bar: **HQ**, **Members**, **Artwork**, **Resources** and **Community**. Members has **Members**, **Rankings** and **Cities** tabs and a POW / POWX switch. Resources holds the season guides, the warbook reader, the POW Planner and the Last Z Tools card. Community holds Music & Videos, Fan Art and Submit.
+- `hq-route.js` (`window.POWRoute`): reads and writes the page address, so every page, tab, member, artwork and warbook page has its own link and the phone's Back button steps back through them (see Addresses).
+- `guide-render.js` (`window.POWGuides`): builds season guide sections, graphics and sources from `guides.json` as plain text elements.
+- `directory.js` and `data/artwork/links.json`: the shared player directory. It joins the live member list with the artwork in `characters/` and `badges/` by stable player ID (see Player directory and artwork progress).
+- `characters/` and `badges/`: one file per member, named after the member (e.g. `characters/scatcat.png`). Every edit is a new commit, so each file keeps its history.
+- `media.json` and `media/`: the Music & Videos list and approved member files. `fanart.json` and `fanart/`: approved fan art. `guides.json` and `guides/`: season guides and warbooks.
+- `data/roster/` (POW) and `data/alliances/<key>/` (sister alliances such as POWX): the member lists, written daily by `collector/` from the Last Z PC client. `data/alliances.json` lists the alliances.
+- `planner*.js` / `planner*.css`: the POW Planner. `tracker-view.js`: the member details pop-up. `submit.js`: the submission form. `sw.js` / `app-install.js`: the phone app.
+- `apps-script/`: the Google Apps Script backend (public submissions endpoint and private owner approval screen). See `apps-script/README.md`.
+
+## Addresses
+Every view is an ordinary link that works when copied, and the browser's Back button returns to the last page, tab or pop-up:
+- Pages: `?view=hq`, `?view=members`, `?view=artwork`, `?view=resources`, `?view=community`, `?view=planner`.
+- Members: `&tab=rankings` or `&tab=cities`, `&alliance=p0wx`, `&player=<id>` opens that member.
+- Artwork: `&type=bd` for badges, `&art=<slug>` opens one piece.
+- Resources: `&season=s3` and `&page=N` open the warbook at that page (arrow keys and swipes turn pages).
+- Community: `&community=fanart`.
+- Older links still work: `?view=badges`, `?view=characters`, `?view=powx`, `?view=guides`, `?view=media`, `?view=fanart`, `?view=tools` and `?view=submit` are mapped to the new pages. A link to a member who is no longer listed opens the list and drops the member from the address.
+- If one data file fails to load, only the part that uses it shows a "couldn't load" panel; the rest of the site still works.
 
 ## Uploading badges
 1. Find the member's exact name and filename in `ROSTER.md`. Upload the approved original PNG to `badges/` with that filename, preserving the image bytes and artist credit. Do not regenerate or recompress it.
@@ -22,7 +30,7 @@ Alliance character roster: full-body character art for all ~100 members, plus th
 
 Badges may be `.png`, `.gif` or `.webp`. When a member has more than one format, the site shows the animated one first (`.gif`, then `.webp`, then `.png`); keep the PNG as well. There are no animated badges yet: the badge source folder in Drive (checked 2026-12-11) holds the same 63 static PNGs that are in this repo, with no GIFs, and none of the repo's PNGs are animated (APNG). Animated badges appear automatically once real `.gif`/`.webp` files are added under the same names. Current members without a badge show a clean **BADGE NEEDED** card; a badge file that fails to load shows **ARTWORK UNAVAILABLE**. The first badge batch is complete: the source folder held 63 original PNGs, imported byte-for-byte as 62 member badges plus one general alliance badge. Registered members total 76 (48 character members and 28 badge-first members); 14 existing character members have no badge supplied yet and show the placeholder. The general POW 713 alliance badge is not a member and is not listed in the roster: [badges/alliance-pow-713.png](badges/alliance-pow-713.png). Which members each tab lists now comes from the live member list (see Player directory and artwork progress).
 
-`ROSTER.md` is the single authority for artwork (who each file is, names, canon); current membership comes from the live roster. `gallery-data.json` is a Jekyll template, generated automatically from its Member/File tables and the files in `characters/` and `badges/`. Do not maintain a separate member list in that template. `gallery.js` renders both views through the same wheel and directory. The existing static cards provide a fallback if the artwork list request fails; the page then says it is showing the saved list.
+`ROSTER.md` is the single authority for artwork (who each file is, names, canon); current membership comes from the live roster. `gallery-data.json` is a Jekyll template, generated automatically from its Member/File tables and the files in `characters/` and `badges/`. Do not maintain a separate member list in that template. The Artwork page shows both. If the artwork list fails to load, Artwork says so and the other pages keep working.
 
 When a badge-first member's character is completed, upload `characters/<same-filename>.png` and move their row to the Committed table, preserving their game name. Keep the existing committed order; the filename identifies the same person across both galleries. Never reuse one filename for different members. Existing search aliases for unusual handles are preserved.
 
@@ -31,7 +39,7 @@ Pages must continue to build with Jekyll from `main` at `/`; do not add `.nojeky
 ## Player directory and artwork progress
 The live member list decides **who is in P0W now**. `ROSTER.md` and the files in `characters/` and `badges/` stay the authority for **the artwork** (names, file names, canon). `data/artwork/links.json` connects the two: one row per artwork file name (the *slug*, e.g. `scatcat` for `characters/scatcat.png` and `badges/scatcat.png`) and the player ID it belongs to.
 
-- **Characters** and **Badges** keep the rotating wheel. Above the directory they show the shared totals for current members: characters done/needed with %, badges done/needed with %, members with both and members missing both. Tapping a total opens that list.
+- **Artwork** (characters and badges). Above the list they show the shared totals for current members: characters done/needed with %, badges done/needed with %, members with both and members missing both. Tapping a total opens that list.
 - Filters: **Current members** (default; members without that artwork show a clean *needed* card), **Completed**, **Still needed**, **Missing both**, **Former members** (artwork linked to a player ID who is not in the latest list; kept, not deleted) and **Unmatched art** (artwork not linked to any player yet). Former and unmatched art are never counted as current.
 - Selecting someone shows their status and links to their other artwork and their Live Roster row. Links are ordinary URLs (`?view=badges&player=<id>`, `?view=characters&filter=needed`, `?view=members&player=<id>`, `&art=<slug>` for unlinked art) and work when copied.
 - **Live Roster** shows each member's badge (small, lazy-loaded) before their name; it opens their badge. An *Artwork* column links to their character and badge or says which is missing.
@@ -55,7 +63,7 @@ C:\POW713\venv\Scripts\python.exe -m pow_collector link-art --alias honeybee xho
 This adds `{"slug": "honeybee", "sameAs": "xhoneybeex"}` to `assetAliases` in `data/artwork/links.json`. Both files keep their paths; the site shows and counts them as one person (whoever `xhoneybeex` is linked to), `?art=honeybee` still finds them, and `honeybee` is never matched or linked on its own. It is refused if both names already have a file in the same folder, or if either is already grouped.
 
 ## Music & Videos
-The third tab (`?view=media`) has **Music** and **Videos** sections. Everything in it comes from `media.json`; adding a creator, track or video is a manifest edit only. No layout, HTML, CSS or JS changes.
+Community → Music & Videos (`?view=community`) has **Music** and **Videos** sections. Everything in it comes from `media.json`; adding a creator, track or video is a manifest edit only. No layout, HTML, CSS or JS changes.
 
 - **Music**: one playlist per creator. DaWG and KelGris (Kels) playlists exist and are empty until their approved files arrive. The page uses one native audio player with Previous/Next and a track list. Selecting a playlist cues its first track without downloading it (`preload="none"`). Playback starts only when someone presses play or picks a track. After that, the next track in the same playlist plays when one ends. If the browser blocks playback, the player says "Press play to start".
 - **Videos**: grouped by creator, newest first, with a creator filter. For YouTube entries, the poster is a **Watch on YouTube** link that opens the video in a new tab. **Play here** loads a `youtube-nocookie.com` embed in the card instead (nothing is requested from YouTube before then). YouTube sometimes shows "Sign in to confirm you're not a bot" inside embeds. The site can't detect or bypass that, so while a video plays inline a **Watch on YouTube** link and a short note appear above the player. On Android the poster and that link say **Open YouTube app** and use a Chrome intent link (`intent://…;package=com.google.android.youtube;S.browser_fallback_url=…`). It opens in the same tab and only when tapped, so the YouTube app can open instead of an in-app browser. If the app isn't installed, Chrome falls back to the normal YouTube page. Android cards also get a **Watch in browser** HTTPS link next to **Play here**, plus the hint "If the app does not open, open this page in Chrome and try again." Some in-app browsers ignore intent links, so the app may not open. Other systems keep normal **Watch on YouTube** links. Opening a video on YouTube stops whatever is playing on the page. Shorts switch to a portrait frame when playing. Local MP4s use the native video player.
@@ -112,11 +120,11 @@ Each artist's Google Drive folder (DaWG's and KelGris's are separate) is an **in
 4. Commit to `main`. The Pages build deploys it. Reload `?view=media` once Pages succeeds.
 
 ## Season Guides
-Season 3 includes a **Volcano Battles** graphic above the original warbook, visible in both reading modes. Share `?view=guides&season=s3#volcano-battles`. Members can open it full size, download it, or expand its text walkthrough. The cinematic graphic lives in `guides/season-3/volcano/volcano-battles.png`; its approximate scoring figures are the owner's alliance briefing. The original warbook is unchanged.
+Season 3 includes a **Volcano Battles** graphic above the original warbook, visible in both reading modes. Share `?view=resources&season=s3`. Members can open it full size, download it, or expand its text walkthrough. The cinematic graphic lives in `guides/season-3/volcano/volcano-battles.png`; its approximate scoring figures are the owner's alliance briefing. The original warbook is unchanged.
 
 Optional season `graphic`: `{ id, heading, src, alt, sections }`, with a guide image path and existing section schema for the accessible text equivalent. Images load lazily when Guides is opened.
 
-The **Guides** tab (`?view=guides`) has one sub-tab per season, taken from `guides.json` in listed order. Link straight to a season with `?view=guides&season=s3`; without `season`, the manifest's `default` opens.
+**Resources** (`?view=resources`) shows the season guides from `guides.json` in listed order. Link straight to a season with `?view=resources&season=s3`, or to a warbook page with `&page=N`; without `season`, the manifest's `default` opens. A book can list `highlights` (page numbers) to show as chapter shortcuts; every page stays one tap away under **All pages**.
 
 - A season with no `sections` shows "No Season N guide yet", so future seasons can be listed before their guide is written.
 - Each season: `id` (`a-z 0-9 - _`), `label`, optional `title`, `tagline`, `updated` (`YYYY-MM-DD`), `downloads` (`{ "label", "src": "guides/..." }`, PDF/PPTX/images only), `sources` (`{ "label", "url": "https://..." }`) and `sections`.
@@ -126,11 +134,11 @@ The **Guides** tab (`?view=guides`) has one sub-tab per season, taken from `guid
 - A season can also have an illustrated `book` (a page-by-page reader): `{ "label", "pdf", "pdfLabel", "width", "height", "pages": [{ "title", "chapter", "image", "thumb" }] }`, with files under `guides/<season>/`. Pages lazy-load; a contents grid, a sticky previous/jump/next bar and `&page=N` deep links handle navigation, and each page opens full size in a new tab for zooming. When a season has both a `book` and `sections`, readers switch between **Warbook** and **Text guide** (`&mode=text`).
 - Season 3's warbook (`guides/season-3/warbook/`: 37 page images at 1280×1920, 37 thumbnails and the 6 MB PDF) is the owner's ChatGPT-made "Cinematic Warbook" pack, published unchanged. The PDF is byte-identical to the Drive original.
 
-## Top tabs on small screens
-There are eight top tabs (Characters, Badges, Music & Videos, Fan Art, Guides, Live Roster, Tools & Trackers, Submit). Wide screens show one row. At 900px and below they show as two rows of four. At 480px and below (e.g. 320/375/390px phones) they show as three rows (three + three + two). Long labels wrap inside their button, and every tab is at least 46px tall. The Guides warbook's sticky bar and jump offsets follow the taller tab bar at each size.
+## Phone and desktop layout
+The page scrolls as one page. The top bar stays at the top and the five-item bottom bar stays at the bottom on every screen size. At 700px and below the top bar is 60px tall, pop-ups open full screen, and buttons, chips and switches are at least 44px tall. No text is smaller than 12px.
 
 ## Live Roster
-The **Live Roster** tab (`?view=members`) shows P0W's current member list as read from the game: name (with the member's badge), rank, power and, where the game gave them, kills and HQ level. It reads `data/roster/latest.json` and `data/roster/status.json`, which the collector in `collector/` writes and pushes once a day (see `collector/README.md`). Nothing here is typed by hand.
+The **Members** page (`?view=members`) shows P0W's current member list as read from the game: name (with the member's badge), rank, power and, where the game gave them, kills and HQ level. It reads `data/roster/latest.json` and `data/roster/status.json`, which the collector in `collector/` writes and pushes once a day (see `collector/README.md`). Nothing here is typed by hand.
 
 - **"Read from the game"** is when the collector got the list, not when anyone last logged in.
 - **No online status.** The game's member list marked all 98 members `online: true` with no offline time on 2026-12-11, read by a separate observer account. That says nothing reliable about who is online or last active, so the collector stores activity as `unknown` (keeping the raw values under `presenceRaw` as evidence) and the site shows a short note instead of an Online/Last offline column. Older files' `online`/`lastOfflineAt` values are ignored.
@@ -150,7 +158,7 @@ The Members tab has a **POW / POWX** switch, and Headquarters has a Sister allia
 `ROSTER.md` is still the art roster authority. The live list decides current membership for the Characters and Badges tabs (see Player directory and artwork progress).
 
 ## Tools & Trackers
-The **Tools & Trackers** tab (`?view=tools`) is a landing card for POW xD3V3LOP3Rx's public tools site, https://lastztools.xd3v3lop3rx.dev/ (research, building, hero and vehicle planning, plus progress tracking). **Open Full Screen** is an ordinary HTTPS link (`rel="noreferrer"`, no `target`) that opens that exact address in the same tab; members use the browser's Back button to return to POW 713, and the hint under the button says so. It is same-tab on purpose: a plain link works in browsers and in-app browsers that block or mishandle new tabs. The card is static markup in `index.html` with no loading state. The page requests nothing from the tools site until a member clicks the link.
+The **Last Z Tools** card on Resources is a landing card for POW xD3V3LOP3Rx's public tools site, https://lastztools.xd3v3lop3rx.dev/ (research, building, hero and vehicle planning, plus progress tracking). **Open Full Screen** is an ordinary HTTPS link (`rel="noreferrer"`, no `target`) that opens that exact address in the same tab; members use the browser's Back button to return to POW 713, and the hint under the button says so. It is same-tab on purpose: a plain link works in browsers and in-app browsers that block or mishandle new tabs. The card is static markup in `index.html` with no loading state. The page requests nothing from the tools site until a member clicks the link.
 
 **Why it isn't embedded.** The tools site's HTML response currently sends both `Content-Security-Policy: … frame-ancestors 'none'` and `X-Frame-Options: DENY`. Either header alone stops browsers from showing it in an iframe. Do not proxy, mirror or work around this. Keep the launch card until the site owner changes the headers.
 
@@ -209,10 +217,10 @@ remembered on their own device. Nothing goes public until the owner approves it.
   failed, and fails without writing anything if both tabs of a channel can't be read.
 
 ## Visual theme
-The site shares the look of the public Last Z Tools site while keeping the POW 713 identity: near-black `#05070c` background, navy-charcoal `#0a0e16` panels, lime `#84cc16` / `#a3e635` accents, white and slate text, thin borders and modest rectangular corners. Errors and warnings keep their own red/coral colors. Fonts come from Google Fonts with `display=swap` and system fallbacks: Inter (body and tabs), Russo One (the POW 713 title and large display headings) and JetBrains Mono (small technical labels). The palette and font stacks are the custom properties at the top of `showcase.css`; `index.html` (`theme-color`) and `site.webmanifest` use the same dark colors. No assets are copied from the tools site, and member artwork, badges and media are unchanged.
+The site shares the look of the public Last Z Tools site while keeping the POW 713 identity: near-black `#05070c` background, navy-charcoal `#0a0e16` panels, lime `#84cc16` / `#a3e635` accents, white and slate text, thin borders and modest rectangular corners. Errors and warnings keep their own red/coral colors. Fonts come from Google Fonts with `display=swap` and system fallbacks: Inter (body and tabs), Russo One (the POW 713 title and large display headings) and JetBrains Mono (small technical labels). The palette and fonts are set in `headquarters.css`; `index.html` (`theme-color`) and `site.webmanifest` use the same dark colors. No assets are copied from the tools site, and member artwork, badges and media are unchanged.
 
 ## Rendering
-The shared wheel uses a flat projection of its circular rotation, hides rear cards, and changes depth ordering only at card crossings (reusing the approach from PR #3). It avoids intersecting CSS 3D surfaces and permanent GPU promotion of every card. Images are loaded/decoded two at a time near the front, with dark loading placeholders. The rotation remains one turn per 110 seconds. Android-specific flashing still requires an actual phone check; DOM checks cannot verify a GPU/compositor result.
+Artwork images load lazily with dark placeholders. Pages are drawn from data with plain text, so names and guide text can never inject markup.
 
 ## Rules
 - Approved character art, approved badge art, owner-approved member music and video (AI-made submissions included) in `media/` or as YouTube entries in `media.json`, and the page files only. No source screenshots or personal files.

@@ -44,12 +44,13 @@ def test_profile_fields_do_not_invent_presence_or_conflate_hq_with_player_level(
     p=normalize_profile({'level':1,'baseLevel':35,'countryflag':'CA','notShowVip':1,
                          'vipLevel':18,'monthCardEndTime':1798596000},'2026-12-12T07:00:00Z')
     assert p['hq']==35 and p['nation']=='CA'
-    assert p['vipHidden'] is True and p['vip']==18
-    assert p['apocaAidExpiresAt']=='2026-12-30T02:00:00Z'
+    # A hidden VIP level and the paid pass end date are private: neither is stored anywhere.
+    assert p['vipHidden'] is True and p['vip'] is None
+    assert '1798596000' not in str(p) and 'apocaAid' not in str(p) and 'monthCard' not in str(p)
+    assert normalize_profile({'notShowVip':0,'vipLevel':7},'t')['vip']==7
     assert 'lastSeen' not in p and 'playerLevel' not in p
     missing=normalize_profile({},'t')
     assert missing['vipHidden'] is None
-    assert normalize_profile({'monthCardEndTime':-1},'t')['apocaAidExpiresAt'] is None
 
 
 @pytest.mark.parametrize('field',['power','armyKill','level'])
@@ -158,3 +159,20 @@ def test_profile_without_power_is_skipped_and_the_rest_continue():
     old_by_uid={m['uid']:m for m in old['members']}
     assert by_uid[bad_uid]['profile']==old_by_uid[bad_uid]['profile']
     assert all(uid in col.alliances['p0w'].profiles for uid in by_uid if uid!=bad_uid)
+
+
+def test_profiles_saved_before_the_privacy_change_are_cleaned_when_carried_forward():
+    from pow_collector.normalize import private_scrubbed
+    old={'vip':18,'apocaAidExpiresAt':'2026-12-30T02:00:00Z','apocaAidEndTimeRaw':1798596000,
+         'extra':{'monthCardEndTime':1798596000,'notShowVip':1,'battleWin':4}}
+    p=private_scrubbed(old)
+    assert p['vip'] is None and p['vipHidden'] is True and p['extra']=={'notShowVip':1,'battleWin':4}
+    assert 'apocaAid' not in str(p) and '1798596000' not in str(p)
+    assert old['vip']==18  # the stored copy itself is not changed in place
+    assert private_scrubbed({'vip':3,'extra':{'notShowVip':0}})['vip']==3
+
+
+def test_member_list_does_not_keep_the_paid_pass_date():
+    from pow_collector.normalize import normalize_member
+    m=normalize_member({'uid':'1','name':'A','power':5,'monthCardEndTime':1798596000,'sex':0},713)
+    assert 'monthCardEndTime' not in m['extra'] and m['extra']=={'sex':0}
