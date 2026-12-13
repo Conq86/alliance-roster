@@ -90,7 +90,7 @@ test('a saved game name is found and its place marked “You” on the map', asy
   const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }), stored: { 'pow713.gameName': 'Conq86' } });
   await s.K.mount(s.el, { team: 2, onRoute: s.onRoute });
   const t = text(s.el.innerHTML);
-  assert.match(t, /Phase 2: Our Hospital/);
+  assert.match(t, /Phase 2: Our Field Hospital/);
   assert.match(s.el.innerHTML, /data-cc-phase="1" aria-selected="true"/); // opens on that phase
   assert.match(s.el.innerHTML, /class="cc-pin[^"]* you"[^>]*>.*?<b>Our Hospital<\/b><em>You<\/em>/);
   assert.match(s.el.innerHTML, /<span class="you">Conq86<\/span>/);
@@ -125,4 +125,56 @@ test('Team 1 shows its May 8 plan until a leader saves a newer one', async () =>
   assert.match(t, /0 to 5 min/);
   assert.match(t, /Take the Enemy Hospital and its water buildings/);
   assert.match(t, /This is Team 1&#39;s plan from May 8\./);
+});
+
+// Clicks a phase tab the way the page does: a button inside the page with data-cc-phase.
+const pickPhase = (s, i) => s.el.onclick({ target: { closest: () => ({ dataset: { ccPhase: String(i) } }) } });
+const routesIn = html => [...html.matchAll(/class="cc-route" data-squad="([A-D])" d="([^"]+)"/g)].map(m => ({ squad: m[1], d: m[2] }));
+
+test('the map is the square painted canyon with every building drawn at its place', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 1, onRoute: s.onRoute });
+  const h = s.el.innerHTML;
+  assert.match(h, /<svg viewBox="0 0 100 100"/);
+  const buildings = map.places.filter(p => p.kind !== 'zone');
+  assert.equal((h.match(/<use href="#ccs-[a-z]+" x=/g) || []).length, buildings.length);
+  const beacon = map.places.find(p => p.id === 'our-hq');
+  assert.match(h, new RegExp(`<use href="#ccs-hq" x="${+(beacon.x - 7 * .9).toFixed(2)}" y="${+(beacon.y - 9 * .9).toFixed(2)}"[^>]*color="#2f7bff"`));
+  assert.match(text(h), /Alliance Beacon Energy Station Field Hospital Military Base Water Refinery Canyon Captain/);
+});
+
+test('phase 1 sends every squad from our Beacon, with a ring on each place it is ordered to', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 1, onRoute: s.onRoute });
+  const r = routesIn(s.el.innerHTML);
+  assert.deepEqual(r.map(x => x.squad), ['A', 'B', 'C', 'D']);
+  for (const { d } of r) {                       // each arrow leaves from beside our Beacon (6.8, 11.3)
+    const [x, y] = d.slice(1).split(/[ Q]/).map(Number);
+    assert.ok(Math.hypot(x - 6.8, y - 11.3) < 4, d);
+  }
+  // Squad A: a solid ring on the Enemy Hospital and a dashed one on Water 11.
+  const hosp = map.places.find(p => p.id === 'enemy-hospital'), w11 = map.places.find(p => p.id === 'w11');
+  assert.match(s.el.innerHTML, new RegExp(`<circle cx="${hosp.x}" cy="${hosp.y}" r="5.6" stroke="#ffc83d" stroke-width=".8"/>`));
+  assert.match(s.el.innerHTML, new RegExp(`<circle cx="${w11.x}" cy="${w11.y}" r="3.8" stroke="#ffc83d" stroke-width=".8" stroke-dasharray`));
+});
+
+test('a later phase moves each squad on from where it was, and a squad that stays gets no arrow', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 1, onRoute: s.onRoute });
+  pickPhase(s, 1);
+  const r = routesIn(s.el.innerHTML);
+  assert.deepEqual(r.map(x => x.squad), ['A', 'B', 'D']);   // C keeps its water buildings
+  const a = r.find(x => x.squad === 'A'), [ax, ay] = a.d.slice(1).split(/[ Q]/).map(Number);
+  const hosp = map.places.find(p => p.id === 'enemy-hospital');
+  assert.ok(Math.hypot(ax - hosp.x, ay - hosp.y) < 7, 'A leaves from the Enemy Hospital');
+  assert.match(text(s.el.innerHTML), /Phase 2 of 4 · 5 to 10 min First Captain/);
+});
+
+test('pins for buildings close together are put on different sides so they do not cover each other', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 1, onRoute: s.onRoute });
+  const side = label => (s.el.innerHTML.match(new RegExp(`class="cc-pin at-([tbrl])[^"]*"[^>]*>(?:<i[^>]*>[A-D]</i>)+<b>${label}</b>`)) || [])[1];
+  assert.ok(side('Our Hospital') && side('Water 2'));
+  assert.notEqual(side('Our Hospital'), side('Water 2'));
+  assert.notEqual(side('Enemy Hospital'), side('Water 11'));
 });

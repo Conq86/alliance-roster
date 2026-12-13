@@ -1,86 +1,117 @@
-/* Canyon Clash plans (canyon.js). Squad colours: A red, B blue, C yellow, D purple. */
+/* Canyon Clash plans (canyon.js), in the Desert Ops look: warm canyon browns, chunky game buttons and the
+   painted map. Squad colours: A gold, B blue, C green, D purple. Teko is self-hosted (fonts/Teko-OFL.txt). */
+@font-face{font-family:Teko;font-style:normal;font-weight:300 700;font-display:swap;src:url(fonts/teko-latin.woff2) format("woff2")}
+.pow-canyon{--cc-display:Teko,"Bahnschrift SemiCondensed","Arial Narrow",sans-serif;--cc-gold:#ffd37a;--cc-amber:#f3a25a;--cc-text:#fbe7c6;--cc-soft:#e0b98a;--cc-card:#3a1f10;--cc-line:#5a3420;
+  container-type:inline-size;position:relative;color:var(--cc-text);background:linear-gradient(180deg,#4a2410 0,#2a1409 340px,#1a0d06 100%);border-radius:20px;padding:22px clamp(14px,3vw,34px) 34px;box-shadow:inset 0 1px 0 #7a4220}
+.pow-canyon .eyebrow{font:600 17px/1 var(--cc-display);letter-spacing:.14em;text-transform:uppercase;color:var(--cc-amber)}
+.pow-canyon .heading{margin:4px 0 6px;font:700 clamp(42px,8cqi,66px)/.9 var(--cc-display);text-transform:uppercase;letter-spacing:.01em;color:var(--cc-gold);text-shadow:0 3px 0 #7a3410,0 6px 14px rgba(0,0,0,.6)}
+.pow-canyon .subhead{color:var(--cc-soft);margin:0}
+.pow-canyon h2{margin:2px 0 14px;font:700 34px/.95 var(--cc-display);text-transform:uppercase;color:var(--cc-gold);text-shadow:0 2px 0 #7a3410}
+.pow-canyon h3{margin:20px 0 10px;font:700 24px/1 var(--cc-display);letter-spacing:.05em;text-transform:uppercase;color:var(--cc-gold)}
+.pow-canyon .panel{background:#2e1a0e;border:0;border-radius:14px;box-shadow:inset 0 2px 0 var(--cc-line)}
+.pow-canyon .notice{background:#3a1f10;border-left-color:#ffc83d;color:var(--cc-text)}
+.pow-canyon .empty{color:var(--cc-soft)}
+.pow-canyon .btn{border-radius:12px;border:0;background:linear-gradient(#5b3420,#3d2214);color:#f1d4ad;box-shadow:inset 0 2px 0 #7a4a2e,0 3px 0 #24120a;font-weight:700}
+.pow-canyon .btn.primary{background:linear-gradient(#ffc15a,#e8791c);color:#3a1604;box-shadow:inset 0 2px 0 #ffe3a3,0 4px 0 #8a3f0e}
+.pow-canyon .btn:active{transform:translateY(2px);box-shadow:inset 0 2px 0 #7a4a2e,0 1px 0 #24120a}
+.pow-canyon input,.pow-canyon select,.pow-canyon textarea{background:#1f0e05;border:2px solid #7a4220;border-radius:12px;color:#fff4dc}
+.pow-canyon input:focus,.pow-canyon select:focus,.pow-canyon textarea:focus{border-color:#ffc83d;outline:none}
+.pow-canyon :focus-visible{outline:3px solid #ffc83d;outline-offset:2px}
 .pow-canyon .cc-top{margin:18px 0}
-.sq{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;font-style:normal;font-weight:800;font-size:13px;color:#0d1117;flex:none}
-.sq-A{background:#f07a6a}.sq-B{background:#6aa8f0}.sq-C{background:#f0d36a}.sq-D{background:#b78af0}
-.cc-stale{border-left-color:#d6a84a;background:#211c12;color:#e3d2ad}
-.cc-find{margin:0 0 18px}
-.cc-find label{display:block;font-weight:700;margin-bottom:8px}
+/* team switch: two big game buttons */
+.pow-canyon .segmented{display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:10px;background:none;border:0;padding:0}
+.pow-canyon .segmented button{min-height:48px;border:0;border-radius:12px;padding:0 20px;background:linear-gradient(#5b3420,#3d2214);color:#e8c9a2;font:600 26px/1 var(--cc-display);letter-spacing:.06em;text-transform:uppercase;box-shadow:inset 0 2px 0 #7a4a2e,0 4px 0 #24120a}
+.pow-canyon .segmented button[aria-pressed=true]{background:linear-gradient(#ffc15a,#e8791c);color:#3a1604;font-weight:700;box-shadow:inset 0 2px 0 #ffe3a3,0 4px 0 #8a3f0e,0 8px 14px rgba(0,0,0,.45)}
+.sq{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;font-style:normal;font-weight:800;font-size:13px;color:#2a1406;flex:none}
+.sq-A{background:linear-gradient(#ffd86a,#e6a51c);color:#2a1406}.sq-B{background:linear-gradient(#5aa6ff,#1f6fe0);color:#fff}
+.sq-C{background:linear-gradient(#4fe08a,#16a34a);color:#0b2a14}.sq-D{background:linear-gradient(#b98aff,#7c3aed);color:#fff}
+.cc-stale{border-left-color:#ffc83d}
+.cc-find{margin:0 0 18px;padding:14px 16px}
+.cc-find label{display:block;margin-bottom:8px;font:600 20px/1 var(--cc-display);letter-spacing:.1em;text-transform:uppercase;color:var(--cc-amber)}
 .cc-find .row{flex-wrap:nowrap}
-.cc-find input{flex:1}
-.cc-find p{margin:10px 0 0;color:#b4c1b1;font-size:14px;line-height:1.5}
-.cc-find p b{color:#c3eb95}
-.cc-phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:14px}
-.cc-phases button{text-align:left;background:#131d27;border:1px solid #202c38;border-radius:10px;padding:10px 12px;min-height:56px;color:#cfd9e4;font-weight:700;font-size:14px;line-height:1.3}
-.cc-phases button small{display:block;font-weight:600;font-size:12px;color:#97a5b6;margin-bottom:3px}
-.cc-phases button[aria-selected=true]{background:#1c2a1c;border-color:#7ea34e;color:#e9f3dc}
-.cc-phase h2{margin:6px 0 12px;font-size:22px}
-.cc-phase h3{margin:20px 0 8px;font-size:16px}
-/* The map: our own drawing in an SVG, with the plan's pins laid over it as text so they stay sharp. */
-.cc-map{position:relative;margin:0 0 16px;container-type:inline-size}
-.cc-map svg{display:block;width:100%;height:auto}
-.cc-ground{fill:#1a1c18;stroke:#2c302a;stroke-width:2}
-.cc-grid{stroke:#262a24;stroke-width:1;stroke-dasharray:6 8}
-.cc-hq circle{fill:#16202c;stroke-width:3}.cc-hq path{fill:currentColor}
-.cc-hq.ours{color:#6aa8f0}.cc-hq.ours circle{stroke:#6aa8f0}
-.cc-hq.enemy{color:#f07a6a}.cc-hq.enemy circle{stroke:#f07a6a}
-.cc-core polygon{fill:#2a2333;stroke:#c9a6f5;stroke-width:3}.cc-core rect{fill:#c9a6f5}
-.cc-captain circle{fill:#3a2f1a;stroke:#f0c04a;stroke-width:3}.cc-captain circle+circle,.cc-captain circle+circle+circle{fill:#f0c04a;stroke:none}.cc-captain rect{fill:#f0c04a}
-.cc-hospital path{fill:#222a30;stroke-width:3;stroke-linejoin:round}.cc-hospital .cross{fill:#f3f6f9;stroke:none}
-.cc-hospital.ours path:first-child{stroke:#6aa8f0}.cc-hospital.enemy path:first-child{stroke:#f07a6a}
-.cc-base path{fill:#232a22;stroke-width:3;stroke-linejoin:round}
-.cc-base.ours path{stroke:#6aa8f0}.cc-base.enemy path{stroke:#f07a6a}
-.cc-water{fill:#2d6f95;stroke:#7fc4ea;stroke-width:2}
-.cc-zone{fill:none;stroke:#7c8a99;stroke-width:2;stroke-dasharray:5 6}
-.cc-pin{position:absolute;display:flex;align-items:center;gap:3px;padding:3px 6px 3px 4px;background:rgba(10,14,20,.88);border:1px solid #3a4756;border-radius:8px;font-size:12px;line-height:1.2;white-space:nowrap;pointer-events:none;z-index:1}
-.cc-pin b{font-weight:700;color:#e9f0f7;margin-left:2px}
-.cc-pin .sq{width:18px;height:18px;font-size:11px;border-radius:4px}
-.cc-pin em{font-style:normal;font-weight:800;background:#b0e76b;color:#14200c;border-radius:4px;padding:1px 5px;margin-left:3px}
-.cc-pin.you{border-color:#b0e76b;box-shadow:0 0 0 2px rgba(176,231,107,.35);z-index:2}
-.cc-pin.h-c{transform:translateX(-50%)}.cc-pin.h-r{transform:translateX(-100%)}
-.cc-pin.v-t{margin-top:-46px}.cc-pin.v-b{margin-top:22px}
-.cc-pin.h-l{margin-left:-6px}.cc-pin.h-r{margin-left:6px}
+.cc-find input{flex:1;min-height:48px;padding:0 14px}
+.cc-find p{margin:10px 0 0;color:var(--cc-soft);font-size:14px;line-height:1.5}
+.cc-find p b{color:var(--cc-gold)}
+/* phase tabs */
+.cc-phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:18px}
+.cc-phases button{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;min-height:62px;padding:8px 10px;border:2px solid var(--cc-line);border-radius:12px;background:#2e1a0e;color:#e0b98a;font-weight:700;font-size:13px;line-height:1.25}
+.cc-phases button small{font:600 22px/1 var(--cc-display);letter-spacing:.02em;color:#f1c88f}
+.cc-phases button[aria-selected=true]{border-color:#ffc83d;background:#5a2c12;color:#fff4dc;box-shadow:0 0 0 3px rgba(255,200,61,.18)}
+.cc-phases button[aria-selected=true] small{color:#ffc83d}
+/* phase: the map, with the orders beside it on wide screens and under it on phones */
+.cc-phase{display:grid;gap:18px 26px}
+.cc-board{min-width:0}
+.cc-side{min-width:0}
+@container (min-width:880px){.cc-phase{grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);align-items:start}}
+/* The map: our own painted drawing in an SVG, tilted like a game board, with the plan's pins laid over
+   it as text so they stay sharp. */
+.cc-frame{perspective:1000px;padding:4px 0 12px}
+.cc-map{position:relative;margin:0;padding:6px;border-radius:16px;background:linear-gradient(#8a4a1e,#4a240e);box-shadow:0 22px 30px rgba(0,0,0,.6),inset 0 2px 0 #c27a3e;transform:rotateX(12deg);transform-origin:50% 60%;container-type:inline-size}
+.cc-map svg{display:block;width:100%;height:auto;border-radius:11px}
+@media (prefers-reduced-motion:reduce){.cc-map{transform:none}}
+.cc-pin{position:absolute;display:flex;align-items:center;gap:3px;padding:3px 7px 3px 4px;background:rgba(36,16,6,.9);border:1px solid #8a5a2e;border-radius:9px;font-size:12px;line-height:1.2;white-space:nowrap;pointer-events:none;z-index:1;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.cc-pin b{font-weight:700;color:#fff4dc;margin-left:2px}
+.cc-pin .sq{width:18px;height:18px;font-size:11px;border-radius:5px}
+.cc-pin em{font-style:normal;font-weight:800;background:#ffc83d;color:#2a1406;border-radius:5px;padding:1px 5px;margin-left:3px}
+.cc-pin.you{border-color:#ffc83d;box-shadow:0 0 0 2px rgba(255,200,61,.45),0 2px 6px rgba(0,0,0,.4);z-index:2}
+.cc-pin.at-t{transform:translate(-50%,-100%)}.cc-pin.at-b{transform:translateX(-50%)}
+.cc-pin.at-r{transform:translateY(-50%)}.cc-pin.at-l{transform:translate(-100%,-50%)}
 @container (max-width:520px){
   .cc-pin{font-size:11px;padding:2px 4px 2px 3px}
   .cc-pin b{display:none}
   .cc-pin.you b{display:inline}
-  .cc-pin.v-t{margin-top:-36px}.cc-pin.v-b{margin-top:16px}
 }
+.cc-legend{list-style:none;margin:6px 0 0;padding:12px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;border-radius:14px;background:#2e1a0e;font-size:13px;color:#f1d4ad}
+.cc-legend li{display:flex;align-items:center;gap:8px}
+.cc-legend svg{width:26px;height:26px;flex:none}
+/* timers: next-up cards */
 .cc-orders,.cc-timers,.cc-assign,.cc-notes ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.cc-orders li,.cc-timers li,.cc-assign li{display:flex;align-items:flex-start;gap:12px;background:#101720;border:1px solid #202c38;border-radius:10px;padding:12px 14px}
-.cc-orders li span,.cc-timers .cc-what{flex:1;min-width:0}
-.cc-orders small,.cc-timers small,.cc-assign small{display:block;color:#97a5b6;font-size:13px;margin-top:3px;line-height:1.4}
-.cc-timers{margin-top:8px}
-.cc-timers .cc-at{font-variant-numeric:tabular-nums;font-weight:800;color:#f0c04a;min-width:56px;font-size:15px}
+.cc-timers li{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:linear-gradient(#5a2c12,#3a1c0c);box-shadow:inset 0 2px 0 #7a4220,0 4px 0 #1f0e05}
+.cc-timers .cc-at{font:700 32px/.95 var(--cc-display);font-variant-numeric:tabular-nums;color:var(--cc-gold);min-width:72px}
+.cc-timers .cc-what{flex:1;min-width:0}
+.cc-timers .cc-what b{font-size:15px}
 .cc-timers .cc-who{display:flex;gap:4px}
-.cc-assign li{flex-direction:column;gap:6px}
+.cc-timers .cc-who .sq{border-radius:50%;width:26px;height:26px}
+/* squad orders: big letter tiles */
+.cc-orders li,.cc-assign li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--cc-card);box-shadow:inset 0 2px 0 var(--cc-line)}
+.cc-orders li span{flex:1;min-width:0}
+.cc-orders li b{font-size:15px;font-weight:800}
+.cc-orders .sq{width:44px;height:44px;border-radius:12px;font:700 30px/1 var(--cc-display);padding-top:3px;box-shadow:0 3px 0 rgba(0,0,0,.45)}
+.cc-orders small,.cc-timers small,.cc-assign small{display:block;color:var(--cc-soft);font-size:13px;margin-top:3px;line-height:1.4}
+.cc-assign li{flex-direction:column;align-items:stretch;gap:6px}
 .cc-assign .cc-names{display:flex;flex-wrap:wrap;gap:6px}
-.cc-assign .cc-names span{background:#18222d;border:1px solid #2b3846;border-radius:999px;padding:4px 10px;font-size:13px}
-.cc-assign .cc-names span.you{background:#293b28;border-color:#7ea34e;color:#d3efb1;font-weight:700}
-.cc-note{background:#14201a;border-left:2px solid #7ea34e;padding:12px 15px;color:#b4c1b1;font-size:14px;line-height:1.5;margin:14px 0 0}
-.cc-notes{margin-top:22px}
+.cc-assign .cc-names span{background:#2a140a;border:1px solid #6a3e22;border-radius:999px;padding:4px 10px;font-size:13px}
+.cc-assign .cc-names span.you{background:#ffc83d;border-color:#ffc83d;color:#2a1406;font-weight:800}
+.cc-note{background:#2e1a0e;border-left:3px solid #ffc83d;border-radius:0 12px 12px 0;padding:12px 15px;color:var(--cc-soft);font-size:14px;line-height:1.5;margin:14px 0 0}
+.cc-notes{margin-top:24px;padding:16px 18px}
 .cc-notes h3{margin:0 0 10px}
-.cc-notes li{position:relative;padding-left:16px;color:#cfd9e4;line-height:1.5;font-size:14px}
-.cc-notes li::before{content:"";position:absolute;left:2px;top:.6em;width:6px;height:6px;border-radius:50%;background:#7ea34e}
+.cc-notes li{position:relative;padding-left:16px;color:var(--cc-text);line-height:1.5;font-size:14px}
+.cc-notes li::before{content:"";position:absolute;left:2px;top:.6em;width:7px;height:7px;border-radius:2px;background:#ffc83d;transform:rotate(45deg)}
+@container (max-width:520px){
+  .pow-canyon h2{font-size:30px}
+  .cc-phases{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cc-timers .cc-at{font-size:28px;min-width:60px}
+}
 /* The editor */
-.cc-edit-phase{margin:0 0 16px;border:1px solid #202c38}
-.cc-edit-phase legend{font-weight:800;padding:0 6px;color:#c3eb95}
+.cc-edit-phase{margin:0 0 16px;border:1px solid var(--cc-line)}
+.cc-edit-phase legend{font-weight:800;padding:0 6px;color:var(--cc-gold)}
 .cc-edit-phase h3{margin:18px 0 8px;font-size:15px}
-.cc-field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#b4c1b1;flex:1;min-width:0}
+.cc-field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--cc-soft);flex:1;min-width:0}
 .cc-field select{width:100%}
 .cc-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.cc-order-row,.cc-timer-row,.cc-assign-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:10px 0;border-top:1px solid #1b2530}
+.cc-order-row,.cc-timer-row,.cc-assign-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:10px 0;border-top:1px solid #4a2a16}
 .cc-order-row>.sq{margin-bottom:10px}
 .cc-order-row .cc-field{min-width:150px}
 .cc-order-row .cc-field:last-child{flex:2;min-width:220px}
 .cc-checks{display:flex;gap:10px;border:0;padding:0;margin:0;align-items:center;min-height:44px}
-.cc-checks legend{font-size:13px;color:#b4c1b1;padding:0;margin-bottom:4px}
+.cc-checks legend{font-size:13px;color:var(--cc-soft);padding:0;margin-bottom:4px}
 .cc-checks label{display:flex;align-items:center;gap:4px;min-height:44px}
 .cc-checks input{width:20px;min-height:20px;height:20px}
 .cc-edit-phase>.btn,.pow-canyon>.btn{margin-top:8px}
 .cc-notes-edit{margin-top:16px}
 .cc-save{margin-top:16px}
 .cc-save h3{margin:0 0 12px}
-.cc-status{min-height:1.4em;color:#e3d2ad;margin:10px 0 0}
+.cc-status{min-height:1.4em;color:var(--cc-text);margin:10px 0 0}
 .cc-previewbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @container (max-width:700px){
   .cc-two{grid-template-columns:1fr}

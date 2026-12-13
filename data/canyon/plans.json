@@ -32,8 +32,8 @@
             {
               "squad": "C",
               "places": [
-                "w3",
-                "w4"
+                "w7",
+                "w8"
               ],
               "text": "Take the water buildings by Our Military Base"
             },
@@ -70,16 +70,16 @@
             {
               "squad": "B",
               "places": [
-                "w5",
-                "w6"
+                "w9",
+                "w10"
               ],
               "text": "Take the water buildings by the Enemy Military Base"
             },
             {
               "squad": "C",
               "places": [
-                "w3",
-                "w4"
+                "w7",
+                "w8"
               ],
               "text": "Keep the water buildings by Our Military Base"
             },
@@ -113,7 +113,7 @@
               "squad": "A",
               "places": [
                 "enemy-military-base",
-                "w5"
+                "w9"
               ],
               "text": "Take the Enemy Military Base and its water buildings"
             },
@@ -121,7 +121,7 @@
               "squad": "B",
               "places": [
                 "our-military-base",
-                "w3"
+                "w7"
               ],
               "text": "Take Our Military Base and its water buildings"
             },
@@ -169,16 +169,16 @@
             {
               "squad": "B",
               "places": [
-                "w5",
-                "w6"
+                "w9",
+                "w10"
               ],
               "text": "Take the water buildings by the Enemy Military Base"
             },
             {
               "squad": "C",
               "places": [
-                "w3",
-                "w4"
+                "w7",
+                "w8"
               ],
               "text": "Take the water buildings by Our Military Base"
             },

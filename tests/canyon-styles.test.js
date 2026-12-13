@@ -19,7 +19,7 @@ function canyonClasses() {
     const fixed = m[1].replace(/\$\{[^}]*\}/g, ' ');
     for (const c of fixed.split(/\s+/)) if (/^[a-z][\w-]*[a-z0-9]$/i.test(c)) out.add(c);
   }
-  for (const c of ['you', 'sq-A', 'sq-B', 'sq-C', 'sq-D', 'h-l', 'h-c', 'h-r', 'v-t', 'v-b']) out.add(c);
+  for (const c of ['you', 'sq-A', 'sq-B', 'sq-C', 'sq-D', 'at-t', 'at-b', 'at-r', 'at-l']) out.add(c);
   return [...out].filter(c => !SHARED.has(c));
 }
 
