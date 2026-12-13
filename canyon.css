@@ -103,6 +103,9 @@
 .cc-order-row>.sq{margin-bottom:10px}
 .cc-order-row .cc-field{min-width:150px}
 .cc-order-row .cc-field:last-child{flex:2;min-width:220px}
+.cc-timer-row .cc-field:nth-child(1){flex:0 0 96px}
+.cc-timer-row .cc-field:nth-child(2){flex:1;min-width:150px}
+.cc-timer-row .cc-field:nth-child(3){flex:2;min-width:220px}
 .cc-namebox{flex:2;min-width:240px}
 .cc-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px;border:1px solid var(--cc-line);border-radius:10px;background:#1c0e06;min-height:44px}
 .cc-chip{display:inline-flex;align-items:center;gap:2px;background:#2a140a;border:1px dashed #8a5a36;border-radius:999px;padding:0 0 0 10px;font-size:13px;color:var(--cc-text)}
@@ -127,5 +130,6 @@
   .cc-phases{grid-template-columns:1fr 1fr}
   .cc-order-row .cc-field,.cc-order-row .cc-field:last-child{min-width:100%}
   .cc-namebox{min-width:100%}
+  .cc-timer-row .cc-field:nth-child(3){min-width:100%}
   .pow-canyon .cc-top .btn{flex:1}
 }
