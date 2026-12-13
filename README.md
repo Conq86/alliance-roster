@@ -270,10 +270,13 @@ Times need a time zone (`-06:00` is Saskatchewan, `Z` is UTC). `repeat` is optio
 
 The Events page shows this week's **Lucky Rose** (the lucky number, its buff and how long the buff lasts, plus earlier weeks) and the **gift codes** from the last week, each with a **Copy** button and a link to the official gift center. Codes older than a week sit under *Older codes (may have expired)*. HQ shows a short strip with the rose and the newest code.
 
-Both are read by a bot that lives in a small Discord server the site owner runs, so nobody has to add a bot to POW's server or to the official one:
+Codes come from Discord. The Lucky Rose comes from two places, and either one is enough: a public weekly rose log page, read with its owners' permission, and POW's posts in Discord. Discord is read by a bot that lives in a small server the site owner runs, so nobody has to add a bot to POW's server or to the official one:
 
 - **Codes**: the official Last Z `#all-gift-codes` channel is followed into the owner's server with Discord's own **Follow** button, so every official post is copied there by Discord. Following only needs Manage Webhooks in the server it goes *to*, which the owner has in their own server.
 - **Lucky Rose**: the weekly post in POW's `#lucky-roses` channel, in the usual layout (`[Rose Buff for Game Time (GT) 7 Dec- 13 Dec]`, `Lucky Number ~ 4 Yellow Roses`, the buff, `Duration ~ 24 hours`). If `#lucky-roses` is an announcement channel (it shows a **Follow** button and a megaphone icon), it is followed the same way and needs nothing more. If it isn't, the owner forwards the post each week (long-press the post → **Forward** → the owner's channel); forwarded posts read the same as followed ones. A corrected post for the same week replaces the first one.
+- **Lucky Rose log page**: a public page with a table of weeks (week start, lucky number, reward, when it was logged). Its address is kept in the `ROSE_PAGE_URL` secret, not in this repo, and the page's owners asked not to be named. It is read politely: once every six hours, and hourly from the start of a new week until that week shows up, with a plain User-Agent and no cookies. A row is only used if its week starts on a Monday, isn't in the future and has a lucky number from 1 to 20. If the page can't be read or its table changes, the run keeps the weeks it already had and shows a warning.
+
+When Discord and the log page both give a week, the one written later wins, so a correction from either side is picked up.
 
 Codes and roses can go to the same channel. `tools/discord_feed.js` reads it (once if both IDs are the same) and saves `data/gifts/codes.json` and `data/gifts/roses.json`; `.github/workflows/discord-feed.yml` runs it every 20 minutes and commits only when something is new. It only reads; it never posts. The rules for reading posts are in `gifts-core.js`. Tests: `tests/gifts-core.test.js`, `tests/discord-feed.test.js` and `tests/gifts-view.test.js`.
 
@@ -285,9 +288,10 @@ Codes and roses can go to the same channel. `tools/discord_feed.js` reads it (on
 4. At https://discord.com/developers/applications make a **New Application** (any name, like POW Site). Under **Bot**, switch on **Message Content Intent** and press **Reset Token**; copy the token.
 5. Under **OAuth2 → URL Generator** tick `bot`, then the permissions **View Channels** and **Read Message History**. Open the link it makes and add the bot to your own server.
 6. In GitHub: this repo → Settings → Secrets and variables → Actions. Add the **secret** `DISCORD_BOT_TOKEN` (the token). Add the **variables** `DISCORD_CODES_CHANNEL_ID` and `DISCORD_ROSES_CHANNEL_ID`, both set to `#general`'s ID (in Discord: User Settings → Advanced → Developer Mode on, then long-press or right-click `#general` → Copy Channel ID).
-7. Actions → *Discord gift codes and Lucky Rose* → **Run workflow** to fill the files straight away.
+7. For the rose log page, add the **secret** `ROSE_PAGE_URL` with the page's full `https://` address (or from a terminal: `gh secret set ROSE_PAGE_URL --repo Conq86/alliance-roster`, then paste it).
+8. Actions → *Discord gift codes and Lucky Rose* → **Run workflow** to fill the files straight away. A run started by hand always reads the log page.
 
-Until the variables are set the workflow is skipped and the site shows the weeks already in `data/gifts/roses.json`. A run that can't read Discord fails with a message on the run's page saying what to fix (wrong token, missing permission, wrong channel ID, Message Content Intent off), and the saved files stay as they were.
+Each source works on its own: with only the secret set, the roses still update; with only the Discord settings, so do codes and roses. With neither, the workflow does nothing and the site shows the weeks already in `data/gifts/roses.json`. A run that can't read Discord fails with a message on the run's page saying what to fix (wrong token, missing permission, wrong channel ID, Message Content Intent off), and the saved files stay as they were.
 
 ## Canyon Clash plans
 

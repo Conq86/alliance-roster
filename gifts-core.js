@@ -2,10 +2,11 @@
   'use strict';
   // Gift codes and the weekly Lucky Rose, as pure functions so tests can check them.
   //
-  // Both are read from Discord by tools/discord_feed.js:
+  // tools/discord_feed.js gathers them:
   //   - gift codes: the official Last Z #all-gift-codes channel, followed (Discord's Follow button) into
   //     a channel in the site owner's server, so each new official post is copied there by Discord itself;
-  //   - the Lucky Rose: the weekly post in POW's #lucky-roses channel, followed the same way, like
+  //   - the Lucky Rose, from two sources: a public weekly rose log page (parseWeekLog), used with its
+  //     owners' permission, and POW's #lucky-roses posts followed or forwarded into that channel, like
   //       [Rose Buff for Game Time (GT) 7 Dec- 13 Dec]
   //       Lucky Number ~ 4 Yellow Roses
   //       Allied Help Duration ~ +120 seconds
@@ -139,13 +140,98 @@
   }
   // Adds newly read weeks to the saved ones. One week per start date; a later post for the same week
   // (a correction) replaces the earlier one. Newest week first.
-  function mergeRoses(saved, messages) {
+  // One entry per week, by its first day; where two sources give the same week, the newer word wins
+  // (a correction, or the other source posting later).
+  function mergeWeeks(saved, incoming) {
     var byFrom = {};
+    var ok = function (w) { return w && /^\d{4}-\d\d-\d\d$/.test(w.from) && /^\d{4}-\d\d-\d\d$/.test(w.to) && typeof w.number === 'number' && isFinite(Date.parse(w.postedAt)); };
     var keep = function (w) { var had = byFrom[w.from]; if (!had || Date.parse(w.postedAt) >= Date.parse(had.postedAt)) byFrom[w.from] = w; };
-    (saved || []).forEach(function (w) { if (w && /^\d{4}-\d\d-\d\d$/.test(w.from) && /^\d{4}-\d\d-\d\d$/.test(w.to) && typeof w.number === 'number') keep(w); });
-    (messages || []).forEach(function (m) { var w = parseRose(m); if (w) keep(w); });
+    (saved || []).forEach(function (w) { if (ok(w)) keep(w); });
+    (incoming || []).forEach(function (w) { if (ok(w)) keep(w); });
     return Object.keys(byFrom).sort().reverse().slice(0, LIMITS.weeks).map(function (k) { return byFrom[k]; });
   }
+  function mergeRoses(saved, messages) {
+    return mergeWeeks(saved, (messages || []).map(function (m) { var w = parseRose(m); if (w) w.via = 'discord'; return w; }));
+  }
+
+  // ---- The public weekly rose log page ----
+  // A page with a table whose rows read: week start | lucky number | reward | when it was logged, e.g.
+  //   7 Dec 2026 | 4 | Allied Help Duration — +120 seconds for 24 hours (Yellow Roses) | 9 Dec 2026, 19:53 UTC
+  var ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', rsquo: '’', lsquo: '‘', hellip: '…', times: '×' };
+  function decodeEntities(t) {
+    return String(t).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, function (all, e) {
+      if (e[0] === '#') { var n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; }
+      return Object.prototype.hasOwnProperty.call(ENTITIES, e.toLowerCase()) ? ENTITIES[e.toLowerCase()] : all;
+    });
+  }
+  function cellText(html) {
+    return decodeEntities(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+  }
+  // "7 Dec 2026" → 2026-12-07; "9 Dec 2026, 19:53 UTC" → ms
+  function dayMonthYear(t) {
+    var m = String(t).match(/^\s*(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b/);
+    if (!m) return null;
+    var mo = monthOf(m[2]), d = +m[1], y = +m[3];
+    if (!mo || d < 1 || d > 31) return null;
+    var at = Date.UTC(y, mo - 1, d);
+    return new Date(at).getUTCDate() === d ? { day: isoDay(y, mo, d), at: at } : null;
+  }
+  function loggedAt(t) {
+    var day = dayMonthYear(t);
+    if (!day) return NaN;
+    var hm = String(t).match(/(\d{1,2}):(\d{2})/);
+    return day.at + (hm ? (+hm[1] * 60 + +hm[2]) * 60000 : 0);
+  }
+  function durationText(t) {
+    var m = String(t).match(/^(\d+(?:\.\d+)?)\s*(h|hrs?|hours?|m|mins?|minutes?|d|days?)$/i);
+    if (!m) return clean(t, 30);
+    var unit = /^h/i.test(m[2]) ? 'hour' : /^d/i.test(m[2]) ? 'day' : 'minute';
+    return m[1] + ' ' + unit + (+m[1] === 1 ? '' : 's');
+  }
+  var VALUE = /([+\-]?\d[\d.,]*\s*(?:%|s\b|secs?\b|seconds?\b|mins?\b|minutes?\b)?)/i;
+  // "Allied Help Duration — +120 seconds for 24 hours (Yellow Roses)" → buff, duration and rose colour.
+  function parseReward(t) {
+    var text = String(t).replace(/\s+/g, ' ').trim().slice(0, 200), rose = '', duration = '';   // keep dashes until split
+    var colour = text.match(/\(\s*([A-Za-z]+)\s+roses?\s*\)\s*$/i);
+    if (colour) { rose = colour[1][0].toUpperCase() + colour[1].slice(1).toLowerCase(); text = text.slice(0, colour.index).trim(); }
+    var dur = text.match(/\s+for\s+(\d+(?:\.\d+)?\s*[A-Za-z]+)\s*$/i);
+    if (dur) { duration = durationText(dur[1]); text = text.slice(0, dur.index).trim(); }
+    var name = text, value = '';
+    var dash = text.match(/^(.+?)\s+[—–-]\s+(.+)$/);
+    if (dash) {
+      name = dash[1]; var rest = dash[2];
+      if (/^[+\-]?\d/.test(rest)) value = rest;
+      else {                                   // "Fragrance Lingers — Allied Help Duration +120s": the stat names the buff
+        var tail = rest.match(new RegExp('^(.*?)\\s*' + VALUE.source + '$', 'i'));
+        if (tail && tail[1]) { name = tail[1]; value = tail[2]; } else value = rest;
+      }
+    } else {
+      var lead = text.match(new RegExp('^' + VALUE.source + '\\s+(.+)$', 'i'));   // "+120s Alliance Help boost"
+      if (lead) { value = lead[1]; name = lead[2]; }
+    }
+    name = clean(name, 40); value = clean(value, 30);
+    if (!name || !/[A-Za-z]/.test(name)) return null;
+    return { buffs: [{ name: name, value: value }], duration: duration, rose: rose };
+  }
+  // Every valid week in the page's log, newest first. Rows that don't read cleanly are skipped and
+  // counted, so a change to the page shows up as "nothing read" rather than wrong numbers.
+  function parseWeekLog(html, now) {
+    var rows = String(html || '').match(/<tr\b[\s\S]*?<\/tr>/gi) || [], weeks = [], skipped = 0;
+    rows.forEach(function (row) {
+      var cells = (row.match(/<t[dh]\b[^>]*>[\s\S]*?<\/t[dh]>/gi) || []).map(cellText);
+      if (cells.length < 3 || /^week/i.test(cells[0])) return;          // header row
+      var start = dayMonthYear(cells[0]), num = cells[1].match(/^\s*(\d{1,2})\s*$/), reward = parseReward(cells[2]);
+      var logged = cells[3] ? loggedAt(cells[3]) : NaN;
+      if (!start || !num || !reward || +num[1] < 1 || +num[1] > 20) { skipped++; return; }
+      // Weeks start on Monday, and can't start more than a day from now (the page's clock may run ahead of the server's).
+      if (new Date(start.at).getUTCDay() !== 1 || start.at > now + DAY) { skipped++; return; }
+      weeks.push({ from: start.day, to: isoDay.apply(null, ymd(start.at + 6 * DAY)), number: +num[1], rose: reward.rose || 'Yellow',
+        buffs: reward.buffs, duration: reward.duration, postedAt: new Date(isFinite(logged) ? logged : start.at + 2 * HOUR).toISOString(), id: '', via: 'web' });
+    });
+    weeks.sort(function (a, b) { return a.from < b.from ? 1 : -1; });
+    return { weeks: weeks, rows: rows.length, skipped: skipped };
+  }
+  function ymd(at) { var d = new Date(at); return [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()]; }
 
   // The server's date (YYYY-MM-DD) at a moment, for a server clock offsetHours from UTC.
   function serverDay(now, offsetHours) { var d = new Date(now + offsetHours * HOUR); return isoDay(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()); }
@@ -164,7 +250,7 @@
   }
 
   var api = { messageText: messageText, hasText: hasText, looksLikeCode: looksLikeCode, parseCodes: parseCodes, parseRose: parseRose,
-    mergeCodes: mergeCodes, mergeRoses: mergeRoses, serverDay: serverDay, currentRose: currentRose, splitCodes: splitCodes, LIMITS: LIMITS };
+    mergeCodes: mergeCodes, mergeRoses: mergeRoses, mergeWeeks: mergeWeeks, parseWeekLog: parseWeekLog, parseReward: parseReward, decodeEntities: decodeEntities, serverDay: serverDay, currentRose: currentRose, splitCodes: splitCodes, LIMITS: LIMITS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.POWGiftsCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
