@@ -1,0 +1,40 @@
+# Reads new gift codes and the weekly Lucky Rose from POW's Discord (tools/discord_feed.js) and saves them
+# to data/gifts/. Runs every 20 minutes once the channel IDs are set as repository variables; until then
+# it is skipped. Commits only when something changed.
+name: Discord gift codes and Lucky Rose
+on:
+  schedule:
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: discord-feed
+  cancel-in-progress: false
+jobs:
+  feed:
+    if: ${{ vars.DISCORD_CODES_CHANNEL_ID != '' || vars.DISCORD_ROSES_CHANNEL_ID != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read POW's Discord
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CODES_CHANNEL_ID: ${{ vars.DISCORD_CODES_CHANNEL_ID }}
+          DISCORD_ROSES_CHANNEL_ID: ${{ vars.DISCORD_ROSES_CHANNEL_ID }}
+        run: node tools/discord_feed.js
+      - name: Commit anything new
+        run: |
+          git add data/gifts
+          if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Update gift codes and Lucky Rose from Discord"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main && git push origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1
