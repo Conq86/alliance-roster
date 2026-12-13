@@ -1,0 +1,36 @@
+# Keeps thumbs/ in step with the site's pictures: a small WebP copy of each new or replaced original in
+# characters/, badges/ and fanart/, and a saved cover for each YouTube video in media.json. Copies of
+# deleted files are removed. The site falls back to the original (or a plain card) until a copy exists.
+name: Artwork thumbnails
+on:
+  push:
+    branches: [main]
+    paths: ['characters/**', 'badges/**', 'fanart/**', 'media.json', 'tools/make_thumbs.py', 'tools/video_covers.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: thumbs
+  cancel-in-progress: false
+jobs:
+  thumbs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet pillow==11.*
+      - run: python tools/make_thumbs.py
+      - run: python tools/video_covers.py
+      - name: Commit any new copies
+        run: |
+          git add -A thumbs
+          if git diff --cached --quiet; then echo "Thumbnails already up to date"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Update artwork thumbnails and video covers"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main && git push origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1

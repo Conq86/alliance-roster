@@ -23,6 +23,16 @@ Every view is an ordinary link that works when copied, and the browser's Back bu
 - Older links still work: `?view=badges`, `?view=characters`, `?view=powx`, `?view=guides`, `?view=media`, `?view=fanart`, `?view=tools` and `?view=submit` are mapped to the new pages. A link to a member who is no longer listed opens the list and drops the member from the address.
 - If one data file fails to load, only the part that uses it shows a "couldn't load" panel; the rest of the site still works.
 
+## Small copies of artwork and video covers
+Lists and grids show small WebP copies from `thumbs/` (about 6 MB in all, against about 280 MB of originals); the artwork pop-up and **Full size** always show the original. Community → Videos shows a saved cover for each YouTube video from `thumbs/videos/`, so the page asks YouTube for nothing until someone taps **Watch**.
+
+- The **Artwork thumbnails** workflow (`.github/workflows/thumbs.yml`) runs after any push that changes `characters/`, `badges/`, `fanart/` or `media.json`. It runs `tools/make_thumbs.py` (new or replaced originals get a new copy; copies of deleted files are removed; `thumbs/manifest.json` records which original each copy came from) and `tools/video_covers.py` (saves `mqdefault` covers and writes `thumbs/videos/index.json`), then commits the result.
+- Until a copy exists the site shows the original, or a plain card for a video, so an upload never shows a broken picture. Animated GIFs always show as they are.
+- To run it by hand: `python tools/make_thumbs.py` (needs Pillow) and `python tools/video_covers.py`. `python tools/make_thumbs.py --check` lists anything missing or out of date.
+
+## City names
+Members → Cities lists the cities each alliance holds, from the daily read, and ranks the alliances on the server by how many they hold. The game leaves many cities unnamed. Leaders can name those in `data/territory/city-names.json` (`"names": { "55": "North Gate" }`, keyed by the city number shown on the tab). A name set in the game always wins; a city with neither shows as **Unnamed city** with its number.
+
 ## Uploading badges
 1. Find the member's exact name and filename in `ROSTER.md`. Upload the approved original PNG to `badges/` with that filename, preserving the image bytes and artist credit. Do not regenerate or recompress it.
 2. For someone without a completed character, add one row to **Badge-first members** in `ROSTER.md`: the exact game name and `badges/<confirmed-filename>.png`. Confirm unusual handles instead of guessing. Use lowercase ASCII letters, numbers, hyphens or underscores in filenames. The exact game name stays in the Member column.

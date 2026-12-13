@@ -17,7 +17,11 @@ const full = v => typeof v === 'number' ? v.toLocaleString('en') : '—';
 const when = v => v ? new Date(v).toLocaleString() : '';
 const id = p => p.uid || p.slug;
 const asset = p => './' + p;
-const image = (src, alt, cls = '', lazy = true) => src ? `<img class="${cls}" src="${esc(asset(src))}" alt="${esc(alt)}" ${lazy ? 'loading="lazy"' : ''} decoding="async">` : '';
+// Small WebP copies of member artwork (thumbs/, made by tools/make_thumbs.py). Lists and grids use the copy
+// when one exists and the original otherwise; the artwork pop-up and Full size always use the original.
+let THUMBS = {};
+const small = src => THUMBS[src] ? 'thumbs/' + src.replace(/\.[a-z0-9]+$/i, '.webp') : src;
+const image = (src, alt, cls = '', lazy = true, original = false) => src ? `<img class="${cls}" src="${esc(asset(original ? src : small(src)))}" alt="${esc(alt)}" ${lazy ? 'loading="lazy"' : ''} decoding="async">` : '';
 const btn = (text, action, value = '', cls = 'btn') => `<button class="${cls}" data-${action}="${esc(value)}">${text}</button>`;
 const badge = p => p.bd ? image(p.bd, '', 'badge') : `<span class="badge empty-badge" aria-hidden="true">${esc(p.name.slice(0, 1))}</span>`;
 const unavailable = what => `<section class="panel load-error" role="status"><h3>${esc(what)} could not load right now.</h3><p>The rest of the site still works. Check your connection and try again.</p><button class="btn" data-retry>Try again</button></section>`;
@@ -45,10 +49,12 @@ async function loadCtx(a) {
 }
 // The extra files load alongside the member lists; a missing one leaves only its own part out.
 const soft = (p, fallback) => json(p).catch(e => { console.error(e); return fallback; });
-const [ctxList, rankingDoc, territoryDoc, heroNamesDoc, guides, media, fanart] = await Promise.all([
+const [ctxList, rankingDoc, territoryDoc, heroNamesDoc, guides, media, fanart, thumbDoc, coverDoc, cityNamesDoc] = await Promise.all([
   Promise.all(index.map(loadCtx)).then(l => l.filter(Boolean)),
   soft('data/rankings/latest.json', { boards: {} }), soft('data/territory/server713.json', null), soft('data/hero-names.json', null),
-  soft('guides.json', null), soft('media.json', null), soft('fanart.json', null)]);
+  soft('guides.json', null), soft('media.json', null), soft('fanart.json', null), soft('thumbs/manifest.json', {}), soft('thumbs/videos/index.json', []), soft('data/territory/city-names.json', null)]);
+THUMBS = thumbDoc && typeof thumbDoc === 'object' ? thumbDoc : {};
+const COVERS = new Set(Array.isArray(coverDoc) ? coverDoc : []);
 const CTX = Object.fromEntries(ctxList.map(c => [c.a.key, c]));
 const M = CTX[MAIN.key] || null;
 const heroNames = heroNamesDoc?.heroes || {};
@@ -62,7 +68,7 @@ const slugOf = a => a.label.toLowerCase().replace(/[^a-z0-9]/g, '');
 const routeOpts = { main: MAIN.key, alliances: Object.fromEntries(index.map(a => [a.key, true])),
   shortNames: Object.fromEntries(index.filter(a => a.key !== MAIN.key).flatMap(a => [[a.key, a.key], [slugOf(a), a.key]])) };
 const state = { view: 'hq', alliance: MAIN.key, tab: 'roster', query: '', sort: 'power', role: 'all', art: 'ch', filter: 'completed',
-  artQuery: '', display: 'grid', showIndex: 0, community: 'videos' };
+  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '' };
 // The pop-up on screen: { kind: 'member', key } | { kind: 'art', key, t } | { kind: 'page', season, i }
 let open = null;
 let quietCloses = 0; // closes made by the page itself, which must not step Back
@@ -163,10 +169,25 @@ function rankingsTab(x) {
   if (!powerRows.length) return '<section class="panel"><h3>No leaderboard yet</h3><p>Server leaderboards appear after the next daily read.</p></section>';
   return `<section class="panel"><h3>Server ${esc(x.a.server)} power leaderboard</h3><p class="small muted">Top 150 players, read ${esc(when(powerBoard.receivedAt))}. A snapshot, not the full server. ${esc(x.a.label)} players are highlighted; tap one for their details and power history.</p></section><ol class="board">${powerRows.map(r => { const p = r.uid && person(String(r.uid)); const inner = `<span class="rank">#${r.rank}</span><span class="who-name">${esc(r.name)}<small>${esc(r.abbr || '')}</small></span><b>${num(r.power)}</b>`; return `<li class="${r.abbr === x.a.tag ? 'this' : ''}">${p ? `<button data-member="${esc(id(p))}">${inner}</button>` : `<div>${inner}</div>`}</li>`; }).join('')}</ol>`;
 }
+// A city's name: the one set in the game, else the one POW leaders keep in data/territory/city-names.json,
+// else its number. The game leaves many cities unnamed.
+function cityName(c) {
+  const own = (c.name || '').trim();
+  if (own) return { text: own, note: '' };
+  const kept = cityNamesDoc && cityNamesDoc.server === territoryDoc?.server && cityNamesDoc.names ? cityNamesDoc.names[String(c.cityId)] : null;
+  if (typeof kept === 'string' && kept.trim()) return { text: kept.trim(), note: 'POW name' };
+  return { text: 'Unnamed city', note: 'No. ' + c.cityId };
+}
 function citiesTab(x) {
   const t = POWTracker.territory(territoryDoc, x.roster.alliance || {});
   if (!t) return '<section class="panel"><h3>No city report yet</h3><p>Alliance cities appear after the next daily read.</p></section>';
-  return `<section class="panel"><h3>Reported alliance cities</h3><p>${t.cities.length} cities · read ${esc(when(t.at))}</p><ul class="city-list">${t.cities.map(c => `<li>${esc(c.name || 'City ' + c.cityId)}</li>`).join('') || '<li>None reported.</li>'}</ul></section>`;
+  const ours = t.cities.slice().sort((a, b) => a.cityId - b.cityId);
+  const holders = {};
+  territoryDoc.cities.forEach(c => { if (!c.allianceId) return; const h = holders[c.allianceId] || (holders[c.allianceId] = { tag: c.tag || '', name: c.allianceName || '', n: 0 }); h.n++; });
+  const board = Object.entries(holders).sort((a, b) => b[1].n - a[1].n || a[1].tag.localeCompare(b[1].tag));
+  const rank = board.findIndex(([k]) => k === x.roster.alliance.id) + 1;
+  return `<section class="panel"><h3>${esc(x.a.label)} holds ${ours.length} ${ours.length === 1 ? 'city' : 'cities'}</h3><p>${rank ? `#${rank} of ${board.length} alliances holding cities on server ${esc(territoryDoc.server)} · ` : ''}read ${esc(when(t.at))}</p><ul class="city-list">${ours.map(c => { const n = cityName(c); return `<li><span dir="auto">${esc(n.text)}</span>${n.note ? `<small>${esc(n.note)}</small>` : ''}</li>`; }).join('') || '<li>None reported.</li>'}</ul></section>`
+    + `<section class="panel"><h3>City holders on server ${esc(territoryDoc.server)}</h3><p>${territoryDoc.cities.length} cities held in the latest read.</p><ol class="board">${board.slice(0, 15).map(([k, h], i) => `<li class="${k === x.roster.alliance.id ? 'this' : ''}"><div><span class="rank">#${i + 1}</span><span class="who-name" dir="auto">${esc(h.name || h.tag)}<small>${esc(h.tag)}</small></span><b>${h.n} ${h.n === 1 ? 'city' : 'cities'}</b></div></li>`).join('')}</ol></section>`;
 }
 function members() {
   const x = cur();
@@ -243,13 +264,25 @@ function communityContent() {
     if (!media) return unavailable('Videos and music');
     if (state.community === 'music') { const tracks = (media.music || []).flatMap(c => (c.tracks || []).map(t => ({ ...t, creator: c.creator }))); if (tracks.length) return tracks.map(t => `<article class="panel"><h3>${esc(t.title)}</h3><p>${esc(t.creator)}</p><audio controls preload="none" src="${esc(t.src)}"></audio></article>`).join(''); }
     if (state.community === 'videos') {
-      const vs = (media.videos || []).flatMap(c => (c.items || []).map(v => ({ ...v, creator: c.creator, member: c.member }))).sort((a, b) => String(b.published || '').localeCompare(String(a.published || '')));
-      if (vs.length) return `<div class="community-grid">${vs.map(v => { const p = allPeople().find(p => p.slug === v.member); return `<article class="video"><div class="video-cover">${p ? badge(p) : ''}<span class="playmark" aria-hidden="true">▷</span></div><div class="video-text"><h3 dir="auto">${esc(v.title)}</h3><p>${esc(v.creator)}${v.published ? ' · ' + esc(v.published) : ''}</p><a class="link-button" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.youtubeId)}" target="_blank" rel="noopener">Watch on YouTube ↗</a></div></article>`; }).join('')}</div>`;
+      const all = (media.videos || []).flatMap(c => (c.items || []).map(v => ({ ...v, creator: c.creator, member: c.member }))).sort((a, b) => String(b.published || '').localeCompare(String(a.published || '')));
+      const creators = [...new Set(all.map(v => v.creator))];
+      if (!creators.includes(state.creator)) state.creator = '';
+      const vs = state.creator ? all.filter(v => v.creator === state.creator) : all;
+      const chips = creators.length > 1 ? `<div class="chips" role="group" aria-label="Filter videos by creator">${[['', 'Everyone (' + all.length + ')'], ...creators.map(c => [c, c + ' (' + all.filter(v => v.creator === c).length + ')'])].map(([k, t]) => `<button class="chip" data-creator="${esc(k)}" aria-pressed="${state.creator === k}">${esc(t)}</button>`).join('')}</div>` : '';
+      if (vs.length) return chips + `<div class="community-grid">${vs.map(v => { const p = allPeople().find(p => p.slug === v.member); const cover = COVERS.has(v.youtubeId) ? `<img class="video-thumb" src="./thumbs/videos/${encodeURIComponent(v.youtubeId)}.jpg" alt="" loading="lazy" decoding="async">` : (p ? badge(p) : ''); return `<article class="video${COVERS.has(v.youtubeId) ? ' with-thumb' : ''}"><a class="video-cover${COVERS.has(v.youtubeId) ? ' has-thumb' : ''}" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.youtubeId)}" target="_blank" rel="noopener" aria-label="Watch ${esc(v.title)} on YouTube">${cover}<span class="playmark" aria-hidden="true">▷</span>${v.duration ? `<span class="duration">${Math.floor(v.duration / 60)}:${String(v.duration % 60).padStart(2, '0')}</span>` : ''}</a><div class="video-text"><h3 dir="auto">${esc(v.title)}</h3><p>${esc(v.creator)}${v.published ? ' · ' + esc(v.published) : ''}</p><a class="link-button" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.youtubeId)}" target="_blank" rel="noopener">Watch on YouTube ↗</a></div></article>`; }).join('')}</div>`;
     }
   }
   return `<div class="panel empty"><strong>${state.community === 'music' ? 'The POW soundtrack.' : 'Made by our members.'}</strong>${state.community === 'music' ? 'No published music tracks yet.' : state.community === 'videos' ? 'No videos yet.' : 'No approved fan art yet.'}<p>Share something with the alliance.</p>${btn('Submit your work →', 'submit', '', 'btn primary')}</div>`;
 }
-function community() { return head('Beyond the battlefield', 'This is our community.', 'Videos, music and art from the people behind POW.') + `<div class="row spread"><div class="segmented">${[['videos', 'Videos'], ['music', 'Music'], ['fanart', 'Fan art']].map(([k, t]) => `<button data-community="${k}" aria-pressed="${state.community === k}">${t}</button>`).join('')}</div>${btn('Submit +', 'submit', '', 'btn quiet')}</div><div class="notice">Member-created. Owner-reviewed. Shared with the alliance.</div><div id="communityResults">${communityContent()}</div>`; }
+// Community sections with something in them. Videos always shows (with its own empty or error panel);
+// Music and Fan art appear once there is something to play or see, or when their file failed to load.
+function communityTabs() {
+  const tabs = [['videos', 'Videos']];
+  if (!media || (media.music || []).some(c => (c.tracks || []).length)) tabs.push(['music', 'Music']);
+  if (!fanart || (fanart.art || []).length) tabs.push(['fanart', 'Fan art']);
+  return tabs;
+}
+function community() { return head('Beyond the battlefield', 'This is our community.', 'Videos, music and art from the people behind POW.') + `<div class="row spread"><div class="segmented">${communityTabs().map(([k, t]) => `<button data-community="${k}" aria-pressed="${state.community === k}">${t}</button>`).join('')}</div>${btn('Submit +', 'submit', '', 'btn quiet')}</div><div class="notice">Member-created. Owner-reviewed. Shared with the alliance.</div><div id="communityResults">${communityContent()}</div>`; }
 
 function render() {
   if (state.view === 'planner') { page.innerHTML = '<div id="powPlanner"></div>'; window.POWPlanner.mount(document.getElementById('powPlanner')); document.title = title(); return; }
@@ -318,7 +351,7 @@ function artdetail(k, t, mode) {
   const p = person(k);
   if (!p || !p[t]) return false;
   const other = t === 'ch' ? 'bd' : 'ch';
-  openDialog({ kind: 'art', key: id(p), t }, t === 'ch' ? 'CHARACTER ORIGINAL' : 'BADGE ORIGINAL', `${image(p[t], p.name + ' artwork', 'full-art', false)}<h2>${esc(p.name)}</h2><p class="small muted">${p.status === 'current' ? 'Current ' + esc((CTX[p.ctx] || M).a.label) + ' member' : 'Preserved artwork'} · original artwork</p><div class="row">${p.uid ? btn('Member details', 'member', id(p), 'btn primary') : ''}${p[other] ? btn('See ' + (t === 'ch' ? 'badge' : 'character'), 'artdetail', id(p) + '|' + other, 'btn') : ''}<a class="btn quiet" href="${esc(asset(p[t]))}" target="_blank" rel="noopener">Full size ↗</a></div>`, mode);
+  openDialog({ kind: 'art', key: id(p), t }, t === 'ch' ? 'CHARACTER ORIGINAL' : 'BADGE ORIGINAL', `${image(p[t], p.name + ' artwork', 'full-art', false, true)}<h2>${esc(p.name)}</h2><p class="small muted">${p.status === 'current' ? 'Current ' + esc((CTX[p.ctx] || M).a.label) + ' member' : 'Preserved artwork'} · original artwork</p><div class="row">${p.uid ? btn('Member details', 'member', id(p), 'btn primary') : ''}${p[other] ? btn('See ' + (t === 'ch' ? 'badge' : 'character'), 'artdetail', id(p) + '|' + other, 'btn') : ''}<a class="btn quiet" href="${esc(asset(p[t]))}" target="_blank" rel="noopener">Full size ↗</a></div>`, mode);
   return true;
 }
 // Warbook reader: swipe or use the arrow keys to turn pages; Full size opens the page image to zoom in.
@@ -342,7 +375,7 @@ function applyRoute(r, first) {
   const alliance = CTX[r.alliance] ? r.alliance : MAIN.key;
   const pageChanged = first || r.view !== state.view || (r.view === 'members' && (alliance !== state.alliance || r.tab !== state.tab)) || (r.view === 'community' && r.community !== state.community);
   if (alliance !== state.alliance) { state.query = ''; state.role = 'all'; }
-  Object.assign(state, { view: r.view, alliance, tab: r.tab, community: r.community });
+  Object.assign(state, { view: r.view, alliance, tab: r.tab, community: communityTabs().some(([k]) => k === r.community) ? r.community : 'videos' });
   if (first) { state.art = r.art; if (r.filter) state.filter = r.filter; }
   if (pageChanged) { AllianceSubmit.hide(); page.hidden = false; nav(); render(); }
   const want = Route.dialogOf(r);
@@ -378,7 +411,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') { e.preventDefault(); guide(open.season, open.i - 1); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-submit],button[data-retry]');
+  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-creator],button[data-submit],button[data-retry]');
   if (!b) return;
   const a = b.dataset;
   if (a.retry !== undefined) location.reload();
@@ -401,6 +434,7 @@ document.addEventListener('click', e => {
   else if (a.step) { const n = artList().length; state.showIndex = (state.showIndex + Number(a.step) + n) % n; document.getElementById('artResults').innerHTML = artResults(); }
   else if (a.guide !== undefined) { const [s, i] = a.guide.split('|'); guide(s, Number(i)); }
   else if (a.community) go('community', { community: a.community });
+  else if (a.creator !== undefined) { state.creator = a.creator; document.getElementById('communityResults').innerHTML = communityContent(); }
   else if (a.submit !== undefined) submit();
 });
 document.addEventListener('input', e => {
