@@ -28,20 +28,20 @@
 .gf-codes p.small{margin:10px 0 0}
 .gf-slot{scroll-margin-top:calc(var(--topbar-h) + 12px)}
 /* HQ: the rose and the newest code, side by side at the top of the page. */
-.cg-live{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.cg-live:empty{min-height:150px}
-.gf-live{display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px;border-radius:14px;border:1px solid #405134;background:#121a14}
-.gf-live p{margin:4px 0 0;font-size:14px;color:#c6d0dc;line-height:1.4}
-.gf-live small{font-size:12px;color:#a9b3a6;line-height:1.35}
-.gf-live-label{font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#b3dc83}
+.cg-live{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cg-live:empty{min-height:110px}
+.gf-live{display:flex;flex-direction:column;gap:3px;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid #405134;background:#121a14}
+.gf-live p{margin:2px 0 0;font-size:13px;color:#c6d0dc;line-height:1.35}
+.gf-live small{font-size:11px;color:#a9b3a6;line-height:1.3}
+.gf-live-label{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#b3dc83}
 .gf-live-rose{border-color:#6b5a2a;background:#161511}
 .gf-live-rose .gf-live-label{color:#e9c46a}
 .gf-live-rose small{color:#c9bc9c}
 .gf-live-num{display:flex;align-items:baseline;gap:8px;margin:2px 0}
-.gf-live-num strong{font-size:40px;line-height:1;font-weight:800;color:#ffd166;font-variant-numeric:tabular-nums}
-.gf-live-num b{font-size:15px;color:#ffd166}
+.gf-live-num strong{font-size:28px;line-height:1;font-weight:800;color:#ffd166;font-variant-numeric:tabular-nums}
+.gf-live-num b{font-size:14px;color:#ffd166}
 .gf-old .gf-live-num strong,.gf-old .gf-live-num b{color:#c9b58a}
-.gf-live-box{display:block;margin:4px 0;padding:8px 10px;border:1px dashed #6c8a52;border-radius:8px;font-size:17px;text-align:center}
+.gf-live-box{display:block;margin:2px 0;padding:6px 8px;border:1px dashed #6c8a52;border-radius:8px;font-size:15px;text-align:center}
 .gf-live-copy{width:100%}
 .gf-live-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;margin-top:2px}
 .gf-live-links a,.gf-live-more{display:inline-flex;align-items:center;min-height:44px;padding:0;background:none;color:#b5e57a;font-size:13px;font-weight:600}
@@ -50,6 +50,6 @@
   .gf-grid{grid-template-columns:1fr}
   .gf-num{font-size:52px}
   .cg-live{gap:10px}
-  .gf-live{padding:12px}
+  .gf-live{padding:10px}
 }
 }

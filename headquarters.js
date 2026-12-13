@@ -428,18 +428,29 @@ function fillCanyon() {
     });
 }
 // The HQ page for the linked player: their card, their Canyon spot, their planner goal and their place in
-// the alliance. Unlinked, only whether they hid the line that offers to link.
+// the alliance. Unlinked, the box to link (or that they hid it).
 const LINK_HIDDEN = 'pow713.home.linkHidden';
 function homeMe() {
-  const me = Me && Me.get();
-  if (!me) { let linkHidden = false; try { linkHidden = !!localStorage.getItem(LINK_HIDDEN); } catch (_) { /* storage blocked: show the line */ } return { linkHidden }; }
+  if (!Me || !MeView) return { linkHidden: true };   // My Player didn't load: nothing to link with
+  const me = Me.get();
+  if (!me) {
+    let linkHidden = false; try { linkHidden = !!localStorage.getItem(LINK_HIDDEN); } catch (_) { /* storage blocked: show the box */ }
+    if (linkHidden) return { linkHidden };
+    // The box to link, in the banner's place: the same search and confirm as My Player, kept in the same state.
+    const all = meLists(), p = state.mePick && all.find(x => x.key === state.mePick.key && x.uid === state.mePick.uid);
+    return { link: { query: state.meQuery, hits: MeView.hitsHtml({ query: state.meQuery, hits: Me.search(all, state.meQuery) }),
+      pick: p ? { uid: p.uid, name: p.name, label: p.label, rank: p.rank, hq: p.hq, power: num(p.power) } : null } };
+  }
   const found = Me.locate(me, meLists());
   if (!found) return { me: { uid: me.uid, name: me.name, missing: true } };
   const x = CTX[found.key], st = Me.standing(found.uid, x.roster.members || [], x.growth.days);
   let plan = null;
   try { const saved = localStorage.getItem('pow713.planner.v1'); plan = saved && window.POWPlannerCore ? window.POWPlannerCore.planSummary(JSON.parse(saved)) : null; } catch (_) { plan = null; }
-  return { copied: state.meCopied, plan, meCanyon: meCanyonFresh(me.uid) ? meCanyon.data : null,
+  // The picture behind their name on HQ: their character art, else their badge (small copies, as lists use).
+  const p = person(found.uid), art = p && (p.ch ? ['ch', p.ch] : p.bd ? ['bd', p.bd] : null);
+  return { plan, meCanyon: meCanyonFresh(me.uid) ? meCanyon.data : null,
     me: { uid: me.uid, name: found.name, label: x.a.label, rank: found.rank, hq: found.hq, power: num(found.power),
+      pic: art ? { kind: art[0], src: asset(small(art[1])) } : null,
       change: Number.isFinite(st.change) ? { text: `${signed(st.change)} since ${day(st.since)}`, up: st.change > 0, down: st.change < 0 } : null,
       place: st.place, of: st.of } };
 }
@@ -475,7 +486,11 @@ window.addEventListener('pow:me', () => {
 });
 function meAct(b) {
   const a = b.dataset.me;
-  if (a === 'pick') { const [key, uid] = (b.dataset.pick || '').split('|'); state.mePick = { key, uid }; render(); window.scrollTo(0, 0); }
+  if (a === 'pick') {
+    const [key, uid] = (b.dataset.pick || '').split('|'); state.mePick = { key, uid }; render();
+    // My Player is the confirm page, so start at its top; on HQ the box stays where it is, ready to confirm.
+    if (state.view === 'me') window.scrollTo(0, 0); else { const c = page.querySelector('[data-me="confirm"]'); if (c) c.focus({ preventScroll: true }); }
+  }
   else if (a === 'confirm') {
     const p = state.mePick && meLists().find(x => x.key === state.mePick.key && x.uid === state.mePick.uid);
     if (p) Me.set({ uid: p.uid, alliance: p.key, name: p.name });
@@ -483,8 +498,8 @@ function meAct(b) {
   else if (a === 'cancel') { if (state.mePick) state.mePick = null; else state.meChanging = false; render(); }
   else if (a === 'change') { state.meChanging = true; state.mePick = null; state.meQuery = ''; render(); window.scrollTo(0, 0); }
   else if (a === 'unlink') Me.unlink();
-  // Hiding the HQ line that offers to link: kept on this device, and linking later makes it moot.
-  else if (a === 'hidehome') { try { localStorage.setItem(LINK_HIDDEN, String(Date.now())); } catch (_) { /* can't keep it: hide for now */ } render(); if (state.view === 'hq') { const l = page.querySelector('.cg-linkme'); if (l) l.remove(); } }
+  // Hiding the HQ box that offers to link: kept on this device, and linking later makes it moot.
+  else if (a === 'hidehome') { try { localStorage.setItem(LINK_HIDDEN, String(Date.now())); } catch (_) { /* can't keep it: hide for now */ } state.meQuery = ''; state.mePick = null; render(); if (state.view === 'hq') { const l = page.querySelector('.cg-link'); if (l) l.remove(); } }
   else if (a === 'copy') {
     const me = Me.get(); if (!me) return;
     const done = () => { state.meCopied = true; render(); };
