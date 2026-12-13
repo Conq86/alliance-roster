@@ -1,4 +1,4 @@
-# Reads new gift codes and the weekly Lucky Rose from POW's Discord (tools/discord_feed.js) and saves them
+# Reads new gift codes and the weekly Lucky Rose from Discord (tools/discord_feed.js) and saves them
 # to data/gifts/. Runs every 20 minutes once the channel IDs are set as repository variables; until then
 # it is skipped. Commits only when something changed.
 name: Discord gift codes and Lucky Rose
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Read POW's Discord
+      - name: Read Discord
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           DISCORD_CODES_CHANNEL_ID: ${{ vars.DISCORD_CODES_CHANNEL_ID }}

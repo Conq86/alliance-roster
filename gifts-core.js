@@ -2,10 +2,10 @@
   'use strict';
   // Gift codes and the weekly Lucky Rose, as pure functions so tests can check them.
   //
-  // Both come from POW's own Discord server, read by tools/discord_feed.js:
-  //   - gift codes: the official Last Z #all-gift-codes channel, followed into a POW channel, so each new
-  //     official post is copied into our server by Discord itself;
-  //   - the Lucky Rose: the weekly post in POW's #lucky-roses channel, like
+  // Both are read from Discord by tools/discord_feed.js:
+  //   - gift codes: the official Last Z #all-gift-codes channel, followed (Discord's Follow button) into
+  //     a channel in the site owner's server, so each new official post is copied there by Discord itself;
+  //   - the Lucky Rose: the weekly post in POW's #lucky-roses channel, followed the same way, like
   //       [Rose Buff for Game Time (GT) 7 Dec- 13 Dec]
   //       Lucky Number ~ 4 Yellow Roses
   //       Allied Help Duration ~ +120 seconds
@@ -20,13 +20,22 @@
     'SATURDAY', 'SUNDAY', 'HTTPS', 'HTTP', 'LASTZ', 'LAST', 'EXCLUSIVE', 'SPECIAL', 'BONUS', 'EVENT', 'REWARD', 'REWARDS', 'EXPIRED', 'VALID'];
 
   // The text of a Discord message: its own words, then any embed's title, description and fields.
+  // A message's words: its text and embeds, plus those of any post it forwards. Discord's Forward
+  // button (long-press a post → Forward) sends a copy whose words sit in message_snapshots, so a
+  // forwarded Lucky Rose post reads the same as one posted straight into the channel.
   function messageText(m) {
-    var parts = [typeof m.content === 'string' ? m.content : ''];
-    (Array.isArray(m.embeds) ? m.embeds : []).forEach(function (e) {
-      if (!e) return;
-      ['title', 'description'].forEach(function (k) { if (typeof e[k] === 'string') parts.push(e[k]); });
-      (Array.isArray(e.fields) ? e.fields : []).forEach(function (f) { if (f) parts.push((f.name || '') + ': ' + (f.value || '')); });
-    });
+    var parts = [];
+    function add(x) {
+      if (!x) return;
+      if (typeof x.content === 'string') parts.push(x.content);
+      (Array.isArray(x.embeds) ? x.embeds : []).forEach(function (e) {
+        if (!e) return;
+        ['title', 'description'].forEach(function (k) { if (typeof e[k] === 'string') parts.push(e[k]); });
+        (Array.isArray(e.fields) ? e.fields : []).forEach(function (f) { if (f) parts.push((f.name || '') + ': ' + (f.value || '')); });
+      });
+    }
+    add(m);
+    (Array.isArray(m.message_snapshots) ? m.message_snapshots : []).forEach(function (s) { add(s && s.message); });
     return parts.join('\n');
   }
   // True when a message has something to read. Discord sends bots empty messages unless the bot's

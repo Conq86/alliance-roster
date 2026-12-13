@@ -81,3 +81,12 @@ test('a message with no words is spotted (the bot lacks Message Content Intent)'
   assert.equal(G.hasText({ content: '', embeds: [] }), false);
   assert.equal(G.hasText({ content: '', embeds: [{ description: 'Code: X1234' }] }), true);
 });
+
+test('a forwarded #lucky-roses post reads like the original', () => {
+  const fwd = { id: 'f1', timestamp: '2026-12-07T03:00:00Z', content: '', message_reference: { type: 1 },
+    message_snapshots: [{ message: { content: '[Rose Buff for Game Time (GT) 7 Dec- 13 Dec]\nLucky Number ~ 4 Yellow Roses\nAllied Help Duration ~ +120 seconds\nDuration ~ 24 hours', embeds: [] } }] };
+  assert.equal(G.hasText(fwd), true);
+  const r = G.parseRose(fwd);
+  assert.deepEqual([r.from, r.to, r.number, r.rose, r.duration], ['2026-12-07', '2026-12-13', 4, 'Yellow', '24 hours']);
+  assert.equal(G.parseCodes(fwd).length, 0);
+});

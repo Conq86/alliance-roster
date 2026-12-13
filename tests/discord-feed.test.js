@@ -44,6 +44,18 @@ test('only the channels that are set are read', async () => {
   assert.equal(fs.existsSync(f.codes), false);
 });
 
+test('one channel can carry both feeds, and it is read once', async () => {
+  const f = files(), ONE = '333333333333333333';
+  const posts = [{ id: '9', timestamp: '2026-12-07T15:00:00Z', content: 'Limited Gift Code 👉 **MORERSS**' },
+    { id: '8', timestamp: '2026-12-07T02:21:00Z', content: '[Rose Buff for Game Time (GT) 7 Dec- 13 Dec]\nLucky Number ~ 4 Yellow Roses\nAllied Help Duration ~ +120 seconds\nDuration ~ 24 hours' }];
+  const d = discord({ [ONE]: [reply(200, posts)] });
+  const e = { DISCORD_BOT_TOKEN: 't', DISCORD_CODES_CHANNEL_ID: ONE, DISCORD_ROSES_CHANNEL_ID: ONE };
+  assert.deepEqual(await run({ env: e, fetchFn: d.fetchFn, now, files: f }), ['codes', 'roses']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(f.codes, 'utf8')).codes.map(c => c.code), ['MORERSS']);
+  assert.equal(JSON.parse(fs.readFileSync(f.roses, 'utf8')).weeks[0].number, 4);
+  assert.equal(d.calls.length, 1);
+});
+
 test('a busy Discord (429) is waited out', async () => {
   const f = files(), waits = [];
   const d = discord({ [CODES]: [reply(429, { retry_after: 1.5 }), reply(200, [])], [ROSES]: [reply(200, [])] });
@@ -70,4 +82,12 @@ test('setup mistakes stop the run with a message that says what to fix, and leav
 test('a bot without Message Content Intent is told how to switch it on', async () => {
   const d = discord({ [CODES]: [reply(200, [{ id: '1', timestamp: '2026-12-07T00:00:00Z', content: '', embeds: [] }])] });
   await assert.rejects(run({ env, fetchFn: d.fetchFn, now, files: files() }), /Message Content Intent/);
+});
+
+test('a shared channel is read as deep as the roses need', async () => {
+  const ONE = '333333333333333333';
+  const full = Array.from({ length: 100 }, (_, i) => ({ id: String(1000 - i), timestamp: '2026-12-07T15:00:00Z', content: 'chat ' + i }));
+  const d = discord({ [ONE]: [reply(200, full), reply(200, [])] });
+  await run({ env: { DISCORD_BOT_TOKEN: 't', DISCORD_CODES_CHANNEL_ID: ONE, DISCORD_ROSES_CHANNEL_ID: ONE }, fetchFn: d.fetchFn, now, files: files() });
+  assert.deepEqual(d.calls.map(c => c.url.replace(/^.*messages/, '')), ['?limit=100', '?limit=100&before=901']);
 });

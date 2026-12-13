@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-// Reads new gift codes and the weekly Lucky Rose from POW's own Discord server and saves them for the
-// site in data/gifts/codes.json and data/gifts/roses.json. Run by .github/workflows/discord-feed.yml.
+// Reads new gift codes and the weekly Lucky Rose from Discord and saves them for the site in
+// data/gifts/codes.json and data/gifts/roses.json. Run by .github/workflows/discord-feed.yml.
 //
-// It only reads two channels in POW's server, with POW's own bot:
-//   DISCORD_CODES_CHANNEL_ID  the POW channel that follows the official #all-gift-codes channel
-//   DISCORD_ROSES_CHANNEL_ID  POW's #lucky-roses channel
+// The bot lives in a server the site owner runs. Discord's Follow button copies posts from an
+// announcement channel (the official #all-gift-codes, and POW's #lucky-roses when it is one) into a
+// channel there, so the bot never has to join anyone else's server. It only reads:
+//   DISCORD_CODES_CHANNEL_ID  the channel that follows the official #all-gift-codes channel
+//   DISCORD_ROSES_CHANNEL_ID  the channel with the weekly Lucky Rose posts
 //   DISCORD_BOT_TOKEN         the bot's token (a GitHub secret, never in the repo)
-// Either channel can be left out. A run that can't read a channel it was given fails with a message
-// saying why, and leaves the saved files as they were.
+// Both can be the same channel; it is then read once. Either can be left out. A run that can't read a
+// channel it was given fails with a message saying why, and leaves the saved files as they were.
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const G = require('../gifts-core.js');
@@ -23,8 +25,8 @@ class FeedError extends Error {}
 // What a Discord error means for whoever set the bot up.
 function explain(status, which) {
   if (status === 401) return 'Discord refused the bot token. Make a new token in the Discord developer site (Bot → Reset Token) and save it as the DISCORD_BOT_TOKEN secret.';
-  if (status === 403) return `The bot can't read the ${which} channel. In POW's Discord, give the bot's role View Channel and Read Message History on that channel.`;
-  if (status === 404) return `Discord has no ${which} channel with that ID, or the bot isn't in POW's server. Check the channel ID (right-click the channel → Copy Channel ID) and that the bot was added to the server.`;
+  if (status === 403) return `The bot can't read the ${which} channel. In your Discord server, give the bot's role View Channel and Read Message History on that channel.`;
+  if (status === 404) return `Discord has no ${which} channel with that ID, or the bot isn't in the server that has it. Check the channel ID (right-click the channel → Copy Channel ID) and that the bot was added to the server.`;
   return `Discord answered ${status} for the ${which} channel.`;
 }
 
@@ -76,17 +78,25 @@ async function run({ env = process.env, fetchFn = fetch, now = Date.now(), wait 
   for (const [k, id] of Object.entries(channels)) if (id && !SNOWFLAKE.test(id)) throw new FeedError(`DISCORD_${k.toUpperCase()}_CHANNEL_ID should be the channel's number, like 1234567890123456789.`);
 
   const changed = [];
+  // One channel can carry both feeds; read it once, as deep as the deeper feed needs.
+  const read = {};
+  const messagesFor = (k, which) => {
+    const id = channels[k];
+    const pages = Math.max(...Object.keys(channels).filter(o => channels[o] === id).map(o => PAGES[o]));
+    if (!read[id]) read[id] = getMessages(fetchFn, token, id, which, pages, wait);
+    return read[id];
+  };
   if (channels.codes) {
-    const messages = await getMessages(fetchFn, token, channels.codes, 'gift codes', PAGES.codes, wait);
+    const messages = await messagesFor('codes', channels.roses === channels.codes ? 'gift codes and lucky roses' : 'gift codes');
     const saved = readJson(files.codes, { schema: 1, codes: [] });
     const codes = G.mergeCodes(saved.codes, messages, now);
-    if (writeJson(files.codes, { schema: 1, source: 'POW Discord, following the official Last Z gift code channel', codes })) changed.push('codes');
+    if (writeJson(files.codes, { schema: 1, source: 'Discord, following the official Last Z gift code channel', codes })) changed.push('codes');
   }
   if (channels.roses) {
-    const messages = await getMessages(fetchFn, token, channels.roses, 'lucky roses', PAGES.roses, wait);
+    const messages = await messagesFor('roses', 'lucky roses');
     const saved = readJson(files.roses, { schema: 1, weeks: [] });
     const weeks = G.mergeRoses(saved.weeks, messages);
-    if (writeJson(files.roses, { schema: 1, source: 'POW Discord #lucky-roses', weeks })) changed.push('roses');
+    if (writeJson(files.roses, { schema: 1, source: "POW's #lucky-roses posts", weeks })) changed.push('roses');
   }
   return changed;
 }
