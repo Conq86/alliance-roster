@@ -11,7 +11,8 @@
   //   &art=<slug>&type=ch|bd                         a character or badge on top of it
   //   &season=s3&page=12                             a warbook page (1-based) on top of it
   //   ?view=canyon&team=2&edit=1                     Canyon Clash: a team's plan, or its editor
-  var VIEWS = ['hq', 'members', 'artwork', 'resources', 'community', 'planner', 'events', 'canyon'];
+  //   ?view=me                                       My Player: the member this device is linked to
+  var VIEWS = ['hq', 'me', 'members', 'artwork', 'resources', 'community', 'planner', 'events', 'canyon'];
   var TABS = ['roster', 'rankings', 'growth', 'history', 'cities'];
   var BOARDS = ['power', 'kills', 'hq', 'hero-power', 'strongest-hero', 'alliance-power', 'alliance-kills'];
   var COMMUNITY = ['videos', 'music', 'fanart'];
@@ -19,7 +20,7 @@
   var ALIASES = { characters: 'artwork', badges: 'artwork', guides: 'resources', tools: 'resources',
                   media: 'community', fanart: 'community', submit: 'community',
                   calendar: 'events', duel: 'events', schedule: 'events',
-                  'canyon-clash': 'canyon', canyonclash: 'canyon' };
+                  'canyon-clash': 'canyon', canyonclash: 'canyon', myplayer: 'me', 'my-player': 'me' };
   var UID = /^\d{1,24}$/, SLUG = /^[a-z0-9_-]{1,60}$/, KEY = /^[a-z0-9][a-z0-9_-]{0,30}$/;
 
   function pick(value, list) { return list.indexOf(value) >= 0 ? value : null; }
