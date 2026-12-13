@@ -85,19 +85,22 @@
       const src = { live: plan.updatedAt ? `Saved ${when(plan.updatedAt)}${plan.updatedBy ? ' by ' + plan.updatedBy : ''}.` : 'Saved plan.',
         seed: plan.updatedAt ? `Posted ${when(plan.updatedAt)}${plan.updatedBy ? ' by ' + plan.updatedBy : ''}.` : '',
         device: `The plan service didn't answer, so this is the copy this device saved${plan.updatedAt ? ' on ' + when(plan.updatedAt) : ''}. It may be out of date.`,
-        offline: `The plan service didn't answer. This is the starting plan, which may be out of date.` }[source];
-      let html = `<div class="eyebrow">Canyon Clash · Team ${team}</div><h1 class="heading">${empty ? 'No plan posted yet.' : 'This week’s plan.'}</h1>`
+        offline: empty ? `The plan service didn't answer, so Team ${team}'s saved plan couldn't be loaded. Try again in a minute.`
+          : `The plan service didn't answer. This is the starting plan, which may be out of date.` }[source];
+      // Offline with nothing to show, we can't tell whether a plan was posted, so don't say there is none.
+      const missing = empty && source === 'offline';
+      let html = `<div class="eyebrow">Canyon Clash · Team ${team}</div><h1 class="heading">${missing ? 'Couldn’t load the plan.' : empty ? 'No plan posted yet.' : 'This week’s plan.'}</h1>`
         + `<p class="subhead">${empty ? 'The team leader posts the plan here each week.' : source === 'live' || source === 'seed' ? esc(src) : 'Find your name, then check your phase on the map.'}</p>`
         + `<div class="row spread cc-top"><div class="segmented" role="group" aria-label="Team">${Core.TEAMS.map(t => `<button data-cc-team="${t}" aria-pressed="${t === team}">Team ${t}</button>`).join('')}</div><button class="btn quiet" data-cc-edit>Edit plan</button></div>`;
       if (source === 'device' || source === 'offline') html += `<div class="notice cc-stale" role="status">${esc(src)}</div>`;
-      if (empty) { el.innerHTML = html + `<section class="panel empty"><strong>Nothing here yet.</strong>Team ${team}'s leader can post this week's plan with Edit plan.</section>`; return; }
+      if (empty) { el.innerHTML = html + (missing ? '' : `<section class="panel empty"><strong>Nothing here yet.</strong>Team ${team}'s leader can post this week's plan with Edit plan.</section>`); return; }
       html += `<form class="cc-find panel" data-cc-find><label for="ccName">Find your name</label><div class="row"><input id="ccName" type="search" autocomplete="nickname" placeholder="Your game name" value="${esc(name)}"><button class="btn primary">Find</button></div>`
         + (name ? `<p role="status">${found.length ? found.map(f => `Phase ${f.phase + 1}: <b>${esc(placeName(f.place))}</b>${f.note ? ' (' + esc(f.note) + ')' : ''}`).join(' · ') : `${esc(name)} isn't named in this plan. Follow your squad's orders.`}</p>` : '<p>Your name is remembered on this device.</p>') + '</form>';
       html += `<div class="cc-phases" role="tablist" aria-label="Phases">${plan.phases.map((ph, i) => `<button role="tab" data-cc-phase="${i}" aria-selected="${i === phase}"><small>${i + 1} / ${plan.phases.length}${ph.label ? ' · ' + esc(ph.label) : ''}</small>${esc(ph.title)}</button>`).join('')}</div>`;
       html += `<section class="cc-phase" role="tabpanel"><div class="eyebrow">${esc(p.label || 'Phase ' + (phase + 1))}</div><h2>${esc(p.title)}</h2>${mapHtml(b, Core.pins(p, name), p.title)}`
         + (p.orders.length ? `<ul class="cc-orders">${p.orders.map(o => `<li><i class="sq sq-${o.squad}" aria-label="${SQUAD_NAMES[o.squad]}">${o.squad}</i><span><b>${esc(o.text || o.places.map(placeName).join(' and '))}</b>${o.text && o.places.length ? `<small>${esc(o.places.map(placeName).join(' and '))}</small>` : ''}</span></li>`).join('')}</ul>` : '')
-        + (p.timers.length ? `<ul class="cc-timers">${p.timers.map(t => `<li><span class="at">${esc(t.at)}</span><span><b>${esc(t.title)}</b>${t.note ? `<small>${esc(t.note)}</small>` : ''}</span><span class="who">${t.squads.map(s => `<i class="sq sq-${s}">${s}</i>`).join('')}</span></li>`).join('')}</ul>` : '')
-        + (p.assign.length ? `<h3>Who goes where</h3><ul class="cc-assign">${p.assign.map(a => `<li><b>${esc(placeName(a.place))}</b>${a.note ? `<small>${esc(a.note)}</small>` : ''}<span class="names">${a.names.map(n => `<span class="${Core.key(n) === Core.key(name) ? 'you' : ''}">${esc(n)}</span>`).join('')}</span></li>`).join('')}</ul>` : '')
+        + (p.timers.length ? `<ul class="cc-timers">${p.timers.map(t => `<li><span class="cc-at">${esc(t.at)}</span><span class="cc-what"><b>${esc(t.title)}</b>${t.note ? `<small>${esc(t.note)}</small>` : ''}</span><span class="cc-who">${t.squads.map(s => `<i class="sq sq-${s}">${s}</i>`).join('')}</span></li>`).join('')}</ul>` : '')
+        + (p.assign.length ? `<h3>Who goes where</h3><ul class="cc-assign">${p.assign.map(a => `<li><b>${esc(placeName(a.place))}</b>${a.note ? `<small>${esc(a.note)}</small>` : ''}<span class="cc-names">${a.names.map(n => `<span class="${Core.key(n) === Core.key(name) ? 'you' : ''}">${esc(n)}</span>`).join('')}</span></li>`).join('')}</ul>` : '')
         + (p.note ? `<p class="cc-note">${esc(p.note)}</p>` : '') + '</section>';
       if (plan.notes.length) html += `<section class="panel cc-notes"><h3>For everyone</h3><ul>${plan.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>`;
       el.innerHTML = html;

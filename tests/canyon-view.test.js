@@ -69,6 +69,21 @@ test('Team 1 with no plan says so and points to the editor', async () => {
   assert.match(t, /Team 1's leader can post this week's plan with Edit plan\./);
 });
 
+test('Team 1 with the service down says the plan could not be loaded, not that none was posted', async () => {
+  const s = setup();
+  await s.K.mount(s.el, { team: 1, onRoute: s.onRoute });
+  const t = text(s.el.innerHTML);
+  assert.match(t, /Couldn’t load the plan\./);
+  assert.match(t, /Team 1&#39;s saved plan couldn&#39;t be loaded\. Try again in a minute\./);
+  assert.doesNotMatch(t, /No plan posted yet|starting plan|Nothing here yet/);
+});
+
+test('a timer row keeps its time, its text and its squads in their own columns', async () => {
+  const s = setup();
+  await s.K.mount(s.el, { team: 2, onRoute: s.onRoute });
+  assert.match(s.el.innerHTML, /<li><span class="cc-at">05:00<\/span><span class="cc-what"><b>First Captain<\/b><small>[^<]+<\/small><\/span><span class="cc-who"><i class="sq sq-B">B<\/i><i class="sq sq-D">D<\/i><\/span><\/li>/);
+});
+
 test('a saved game name is found and its place marked “You” on the map', async () => {
   const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }), stored: { 'pow713.gameName': 'Conq86' } });
   await s.K.mount(s.el, { team: 2, onRoute: s.onRoute });
