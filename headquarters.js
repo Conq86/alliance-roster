@@ -1,7 +1,7 @@
 (async () => {
 'use strict';
-// POW 713 Alliance Headquarters: the five pages (HQ, Members, Artwork, Resources, Community) and
-// the planner. Every page and pop-up has its own address (hq-route.js), so Back steps back through
+// POW 713 Alliance Headquarters: the five pages (HQ, Members, Artwork, Resources, Community), the
+// planner and the Events calendar (events.js). Every page and pop-up has its own address (hq-route.js), so Back steps back through
 // what was opened and links can be shared. Each part loads its own data, so one file failing to
 // load only affects the part of the site that uses it.
 
@@ -69,7 +69,9 @@ const day = v => v ? new Date(v).toLocaleDateString(undefined, { month: 'short',
 const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v));
 
 // ---------- state and the address bar ----------
-const names = { hq: 'Headquarters', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
+const names = { hq: 'Headquarters', events: 'Events', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
+// The phone's bottom bar has room for five; Events is reached from the HQ "Today" panel and the menu.
+const bottomNames = Object.fromEntries(Object.entries(names).filter(([k]) => k !== 'events'));
 const icons = { hq: '⌂', members: '♟', artwork: '◇', resources: '▤', community: '▷' };
 const tabNames = { roster: 'Members', rankings: 'Rankings', growth: 'Growth', history: 'History', cities: 'Cities' };
 const slugOf = a => a.label.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -96,6 +98,7 @@ function title() {
   if (open?.kind === 'page') return 'Warbook page ' + (open.i + 1) + ' | POW 713';
   if (open?.kind === 'compare') { const a = person(open.key), b = person(open.other); if (a && b) return a.name + ' vs ' + b.name + ' | POW 713'; }
   if (state.view === 'planner') return 'POW Planner | POW 713';
+  if (state.view === 'events') return 'Events and server time | POW 713';
   if (state.view === 'members') return (state.alliance !== MAIN.key ? cur().a.label + ' ' : '') + tabNames[state.tab] + ' | POW 713';
   return names[state.view] + ' | POW 713';
 }
@@ -113,7 +116,8 @@ function appInstalled() { return !!(window.POWApp && window.POWApp.installed());
 function nav() {
   for (const el of document.querySelectorAll('nav')) {
     const bottom = el.classList.contains('bottom-nav');
-    el.innerHTML = Object.entries(names).map(([k, n]) => `<button data-go="${k}" ${(state.view === k || (state.view === 'planner' && k === 'resources')) ? 'aria-current="page"' : ''} aria-label="${n}">${bottom ? `<span aria-hidden="true">${icons[k]}</span>${k === 'hq' ? 'HQ' : n}` : n}</button>`).join('')
+    const here = k => state.view === k || (state.view === 'planner' && k === 'resources') || (bottom && state.view === 'events' && k === 'hq');
+    el.innerHTML = Object.entries(bottom ? bottomNames : names).map(([k, n]) => `<button data-go="${k}" ${here(k) ? 'aria-current="page"' : ''} aria-label="${n}">${bottom ? `<span aria-hidden="true">${icons[k]}</span>${k === 'hq' ? 'HQ' : n}` : n}</button>`).join('')
       + (el.classList.contains('mobile-links') && !appInstalled() ? '<button class="menu-app" data-appinstall>Get the app</button>' : '');
   }
   document.getElementById('mobileTitle').textContent = state.view === 'planner' ? 'Planner' : names[state.view];
@@ -136,13 +140,13 @@ function plannerPanel() { return `<section class="planner-launch panel"><div cla
 const book = () => { const s = (guides?.seasons || []).filter(s => s.book?.pages?.length); return s.length ? s[s.length - 1] : null; };
 
 function hq() {
-  if (!M) return unavailable('The member list') + plannerPanel();
+  if (!M) return unavailable('The member list') + '<div id="powToday"></div>' + plannerPanel();
   const C = M.C, P = M.P, live = M.live, alliance = M.roster.alliance || {}, changes = M.roster.changes || {};
   const featured = P.find(p => p.slug === 'conq86' && p.ch) || live.find(p => p.ch);
   const stats = M.published ? `<div class="stats"><div class="stat"><strong>${C.members}</strong><span>POW members</span></div><div class="stat"><strong>${num(alliance.power)}</strong><span>Alliance power</span></div><div class="stat"><strong>${alliance.serverRank ? '#' + esc(alliance.serverRank) : '—'}</strong><span>Alliance · server 713</span></div></div><div class="freshness">${esc(M.freshness)}</div>` : unavailable('The member list');
   const warbook = book();
   return `<section class="hero"><div class="hero-copy"><span class="eyebrow">One alliance. Our people.</span><h1>THIS IS<br>POW.</h1><p>Your alliance, your artwork.<br>Everything in one place.</p>${btn('Meet the alliance ↗', 'go', 'members', 'btn primary')}</div>${featured ? image(featured.ch, featured.name + ' character', 'hero-art', false) + `<span class="hero-caption">${esc(featured.name)} · POW original</span>` : ''}</section>`
-    + stats
+    + stats + '<div id="powToday"></div>'
     + plannerPanel() + appPanel() + sisterCards()
     + `<div class="section-head"><h2>Your next stop</h2></div><div class="hq-grid"><section class="panel"><h3>Find your player</h3><p>Stats, character and badge, connected by player ID.</p><form class="find-form" id="findForm"><input id="hqSearch" type="search" aria-label="Find a POW member" placeholder="Search a member…" autocomplete="off"><button class="btn primary">Find →</button></form><div class="section-head"><h2>Made for our members</h2>${btn('Artwork ↗', 'go', 'artwork', 'link-button')}</div><div class="progress-pair"><div><strong>${C.characters} / ${C.members}</strong><span>Characters completed</span><div class="track"><i style="width:${C.characterPct}%"></i></div></div><div><strong>${C.badges} / ${C.members}</strong><span>Badges completed</span><div class="track"><i style="width:${C.badgePct}%"></i></div></div></div></section>`
     + (warbook ? `<section class="panel"><div class="eyebrow">Field guide · ${esc(warbook.label)}</div><h3>Know the next move.</h3><div class="mini-art">${image(warbook.book.pages[0].thumb, warbook.label + ' warbook cover')}<div><p>${esc(warbook.title || warbook.label)}<br>${warbook.book.pages.length} pages, built for POW.</p>${btn('Open the warbook →', 'go', 'resources', 'btn')}</div></div></section>` : '')
@@ -362,7 +366,10 @@ function community() { return head('Beyond the battlefield', 'This is our commun
 
 function render() {
   if (state.view === 'planner') { page.innerHTML = '<div id="powPlanner"></div>'; window.POWPlanner.mount(document.getElementById('powPlanner')); document.title = title(); return; }
+  if (state.view === 'events') { page.innerHTML = '<div id="powEvents"></div>'; window.POWEvents.mount(document.getElementById('powEvents')); document.title = title(); return; }
   page.innerHTML = ({ hq, members, artwork, resources, community }[state.view])();
+  const today = document.getElementById('powToday');
+  if (today) window.POWEvents.mountToday(today);
   if (state.view === 'resources' && guides) fillSeasons();
   const sortBox = document.getElementById('memberSort'), artBox = document.getElementById('artDisplay');
   if (sortBox) sortBox.value = state.sort;

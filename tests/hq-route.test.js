@@ -8,7 +8,7 @@ const parse = s => R.parse(s, opts), build = r => R.build(r, opts);
 
 test('pages, sub-tabs and pop-ups read back from their own address', () => {
   for (const url of ['?view=hq', '?view=members', '?view=members&alliance=p0wx&tab=rankings', '?view=members&tab=cities',
-    '?view=artwork&type=bd', '?view=community&community=fanart', '?view=planner', '?view=members&player=1601671101000713',
+    '?view=artwork&type=bd', '?view=community&community=fanart', '?view=planner', '?view=events', '?view=members&player=1601671101000713',
     '?view=artwork&art=conq86&type=bd', '?view=resources&season=s3&page=12', '?view=members&tab=rankings&board=alliance-kills',
     '?view=members&alliance=p0wx&tab=growth', '?view=members&tab=history', '?view=members&player=1601671101000713&compare=2030893170000713']) {
     assert.equal(build(parse(url)), url, url);
@@ -31,6 +31,7 @@ test('old addresses and short alliance names open the right page', () => {
   assert.equal(parse('?view=submit').submit, true);
   assert.deepEqual([parse('?view=powx').view, parse('?view=powx').alliance, parse('?view=powx').canonical], ['members', 'p0wx', true]);
   assert.equal(build(parse('?view=powx')), '?view=members&alliance=p0wx');
+  for (const old of ['calendar', 'duel', 'schedule']) assert.deepEqual([parse('?view=' + old).view, parse('?view=' + old).canonical], ['events', true]);
 });
 
 test('unknown or unsafe values fall back to defaults', () => {

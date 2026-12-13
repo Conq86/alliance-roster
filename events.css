@@ -1,0 +1,52 @@
+/* POW Events: server clock, today's duel, the week and alliance events (events.js). Uses the shared
+   pieces in headquarters.css (.panel, .eyebrow, .heading, .btn); text 12px and up, controls 44px tall. */
+.ev-clock{display:grid;grid-template-columns:1fr 1fr;gap:1px;padding:0;overflow:hidden;background:#253029;border-color:#253029}
+.ev-clock>div{background:#10171d;padding:18px 20px;display:flex;flex-direction:column;gap:4px}
+.ev-label{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:#97a694;font-weight:700}
+.ev-clock strong{font-size:30px;letter-spacing:-.5px;font-variant-numeric:tabular-nums;color:#e9f3dc}
+.ev-clock .muted{font-size:13px}
+.ev-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}
+.ev-grid .panel+.panel{margin-top:0}
+.ev-duel h2{font-size:26px;letter-spacing:-.6px;margin:10px 0 14px}
+.ev-rest h2{color:#c6d0dc}
+.ev-facts{margin:0;display:grid;gap:12px}
+.ev-facts div{display:grid;gap:3px}
+.ev-facts dt{font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:#97a5b6;font-weight:700}
+.ev-facts dd{margin:0;font-size:15px;color:#dbe5ee;line-height:1.45}
+.ev-facts b,.ev-prep b,.ev-today b{font-variant-numeric:tabular-nums;color:#c3eb95}
+.panel p.ev-next{margin:16px 0 0;padding-top:14px;border-top:1px solid #202c38;color:#b4c1cf;line-height:1.45}
+.ev-next b{color:#e4edf6}
+.ev-week{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ev-week li{display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:56px;padding:8px 16px;background:#101720;border:1px solid #202c38;border-radius:10px}
+.ev-week li.today{border-color:#7ea34e;background:#14201a}
+.ev-week li.past{opacity:.6}
+.ev-week small{display:block;font-size:12px;color:#97a5b6;margin-top:2px}
+.ev-day b{font-size:15px}
+.ev-theme b{font-size:15px;color:#e4edf6}
+.ev-starts{font-size:13px;color:#a8b3c1;text-align:right;font-variant-numeric:tabular-nums}
+.ev-week li.today .ev-starts{color:#c3eb95;font-weight:700}
+.ev-events{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ev-events li{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:16px 18px}
+.ev-events li+li{margin-top:0}
+.ev-events b{font-size:16px}
+.ev-events small{display:block;font-size:13px;color:#97a5b6;margin-top:3px}
+.ev-events small.muted{display:inline;margin-left:6px}
+.ev-events p{margin:8px 0 0}
+.ev-events li.live{border-color:#7ea34e}
+.ev-when{font-size:13px;color:#c3eb95;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ev-warn summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.ev-warn ul{margin:6px 0 0;padding-left:18px}
+.ev-source{margin-top:22px}
+.ev-today{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px;border-color:#2e3f2a}
+.ev-today h3{margin:8px 0 4px}
+.ev-today p{margin:0}
+@container (max-width:700px){
+  .ev-clock strong{font-size:24px}
+  .ev-clock>div{padding:14px}
+  .ev-grid{grid-template-columns:1fr}
+  .ev-duel h2{font-size:22px}
+  .ev-week li{grid-template-columns:52px minmax(0,1fr) auto;padding:8px 12px;gap:10px}
+  .ev-events li{flex-direction:column;gap:8px}
+  .ev-today{flex-direction:column;align-items:stretch}
+  .ev-today .btn{width:100%}
+}
