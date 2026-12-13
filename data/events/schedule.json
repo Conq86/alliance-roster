@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "updated": "2026-12-13",
+  "server": 713,
+  "serverTime": {
+    "utcOffsetHours": -2,
+    "name": "Apocalypse Time",
+    "source": "Shawn, Dec 13 2026: Alliance Duel ended Saturday about 8 PM Regina time (UTC-6), which is 02:00 UTC, so the game day starts at 02:00 UTC.",
+    "confirmed": true
+  },
+  "duel": {
+    "source": "Shawn (server 713 runs Monday to Saturday) and the in-game VS screen. Themes checked against public guides Dec 13 2026.",
+    "restDay": 0,
+    "days": [
+      {
+        "weekday": 1,
+        "theme": "Modded Vehicle Boost",
+        "short": "Vehicle",
+        "scores": "Vehicle upgrades and modifications, opening vehicle part and chip chests, radar and rally tasks.",
+        "save": "Golden wrenches, blueprints, vehicle part and chip chests."
+      },
+      {
+        "weekday": 2,
+        "theme": "Shelter Upgrade",
+        "short": "Building",
+        "scores": "Building power, construction speed-ups, gold bounty missions, recruiting survivors.",
+        "save": "Construction speed-ups and bounty refreshes. Time big builds to finish today."
+      },
+      {
+        "weekday": 3,
+        "theme": "Age of Science",
+        "short": "Research",
+        "scores": "Research power, research speed-ups, spending research badges, intercity trade.",
+        "save": "Research speed-ups and badges. Time long research to finish today."
+      },
+      {
+        "weekday": 4,
+        "theme": "Hero Initiative",
+        "short": "Heroes",
+        "scores": "Hero recruitment, hero shards, hero equipment upgrades, power cores.",
+        "save": "Recruit tickets, hero shards, alloy and power cores."
+      },
+      {
+        "weekday": 5,
+        "theme": "Holistic Growth",
+        "short": "Troops",
+        "scores": "Training and promoting troops, training speed-ups, other speed-ups, radar tasks.",
+        "save": "Training speed-ups. Queue big troop batches to finish today."
+      },
+      {
+        "weekday": 6,
+        "theme": "Enemy Buster",
+        "short": "Combat",
+        "scores": "Killing enemy troops and combat missions.",
+        "save": "Healing speed-ups. Shield up if you are not fighting."
+      }
+    ]
+  },
+  "fullPreparedness": {
+    "blockHours": 4,
+    "firstBlockServerHour": 0,
+    "source": "Public guides: six 4-hour rounds a day. When the first round starts is not published; this file assumes server midnight. Change firstBlockServerHour if the game shows otherwise. Round themes rotate and are not listed yet.",
+    "themes": [],
+    "confirmed": false
+  },
+  "events": []
+}

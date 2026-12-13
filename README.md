@@ -10,12 +10,13 @@ Alliance character roster: full-body character art for all ~100 members, plus th
 - `characters/` and `badges/`: one file per member, named after the member (e.g. `characters/scatcat.png`). Every edit is a new commit, so each file keeps its history.
 - `media.json` and `media/`: the Music & Videos list and approved member files. `fanart.json` and `fanart/`: approved fan art. `guides.json` and `guides/`: season guides and warbooks.
 - `data/roster/` (POW) and `data/alliances/<key>/` (sister alliances such as POWX): the member lists, written daily by `collector/` from the Last Z PC client. `data/alliances.json` lists the alliances.
+- `events-core.js` / `events.js` / `events.css`: the Events page (server clock, Alliance Duel week, alliance events) and the HQ "Today" panel. Data: `data/events/schedule.json`.
 - `planner*.js` / `planner*.css`: the POW Planner. `tracker-view.js`: the member details pop-up. `submit.js`: the submission form. `sw.js` / `app-install.js`: the phone app.
 - `apps-script/`: the Google Apps Script backend (public submissions endpoint and private owner approval screen). See `apps-script/README.md`.
 
 ## Addresses
 Every view is an ordinary link that works when copied, and the browser's Back button returns to the last page, tab or pop-up:
-- Pages: `?view=hq`, `?view=members`, `?view=artwork`, `?view=resources`, `?view=community`, `?view=planner`.
+- Pages: `?view=hq`, `?view=members`, `?view=artwork`, `?view=resources`, `?view=community`, `?view=planner`, `?view=events` (also `?view=calendar`).
 - Members: `&tab=rankings` (with `&board=kills`, `hq`, `hero-power`, `strongest-hero`, `alliance-power` or `alliance-kills`), `&tab=growth`, `&tab=history` or `&tab=cities`, `&alliance=p0wx`, `&player=<id>` opens that member, and `&player=<id>&compare=<id>` puts two members side by side.
 - Artwork: `&type=bd` for badges, `&art=<slug>` opens one piece.
 - Resources: `&season=s3` and `&page=N` open the warbook at that page (arrow keys and swipes turn pages).
@@ -246,6 +247,23 @@ Artwork images load lazily with dark placeholders. Pages are drawn from data wit
 - Members appear under their game names.
 - Private while the roster is being built. Goes public when the showcase page launches, so every member can view and download their character.
 
+
+## Events and server time
+
+Open the **Events** link in the top menu, the *Open calendar* button in the HQ "Today" panel, or `?view=events`. On phones the bottom bar keeps its five pages; Events is in the ☰ menu and on HQ.
+
+- **Server clock**: Last Z's Apocalypse Time. Server 713 is UTC−2, so the daily reset is 02:00 UTC (8 PM in Saskatchewan). Worked out from the Alliance Duel that ended Saturday Dec 12 2026 at about 8 PM Regina time.
+- **Alliance Duel**: Monday to Saturday, Sunday is rest. Shows today's theme, what scores, the countdown to the day's end and what to save for tomorrow. The week list names each server day and when it starts in your own time.
+- **Full Preparedness**: the current 4-hour round and its countdown. Round start times are worked out from server midnight and are marked unconfirmed until checked in game.
+- **Alliance events**: rallies, sieges and meetups posted by R4s, shown in each member's own time zone.
+
+Everything comes from `data/events/schedule.json`. To post an alliance event, add it to `events`:
+
+```json
+{ "title": "Zombie siege", "start": "2026-12-19T20:00-06:00", "end": "2026-12-19T20:30-06:00", "note": "Walls up, heal before.", "repeat": "weekly" }
+```
+
+Times need a time zone (`-06:00` is Saskatchewan, `Z` is UTC). `repeat` is optional and can only be `weekly`. An event with a mistake is left out and named on the Events page; a mistake in the server offset or duel days stops the calendar with a message saying which line is wrong, so it never shows a wrong clock. Tests: `tests/events-core.test.js` and `tests/events-view.test.js`.
 
 ## POW Planner
 

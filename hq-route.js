@@ -10,13 +10,14 @@
   //   &player=<uid>&compare=<uid>                    two members side by side
   //   &art=<slug>&type=ch|bd                         a character or badge on top of it
   //   &season=s3&page=12                             a warbook page (1-based) on top of it
-  var VIEWS = ['hq', 'members', 'artwork', 'resources', 'community', 'planner'];
+  var VIEWS = ['hq', 'members', 'artwork', 'resources', 'community', 'planner', 'events'];
   var TABS = ['roster', 'rankings', 'growth', 'history', 'cities'];
   var BOARDS = ['power', 'kills', 'hq', 'hero-power', 'strongest-hero', 'alliance-power', 'alliance-kills'];
   var COMMUNITY = ['videos', 'music', 'fanart'];
   // Old addresses from earlier layouts still open the right page.
   var ALIASES = { characters: 'artwork', badges: 'artwork', guides: 'resources', tools: 'resources',
-                  media: 'community', fanart: 'community', submit: 'community' };
+                  media: 'community', fanart: 'community', submit: 'community',
+                  calendar: 'events', duel: 'events', schedule: 'events' };
   var UID = /^\d{1,24}$/, SLUG = /^[a-z0-9_-]{1,60}$/, KEY = /^[a-z0-9][a-z0-9_-]{0,30}$/;
 
   function pick(value, list) { return list.indexOf(value) >= 0 ? value : null; }
