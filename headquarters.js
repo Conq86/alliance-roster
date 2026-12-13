@@ -29,13 +29,13 @@ const unavailable = what => `<section class="panel load-error" role="status"><h3
 // ---------- data ----------
 // Every alliance comes from data/alliances.json (written by the collector); the first is the main one.
 const index = await AllianceDirectory.alliances(), MAIN = index[0];
-function makeCtx(a, d, r, g) {
+function makeCtx(a, d, r, g, log) {
   const roster = r.roster.data || {}, status = r.status.data || {};
   const people = d.people.map(p => ({ uid: p.uid, slug: p.slug, name: p.name, artName: p.artName, alias: p.aliasNames, status: p.status,
     ch: p.character && p.character.src, bd: p.badge && p.badge.src, renamed: p.renamed, search: p.search, ctx: a.key,
     m: p.member ? { r: p.member.allianceRank, p: p.member.power, k: p.member.kills, hq: p.member.hq } : null }));
   const at = roster.collectedAt ? when(roster.collectedAt) : 'Unavailable';
-  return { a, dir: d, roster, status, growth: g, published: !!r.roster.data, P: people, live: people.filter(p => p.status === 'current'),
+  return { a, dir: d, roster, status, growth: g, membership: log, published: !!r.roster.data, P: people, live: people.filter(p => p.status === 'current'),
     C: d.counts || { members: 0, characters: 0, badges: 0, both: 0, characterPct: 0, badgePct: 0 },
     freshness: d.membership === 'live' ? 'Daily snapshot · ' + at : r.roster.data ? 'Roster outdated · last snapshot: ' + at : 'Not read from the game yet' };
 }
@@ -43,8 +43,9 @@ async function loadCtx(a) {
   try {
     const [d, r] = await Promise.all([AllianceDirectory.get(a.key), AllianceDirectory.raw(a.key)]);
     if (!d || !Array.isArray(d.people)) return null;
-    const g = r.roster.data ? await json(a.dir + '/growth.json').catch(() => ({ days: [] })) : { days: [] };
-    return makeCtx(a, d, r, g);
+    const [g, log] = r.roster.data ? await Promise.all([json(a.dir + '/growth.json').catch(() => ({ days: [] })),
+      json(a.dir + '/membership.json').catch(() => null)]) : [{ days: [] }, null];
+    return makeCtx(a, d, r, g, log);
   } catch (e) { console.error(e); return null; }
 }
 // The extra files load alongside the member lists; a missing one leaves only its own part out.
@@ -59,23 +60,31 @@ const CTX = Object.fromEntries(ctxList.map(c => [c.a.key, c]));
 const M = CTX[MAIN.key] || null;
 const heroNames = heroNamesDoc?.heroes || {};
 const powerBoard = rankingDoc.boards?.['server713-power'], powerRows = powerBoard?.data?.serverRanking || [];
+// The leaderboards the daily read saves for each server: [key, label, field, players or alliances].
+const BOARDS = [['power', 'Power', 'power', 'player'], ['kills', 'Kills', 'armyKill', 'player'], ['hq', 'HQ level', 'level', 'player'],
+  ['hero-power', 'Hero power', 'power', 'player'], ['strongest-hero', 'Strongest hero', 'power', 'player'],
+  ['alliance-power', 'Alliance power', 'fightpower', 'alliance'], ['alliance-kills', 'Alliance kills', 'armyKill', 'alliance']];
+const boardOf = (server, key) => { const b = rankingDoc.boards?.[`server${server}-${key}`], d = b?.data; return d && d.server === server ? { at: b.receivedAt, coverage: d.coverage, rows: d.serverRanking || d.alliances || [], failed: !!rankingDoc.errors?.[`server${server}-${key}`] } : null; };
+const day = v => v ? new Date(v).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v));
 
 // ---------- state and the address bar ----------
 const names = { hq: 'Headquarters', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
 const icons = { hq: '⌂', members: '♟', artwork: '◇', resources: '▤', community: '▷' };
-const tabNames = { roster: 'Members', rankings: 'Rankings', cities: 'Cities' };
+const tabNames = { roster: 'Members', rankings: 'Rankings', growth: 'Growth', history: 'History', cities: 'Cities' };
 const slugOf = a => a.label.toLowerCase().replace(/[^a-z0-9]/g, '');
 const routeOpts = { main: MAIN.key, alliances: Object.fromEntries(index.map(a => [a.key, true])),
   shortNames: Object.fromEntries(index.filter(a => a.key !== MAIN.key).flatMap(a => [[a.key, a.key], [slugOf(a), a.key]])) };
 const state = { view: 'hq', alliance: MAIN.key, tab: 'roster', query: '', sort: 'power', role: 'all', art: 'ch', filter: 'completed',
-  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '' };
-// The pop-up on screen: { kind: 'member', key } | { kind: 'art', key, t } | { kind: 'page', season, i }
+  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '', board: 'power' };
+// The pop-up on screen: { kind: 'member', key } | { kind: 'compare', key, other } | { kind: 'art', key, t } | { kind: 'page', season, i }
 let open = null;
 let quietCloses = 0; // closes made by the page itself, which must not step Back
 const cur = () => CTX[state.alliance] || M;
 
 function routeNow() {
-  const r = { view: state.view, alliance: state.alliance, tab: state.tab, community: state.community, art: state.art };
+  const r = { view: state.view, alliance: state.alliance, tab: state.tab, board: state.board, community: state.community, art: state.art };
+  if (open?.kind === 'compare') { r.player = open.key; r.compare = open.other; return r; }
   const p = open && (open.kind === 'member' || open.kind === 'art') ? person(open.key) : null;
   if (open?.kind === 'member' && p) { if (p.uid) r.player = p.uid; else if (p.slug) { r.artwork = p.slug; r.art = p.ch ? 'ch' : 'bd'; } }
   else if (open?.kind === 'art' && p) { if (p.slug) { r.artwork = p.slug; r.art = open.t; } else if (p.uid) r.player = p.uid; }
@@ -85,6 +94,7 @@ function routeNow() {
 function title() {
   if (open?.kind === 'member' || open?.kind === 'art') { const p = person(open.key); if (p) return p.name + ' | POW 713'; }
   if (open?.kind === 'page') return 'Warbook page ' + (open.i + 1) + ' | POW 713';
+  if (open?.kind === 'compare') { const a = person(open.key), b = person(open.other); if (a && b) return a.name + ' vs ' + b.name + ' | POW 713'; }
   if (state.view === 'planner') return 'POW Planner | POW 713';
   if (state.view === 'members') return (state.alliance !== MAIN.key ? cur().a.label + ' ' : '') + tabNames[state.tab] + ' | POW 713';
   return names[state.view] + ' | POW 713';
@@ -136,7 +146,7 @@ function hq() {
     + plannerPanel() + appPanel() + sisterCards()
     + `<div class="section-head"><h2>Your next stop</h2></div><div class="hq-grid"><section class="panel"><h3>Find your player</h3><p>Stats, character and badge, connected by player ID.</p><form class="find-form" id="findForm"><input id="hqSearch" type="search" aria-label="Find a POW member" placeholder="Search a member…" autocomplete="off"><button class="btn primary">Find →</button></form><div class="section-head"><h2>Made for our members</h2>${btn('Artwork ↗', 'go', 'artwork', 'link-button')}</div><div class="progress-pair"><div><strong>${C.characters} / ${C.members}</strong><span>Characters completed</span><div class="track"><i style="width:${C.characterPct}%"></i></div></div><div><strong>${C.badges} / ${C.members}</strong><span>Badges completed</span><div class="track"><i style="width:${C.badgePct}%"></i></div></div></div></section>`
     + (warbook ? `<section class="panel"><div class="eyebrow">Field guide · ${esc(warbook.label)}</div><h3>Know the next move.</h3><div class="mini-art">${image(warbook.book.pages[0].thumb, warbook.label + ' warbook cover')}<div><p>${esc(warbook.title || warbook.label)}<br>${warbook.book.pages.length} pages, built for POW.</p>${btn('Open the warbook →', 'go', 'resources', 'btn')}</div></div></section>` : '')
-    + `</div><div class="section-head"><h2>Membership update</h2>${btn('View members →', 'go', 'members', 'link-button')}</div><p class="small muted">${esc(changes.since ? `${(changes.joined || []).length} joined · ${(changes.left || []).length} left · ${(changes.renamed || []).length} renamed since ${when(changes.since)}` : 'Membership changes will appear after the next verified comparison.')}</p>`;
+    + `</div><div class="section-head"><h2>Membership update</h2>${btn('Joined and left →', 'hqtab', 'history', 'link-button')}</div><p class="small muted">${esc(changes.since ? `${(changes.joined || []).length} joined · ${(changes.left || []).length} left · ${(changes.renamed || []).length} renamed since ${when(changes.since)}` : 'Membership changes will appear after the next verified comparison.')}</p>`;
 }
 function sisterCards() {
   const others = ctxList.filter(c => c.a.key !== MAIN.key);
@@ -166,8 +176,72 @@ function pendingMembers(x) {
   return `<section class="panel"><h3>${failed ? 'The first read did not finish' : 'Waiting for the first read'}</h3><p>${esc(x.a.label)}’s member list is read from the game once a day, the same way as POW’s. It appears here after the next daily read.</p>${failed ? `<p class="small muted">Last try ${esc(when(x.status.lastAttemptAt))}: it did not finish, so nothing is shown yet.</p>` : ''}</section>${seen.length ? `<div class="section-head"><h2>On the server ${esc(x.a.server)} power board</h2></div><div class="info-line">${seen.length} ${esc(x.a.tag)} player${seen.length === 1 ? '' : 's'} in the top 150${powerBoard ? ' · read ' + esc(when(powerBoard.receivedAt)) : ''}</div><ul class="board-list">${seen.map(r => `<li><span>#${r.rank} · ${esc(r.name)}</span><b>${num(r.power)}</b></li>`).join('')}</ul>` : ''}`;
 }
 function rankingsTab(x) {
-  if (!powerRows.length) return '<section class="panel"><h3>No leaderboard yet</h3><p>Server leaderboards appear after the next daily read.</p></section>';
-  return `<section class="panel"><h3>Server ${esc(x.a.server)} power leaderboard</h3><p class="small muted">Top 150 players, read ${esc(when(powerBoard.receivedAt))}. A snapshot, not the full server. ${esc(x.a.label)} players are highlighted; tap one for their details and power history.</p></section><ol class="board">${powerRows.map(r => { const p = r.uid && person(String(r.uid)); const inner = `<span class="rank">#${r.rank}</span><span class="who-name">${esc(r.name)}<small>${esc(r.abbr || '')}</small></span><b>${num(r.power)}</b>`; return `<li class="${r.abbr === x.a.tag ? 'this' : ''}">${p ? `<button data-member="${esc(id(p))}">${inner}</button>` : `<div>${inner}</div>`}</li>`; }).join('')}</ol>`;
+  const server = x.a.server, have = BOARDS.filter(([k]) => boardOf(server, k));
+  if (!have.length) return '<section class="panel"><h3>No leaderboard yet</h3><p>Server leaderboards appear after the next daily read.</p></section>';
+  const pick = have.find(([k]) => k === state.board) || have[0], [key, label, field, kind] = pick, b = boardOf(server, key);
+  const al = x.roster.alliance || {}, mine = r => kind === 'alliance' ? (al.id ? r.uid === al.id : r.abbr === x.a.tag) : r.abbr === x.a.tag;
+  const ours = b.rows.filter(mine), value = r => key === 'hq' ? 'HQ ' + r[field] : num(r[field]);
+  const summary = kind === 'alliance' ? (ours.length ? `${esc(x.a.label)} is #${ours[0].rank} of the ${b.rows.length} listed.` : `${esc(x.a.label)} is not in the ${b.rows.length} listed.`)
+    : ours.length ? `${ours.length} ${esc(x.a.label)} player${ours.length === 1 ? '' : 's'} in the top ${b.rows.length}, best #${ours[0].rank}.` : `No ${esc(x.a.label)} player in the top ${b.rows.length}.`;
+  const picker = `<div class="chips board-picker" role="group" aria-label="Choose a leaderboard">${have.map(([k, t]) => `<button class="chip" data-board="${k}" aria-pressed="${k === key}">${t}</button>`).join('')}</div>`;
+  const rows = b.rows.map(r => {
+    const p = kind === 'player' && r.uid && person(String(r.uid));
+    const sub = kind === 'alliance' ? `${esc(r.abbr || '')}${r.members ? ' · ' + r.members + ' members' : ''}` : esc(r.abbr || '') + (r.heroId ? ' · ' + esc(heroNames[String(r.heroId)] || 'Hero ' + r.heroId) : '');
+    const inner = `<span class="rank">#${r.rank}</span><span class="who-name" dir="auto">${esc(r.name)}<small>${sub}</small></span><b>${value(r)}</b>`;
+    return `<li class="${mine(r) ? 'this' : ''}">${p ? `<button data-member="${esc(id(p))}">${inner}</button>` : `<div>${inner}</div>`}</li>`;
+  }).join('');
+  return picker + `<section class="panel"><h3>Server ${esc(server)} · ${esc(label)}</h3><p>${summary}</p><p class="small muted">Top ${b.rows.length} ${kind === 'alliance' ? 'alliances' : 'players'} as the game lists them, read ${esc(when(b.at))}${b.failed ? ' (the latest read failed, so this is the one before)' : ''}. ${kind === 'player' ? 'Tap a member for their details.' : ''}</p></section><ol class="board">${rows}</ol>`;
+}
+// Growth: power over the saved days, and who gained or dropped most. Read from growth.json, which the
+// collector rebuilds from its daily snapshots. Nothing is guessed from a single reading.
+function sparkline(values, label) {
+  const w = 320, h = 72, min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+  const pts = values.map((v, i) => [values.length === 1 ? w / 2 : i * w / (values.length - 1), h - 6 - (v - min) / span * (h - 12)]);
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}"><polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function growthWindow(x) {
+  const days = (x.growth.days || []).filter(d => d && d.collectedAt && Array.isArray(d.members));
+  if (days.length < 2) return { days, base: null, last: days.at(-1) || null };
+  const last = days.at(-1), weekAgo = Date.parse(last.collectedAt) - 7 * 864e5;
+  // A week back when the days reach that far; otherwise the first saved day.
+  const base = days.slice(0, -1).reverse().find(d => Date.parse(d.collectedAt) <= weekAgo + 6 * 36e5) || days[0];
+  return { days, base, last };
+}
+function growthTab(x) {
+  const { days, base, last } = growthWindow(x);
+  if (!base) return `<section class="panel"><h3>Growth starts after the second read</h3><p>${last ? `The first daily read was saved ${esc(when(last.collectedAt))}. ` : ''}Each daily read adds a day, and changes appear once there are two to compare.</p></section>`;
+  const span = Math.round((Date.parse(last.collectedAt) - Date.parse(base.collectedAt)) / 864e5);
+  const since = `since ${day(base.collectedAt)} (${span} day${span === 1 ? '' : 's'})`;
+  const before = new Map(base.members.map(m => [m.uid, m])), moved = [];
+  for (const m of last.members) { const o = before.get(m.uid); if (o && Number.isFinite(m.power) && Number.isFinite(o.power)) moved.push({ uid: m.uid, d: m.power - o.power, pct: o.power ? (m.power - o.power) / o.power : 0 }); }
+  moved.sort((a, b) => b.d - a.d);
+  const row = (r, i) => { const p = person(r.uid); return `<li><${p ? `button data-member="${esc(r.uid)}"` : 'div'}><span class="rank">${i + 1}</span><span class="who-name" dir="auto">${esc(p ? p.name : r.uid)}<small>${(r.pct * 100).toFixed(1)}%</small></span><b class="${r.d < 0 ? 'down' : 'up'}">${signed(r.d)}</b></${p ? 'button' : 'div'}></li>`; };
+  const gainers = moved.filter(r => r.d > 0).slice(0, 10), drops = moved.filter(r => r.d < 0).reverse().slice(0, 5);
+  const powers = days.map(d => d.alliancePower).filter(Number.isFinite);
+  const total = Number.isFinite(last.alliancePower) && Number.isFinite(base.alliancePower) ? last.alliancePower - base.alliancePower : null;
+  return `<section class="panel"><h3>${esc(x.a.label)} power ${since}</h3><div class="detail-grid"><div><b>${num(last.alliancePower)}</b><span>Alliance power</span></div><div><b class="${total < 0 ? 'down' : 'up'}">${total === null ? '—' : signed(total)}</b><span>Change</span></div><div><b>${days.length}</b><span>Days saved</span></div></div>${powers.length >= 3 ? sparkline(powers, 'Alliance power by day') : '<p class="small muted">A chart appears once three days are saved.</p>'}<p class="small muted">Compared with the read of ${esc(when(base.collectedAt))}; latest ${esc(when(last.collectedAt))}. Members who joined since then are left out of the lists below.</p></section>`
+    + `<div class="section-head"><h2>Top gainers</h2></div>${gainers.length ? `<ol class="board">${gainers.map(row).join('')}</ol>` : '<p class="small muted">No member gained power over these days.</p>'}`
+    + `<div class="section-head"><h2>Biggest drops</h2></div>${drops.length ? `<ol class="board">${drops.map(row).join('')}</ol><p class="small muted">Power drops when troops are lost in battle, so a drop can mean a member fought, not that they stopped playing.</p>` : '<p class="small muted">No member lost power over these days.</p>'}`;
+}
+// History: who joined, left or changed name (membership.json, rebuilt by the collector from its daily
+// reads), and the newest members by the join date the game itself records.
+function historyTab(x) {
+  const log = x.membership, events = (log && Array.isArray(log.events) ? log.events : []).slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const name = uid => { const p = person(uid); return p ? p.name : null; };
+  const line = e => {
+    const who = e.type === 'renamed' ? `${esc(e.from)} → ${esc(e.to)}` : esc(e.name || name(e.uid) || e.uid);
+    const what = e.type === 'joined' ? `Joined${e.joinedAt ? ' ' + esc(when(e.joinedAt)) : ''}` : e.type === 'left' ? `Left between ${esc(day(e.after))} and ${esc(day(e.at))}${Number.isFinite(e.power) ? ' · ' + num(e.power) + ' power' : ''}` : `New name, seen ${esc(day(e.at))}`;
+    const link = e.type !== 'left' && person(e.uid);
+    const inner = `<span class="tag ${esc(e.type)}">${e.type === 'joined' ? 'Joined' : e.type === 'left' ? 'Left' : 'Renamed'}</span><span class="who-name" dir="auto">${who}<small>${what}</small></span>`;
+    return `<li>${link ? `<button data-member="${esc(e.uid)}">${inner}</button>` : `<div>${inner}</div>`}</li>`;
+  };
+  const reads = log && Number.isInteger(log.reads) ? log.reads : 0;
+  const head2 = reads < 2 ? `<p>Changes are listed from the second daily read on.${log?.from ? ` The first was saved ${esc(when(log.from))}.` : ''}</p>`
+    : events.length ? `<p>${events.length} change${events.length === 1 ? '' : 's'} across ${reads} daily reads, ${esc(day(log.from))} to ${esc(day(log.to))}.</p>` : `<p>No one joined, left or changed name across ${reads} daily reads, ${esc(day(log.from))} to ${esc(day(log.to))}.</p>`;
+  const newest = x.live.map(p => ({ p, row: (x.roster.members || []).find(m => m.uid === p.uid) })).filter(r => r.row && r.row.joinedAt).sort((a, b) => Date.parse(b.row.joinedAt) - Date.parse(a.row.joinedAt)).slice(0, 10);
+  const ago = t => { const n = Math.floor((Date.parse(x.roster.collectedAt) - Date.parse(t)) / 864e5); return n < 1 ? 'today' : n === 1 ? '1 day before the read' : n + ' days before the read'; };
+  return `<section class="panel"><h3>Joined, left and renamed</h3>${head2}</section>${events.length ? `<ol class="board events">${events.slice(0, 100).map(line).join('')}</ol>` : ''}`
+    + (newest.length ? `<div class="section-head"><h2>Newest members</h2></div><p class="small muted">By the join date the game records for each current member.</p><ol class="board">${newest.map(({ p, row }, i) => `<li><button data-member="${esc(id(p))}"><span class="rank">${i + 1}</span><span class="who-name" dir="auto">${esc(p.name)}<small>R${p.m.r} · ${num(p.m.p)} power</small></span><b>${esc(day(row.joinedAt))}<small>${esc(ago(row.joinedAt))}</small></b></button></li>`).join('')}</ol>` : '');
 }
 // A city's name: the one set in the game, else the one POW leaders keep in data/territory/city-names.json,
 // else its number. The game leaves many cities unnamed.
@@ -196,6 +270,8 @@ function members() {
   if (!x.published) return head('Sister alliance · server ' + esc(x.a.server), esc(x.a.label) + '.', 'Find a player, see their stats.') + allianceSwitch() + pendingMembers(x);
   const top = head(main ? 'The alliance' : 'Sister alliance · server ' + esc(x.a.server), main ? 'Our people.' : esc(x.a.label) + '.', `${C.members} members. Find a player, see their stats${main ? ', open their artwork' : ''}.`) + allianceSwitch() + tabSwitch();
   if (state.tab === 'rankings') return top + rankingsTab(x);
+  if (state.tab === 'growth') return top + growthTab(x);
+  if (state.tab === 'history') return top + historyTab(x);
   if (state.tab === 'cities') return top + citiesTab(x);
   return top + `<div class="search-row"><input id="memberSearch" type="search" aria-label="Search ${esc(x.a.label)} members" placeholder="Name or previous artwork name…" value="${esc(state.query)}"><select id="memberSort" aria-label="Sort members"><option value="power">Power ↓</option><option value="name">Name A–Z</option><option value="rank">Rank ↓</option></select></div><div class="filters">${[['all', 'Everyone'], ['lead', 'Leadership'], ['3', 'R3'], ['2', 'R2'], ['1', 'R1']].map(([v, t]) => `<button class="chip" data-role="${v}" aria-pressed="${state.role === v}">${t}</button>`).join('')}</div><div id="memberResults">${memberRows()}</div>`;
 }
@@ -282,7 +358,7 @@ function communityTabs() {
   if (!fanart || (fanart.art || []).length) tabs.push(['fanart', 'Fan art']);
   return tabs;
 }
-function community() { return head('Beyond the battlefield', 'This is our community.', 'Videos, music and art from the people behind POW.') + `<div class="row spread"><div class="segmented">${communityTabs().map(([k, t]) => `<button data-community="${k}" aria-pressed="${state.community === k}">${t}</button>`).join('')}</div>${btn('Submit +', 'submit', '', 'btn quiet')}</div><div class="notice">Member-created. Owner-reviewed. Shared with the alliance.</div><div id="communityResults">${communityContent()}</div>`; }
+function community() { return head('Beyond the battlefield', 'This is our community.', 'Videos, music and art from the people behind POW.') + `<div class="row spread">${communityTabs().length > 1 ? `<div class="segmented">${communityTabs().map(([k, t]) => `<button data-community="${k}" aria-pressed="${state.community === k}">${t}</button>`).join('')}</div>` : '<h2 class="community-only">Videos</h2>'}${btn('Submit +', 'submit', '', 'btn quiet')}</div><div class="notice">Member-created. Owner-reviewed. Shared with the alliance.</div><div id="communityResults">${communityContent()}</div>`; }
 
 function render() {
   if (state.view === 'planner') { page.innerHTML = '<div id="powPlanner"></div>'; window.POWPlanner.mount(document.getElementById('powPlanner')); document.title = title(); return; }
@@ -344,7 +420,46 @@ function member(k, mode) {
   const p = person(k);
   if (!p) return false;
   const x = CTX[p.ctx] || M;
-  openDialog({ kind: 'member', key: id(p) }, 'MEMBER DETAILS', `<div class="profile-title">${p.bd ? image(p.bd, '') : ''}<div><h2>${esc(p.name)}</h2><p>${p.status === 'current' ? 'Current ' + esc(x.a.label) + ' member · R' + p.m.r : esc(p.status) + ' artwork'}${p.renamed ? ' · artwork kept through name changes' : ''}</p></div></div>${p.m ? `<div class="detail-grid"><div><b>${num(p.m.p)}</b><span>Power</span></div><div><b>${num(p.m.k)}</b><span>Kills</span></div><div><b>${p.m.hq ?? '—'}</b><span>HQ level</span></div></div><p class="small muted">${esc(x.freshness)}</p>` : ''}${playerStats(p)}<div class="detail-art">${!x.a.artwork && !p.ch && !p.bd ? '<div class="empty small">Character and badge coming later</div>' : ['ch', 'bd'].map(t => p[t] ? `<button data-artdetail="${esc(id(p))}|${t}">${image(p[t], p.name)}Open ${t === 'ch' ? 'character' : 'badge'} →</button>` : `<div class="empty small">${t === 'ch' ? 'Character' : 'Badge'} needed</div>`).join('')}</div>`, mode);
+  openDialog({ kind: 'member', key: id(p) }, 'MEMBER DETAILS', `<div class="profile-title">${p.bd ? image(p.bd, '') : ''}<div><h2>${esc(p.name)}</h2><p>${p.status === 'current' ? 'Current ' + esc(x.a.label) + ' member · R' + p.m.r : esc(p.status) + ' artwork'}${p.renamed ? ' · artwork kept through name changes' : ''}</p></div></div>${p.m ? `<div class="detail-grid"><div><b>${num(p.m.p)}</b><span>Power</span></div><div><b>${num(p.m.k)}</b><span>Kills</span></div><div><b>${p.m.hq ?? '—'}</b><span>HQ level</span></div></div><p class="small muted">${esc(x.freshness)}</p>${p.uid && closest(p) ? `<div class="row">${btn('Compare with another member →', 'compare', p.uid + '|' + closest(p).uid, 'btn')}</div>` : ''}` : ''}${playerStats(p)}<div class="detail-art">${!x.a.artwork && !p.ch && !p.bd ? '<div class="empty small">Character and badge coming later</div>' : ['ch', 'bd'].map(t => p[t] ? `<button data-artdetail="${esc(id(p))}|${t}">${image(p[t], p.name)}Open ${t === 'ch' ? 'character' : 'badge'} →</button>` : `<div class="empty small">${t === 'ch' ? 'Character' : 'Badge'} needed</div>`).join('')}</div>`, mode);
+  return true;
+}
+// Two members side by side. The first comparison is with the member closest in power, the case the
+// power split helps with most: two players at a similar total who got there differently.
+const rosterRow = p => ((CTX[p.ctx] || M).roster.members || []).find(m => m.uid === p.uid) || null;
+function closest(p) {
+  const pool = (CTX[p.ctx] || M).live.filter(q => q.uid && q.uid !== p.uid && q.m);
+  return pool.sort((a, b) => Math.abs(a.m.p - p.m.p) - Math.abs(b.m.p - p.m.p))[0] || null;
+}
+function powerChange(p) {
+  const { base, last } = growthWindow(CTX[p.ctx] || M);
+  if (!base) return null;
+  const a = base.members.find(m => m.uid === p.uid), b = last.members.find(m => m.uid === p.uid);
+  return a && b && Number.isFinite(a.power) && Number.isFinite(b.power) ? { d: b.power - a.power, since: base.collectedAt } : null;
+}
+function compare(k, other, mode) {
+  const a = person(k), b = person(other);
+  if (!a || !b || !a.m || !b.m || !a.uid || !b.uid || a.uid === b.uid) return false;
+  const pa = rosterRow(a)?.profile, pb = rosterRow(b)?.profile;
+  const rows = [['Power', a.m.p, b.m.p], ['Kills', a.m.k, b.m.k], ['HQ level', a.m.hq, b.m.hq]];
+  const parts = ['building', 'research', 'army', 'hero', 'vehicle'];
+  const split = pa?.powerBreakdown && pb?.powerBreakdown ? parts.filter(k => Number.isFinite(pa.powerBreakdown[k]) && Number.isFinite(pb.powerBreakdown[k])).map(k => [k[0].toUpperCase() + k.slice(1), pa.powerBreakdown[k], pb.powerBreakdown[k]]) : [];
+  const ca = powerChange(a), cb = powerChange(b);
+  // kind: 'level' shows whole numbers, 'change' shows a signed gain or drop.
+  const bar = ([label, va, vb], kind) => {
+    if (!Number.isFinite(va) || !Number.isFinite(vb)) return '';
+    const top = Math.max(Math.abs(va), Math.abs(vb)) || 1, show = v => kind === 'level' ? String(v) : kind === 'change' ? signed(v) : num(v);
+    const lead = va === vb ? 'Even' : (va > vb ? esc(a.name) : esc(b.name)) + ' ' + (kind === 'level' ? '+' + Math.abs(va - vb) : '+' + num(Math.abs(va - vb)));
+    const side = (v, w) => `<div class="cmp-side${w ? ' lead' : ''}${v < 0 ? ' neg' : ''}"><b>${show(v)}</b><i style="width:${(100 * Math.abs(v) / top).toFixed(1)}%"></i></div>`;
+    return `<div class="cmp-row"><div class="cmp-label">${esc(label)}<small dir="auto">${lead}</small></div>${side(va, va >= vb)}${side(vb, vb >= va)}</div>`;
+  };
+  const options = ctxList.map(c => `<optgroup label="${esc(c.a.label)}">${c.live.filter(q => q.uid && q.uid !== a.uid).sort((x, y) => x.name.localeCompare(y.name)).map(q => `<option value="${esc(q.uid)}" ${q.uid === b.uid ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</optgroup>`).join('');
+  const tag = p => esc((CTX[p.ctx] || M).a.label) + ' · R' + p.m.r;
+  openDialog({ kind: 'compare', key: a.uid, other: b.uid }, 'COMPARE MEMBERS',
+    `<div class="cmp-head"><div><h2 dir="auto">${esc(a.name)}</h2><p class="small muted">${tag(a)}</p></div><div><h2 dir="auto">${esc(b.name)}</h2><p class="small muted">${tag(b)}</p></div></div>`
+    + `<label class="cmp-pick">Compare ${esc(a.name)} with<select id="compareSelect" aria-label="Choose the member to compare with">${options}</select></label>`
+    + `<div class="cmp">${rows.map((r, i) => bar(r, i === 2 ? 'level' : '')).join('')}${ca && cb ? bar(['Power change since ' + day(ca.since), ca.d, cb.d], 'change') : ''}</div>`
+    + (split.length ? `<h3>Where the power comes from</h3><div class="cmp">${split.map(r => bar(r)).join('')}</div><p class="small muted">From each member's profile read (${esc(day(pa.collectedAt))} and ${esc(day(pb.collectedAt))}). Profiles rotate, so the two reads can be days apart.</p>` : '<p class="small muted">The power split shows once both members have a profile read.</p>')
+    + `<div class="row">${btn('Swap sides', 'compare', b.uid + '|' + a.uid, 'btn')}${btn('← ' + esc(a.name), 'member', a.uid, 'btn quiet')}</div>`, mode);
   return true;
 }
 function artdetail(k, t, mode) {
@@ -373,14 +488,15 @@ function submit() { go('community'); page.hidden = true; AllianceSubmit.show(); 
 // ---------- reading an address (first load, Back and Forward) ----------
 function applyRoute(r, first) {
   const alliance = CTX[r.alliance] ? r.alliance : MAIN.key;
-  const pageChanged = first || r.view !== state.view || (r.view === 'members' && (alliance !== state.alliance || r.tab !== state.tab)) || (r.view === 'community' && r.community !== state.community);
+  const pageChanged = first || r.view !== state.view || (r.view === 'members' && (alliance !== state.alliance || r.tab !== state.tab || (r.tab === 'rankings' && r.board !== state.board))) || (r.view === 'community' && r.community !== state.community);
   if (alliance !== state.alliance) { state.query = ''; state.role = 'all'; }
-  Object.assign(state, { view: r.view, alliance, tab: r.tab, community: communityTabs().some(([k]) => k === r.community) ? r.community : 'videos' });
+  Object.assign(state, { view: r.view, alliance, tab: r.tab, board: r.board || 'power', community: communityTabs().some(([k]) => k === r.community) ? r.community : 'videos' });
   if (first) { state.art = r.art; if (r.filter) state.filter = r.filter; }
   if (pageChanged) { AllianceSubmit.hide(); page.hidden = false; nav(); render(); }
   const want = Route.dialogOf(r);
   let shown = false;
-  if (want === 'member') shown = member(r.player, null);
+  if (want === 'compare') shown = compare(r.player, r.compare, null) || member(r.player, null);
+  else if (want === 'member') shown = member(r.player, null);
   else if (want === 'art') {
     const p = [M, ...ctxList].filter(Boolean).flatMap(c => c.P).find(p => p.slug === r.artwork);
     if (p) shown = state.view === 'artwork' && p[r.art] ? artdetail(id(p), r.art, null) : member(id(p), null);
@@ -411,7 +527,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') { e.preventDefault(); guide(open.season, open.i - 1); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-creator],button[data-submit],button[data-retry]');
+  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-creator],button[data-submit],button[data-retry],button[data-board],button[data-compare],button[data-hqtab]');
   if (!b) return;
   const a = b.dataset;
   if (a.retry !== undefined) location.reload();
@@ -436,6 +552,9 @@ document.addEventListener('click', e => {
   else if (a.community) go('community', { community: a.community });
   else if (a.creator !== undefined) { state.creator = a.creator; document.getElementById('communityResults').innerHTML = communityContent(); }
   else if (a.submit !== undefined) submit();
+  else if (a.board) { state.board = a.board; render(); writeUrl('replace'); }
+  else if (a.compare) { const [k, o] = a.compare.split('|'); compare(k, o); }
+  else if (a.hqtab) go('members', { alliance: MAIN.key, tab: a.hqtab, query: '', role: 'all' });
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'memberSearch') { state.query = e.target.value; document.getElementById('memberResults').innerHTML = memberRows(); }
@@ -445,6 +564,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'memberSort') { state.sort = e.target.value; document.getElementById('memberResults').innerHTML = memberRows(); }
   if (e.target.id === 'artDisplay') { state.display = e.target.value; state.showIndex = 0; document.getElementById('artResults').innerHTML = artResults(); }
   if (e.target.id === 'chapterSelect') guide(e.target.dataset.season, Number(e.target.value));
+  if (e.target.id === 'compareSelect' && open?.kind === 'compare') compare(open.key, e.target.value);
 });
 document.addEventListener('submit', e => { if (e.target.id === 'findForm') { e.preventDefault(); go('members', { query: document.getElementById('hqSearch').value, tab: 'roster', alliance: MAIN.key }); } });
 dlg.querySelector('.close').onclick = () => dlg.close();

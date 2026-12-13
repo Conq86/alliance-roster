@@ -51,6 +51,32 @@ def compute_changes(previous: Optional[Dict[str, Any]], current: Dict[str, Any])
     }
 
 
+def membership_log(docs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Who joined, left or changed name, from each pair of consecutive good reads (oldest first).
+    A change is dated by the read that first saw it: it happened between "after" and "at". A joined
+    member also carries the game's own join time (joinedAt), which is exact."""
+    events: List[Dict[str, Any]] = []
+    for before_doc, after_doc in zip(docs, docs[1:]):
+        before = {m["uid"]: m for m in before_doc.get("members") or [] if m.get("uid")}
+        after = {m["uid"]: m for m in after_doc.get("members") or [] if m.get("uid")}
+        span = {"after": before_doc["collectedAt"], "at": after_doc["collectedAt"]}
+        for uid, m in after.items():
+            if uid not in before:
+                events.append({"type": "joined", "uid": uid, "name": m.get("name"), "joinedAt": m.get("joinedAt"),
+                               "power": m.get("power"), **span})
+            elif before[uid].get("name") != m.get("name"):
+                events.append({"type": "renamed", "uid": uid, "from": before[uid].get("name"), "to": m.get("name"),
+                               **span})
+        for uid, m in before.items():
+            if uid not in after:
+                events.append({"type": "left", "uid": uid, "name": m.get("name"), "joinedAt": m.get("joinedAt"),
+                               "power": m.get("power"), **span})
+    return {"schema": 1, "reads": len(docs),
+            "from": docs[0]["collectedAt"] if docs else None,
+            "to": docs[-1]["collectedAt"] if docs else None,
+            "events": events}
+
+
 def site_index(cfg: Dict[str, Any], root: Optional[Path] = None) -> Dict[str, Any]:
     """data/alliances.json: which alliances the website shows and where each one's files are.
     Written from collector/config.json, so the site never hard-codes an alliance. An alliance's
@@ -103,20 +129,33 @@ class Store:
             "completeness": snapshot["validation"]["completeness"],
             "members": snapshot["validation"]["uniqueMembers"],
         })
-        # Compact daily series for the website; derived from saved data, no game requests.
-        series_path = self.roster_dir / "growth.json"
-        days = []
+        return [history, self.latest, self.status] + self.write_derived()
+
+    def good_history(self) -> List[Dict[str, Any]]:
+        """The saved daily snapshots that passed their checks, oldest first (the last 366 days)."""
+        docs = []
         for path in sorted((self.roster_dir / "history").glob("*.json"))[-366:]:
             doc = read_json(path)
-            if not doc or not doc.get("validation", {}).get("ok"):
-                continue
-            days.append({"collectedAt": doc["collectedAt"],
-                         "alliancePower": doc.get("alliance", {}).get("power"),
-                         "members": [{"uid": m["uid"], "power": m.get("power"),
-                                      "kills": m.get("kills"), "hq": m.get("hq")}
-                                     for m in doc.get("members", [])]})
-        write_json(series_path, {"schema": 1, "days": days})
-        return [history, self.latest, self.status, series_path]
+            if doc and doc.get("validation", {}).get("ok") and doc.get("collectedAt"):
+                docs.append(doc)
+        return docs
+
+    def write_derived(self) -> List[Path]:
+        """The website's compact files, rebuilt from the saved daily snapshots with no game requests:
+        growth.json (power, kills and HQ per member per day) and membership.json (who joined, left
+        or changed name between two reads). Rebuilding from history means older days count too."""
+        docs = self.good_history()
+        days = [{"collectedAt": doc["collectedAt"],
+                 "alliancePower": doc.get("alliance", {}).get("power"),
+                 "members": [{"uid": m["uid"], "power": m.get("power"),
+                              "kills": m.get("kills"), "hq": m.get("hq")}
+                             for m in doc.get("members", [])]}
+                for doc in docs]
+        growth = self.roster_dir / "growth.json"
+        membership = self.roster_dir / "membership.json"
+        write_json(growth, {"schema": 1, "days": days})
+        write_json(membership, membership_log(docs))
+        return [growth, membership]
 
     def save_failed(self, reason: str) -> List[Path]:
         previous = self.previous() or {}

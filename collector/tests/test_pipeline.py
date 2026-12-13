@@ -7,7 +7,7 @@ import pytest
 from pow_collector.collect import CollectError, Collection, Options, run_collection, wait_until_ready
 from pow_collector.link import Reply
 from pow_collector.normalize import build_snapshot, find_alliance_entry, normalize_member
-from pow_collector.store import Store, compute_changes, read_json
+from pow_collector.store import Store, compute_changes, membership_log, read_json
 from pow_collector.timeutil import epoch_to_iso, iso, utc_now
 from pow_collector.validate import validate
 
@@ -205,6 +205,49 @@ def test_changes_between_snapshots(tmp_path):
     assert {j["name"] for j in ch["joined"]} == {"New"}
     assert {x["name"] for x in ch["left"]} == {"Migrant", "Conq86"}
     assert ch["renamed"] == [{"uid": "1703227458000713", "from": "RuthlessX", "to": "RuthlessX2"}]
+
+
+def test_membership_log_is_rebuilt_from_saved_days(tmp_path):
+    store = Store(tmp_path)
+    first = collect_snapshot(game(count=3))
+    store.save_good(first)
+    log1 = read_json(tmp_path / "roster" / "membership.json")
+    assert log1["reads"] == 1 and log1["events"] == []
+    changed = [member("1703227458000713", "RuthlessX2", 1), member("9", "New", 1)]
+    second = collect_snapshot(game(changed, count=2), opts=Options(profiles=False))
+    # A second day, so both reads are kept as separate history files.
+    from datetime import datetime
+    next_day = datetime.strptime(first["collectedAt"], "%Y-%m-%dT%H:%M:%SZ") + timedelta(days=1)
+    second = dict(second, collectedAt=next_day.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    store.save_good(second)
+    log2 = read_json(tmp_path / "roster" / "membership.json")
+    assert log2["reads"] == 2 and log2["from"] == first["collectedAt"] and log2["to"] == second["collectedAt"]
+    by = {(e["type"], e.get("name") or e.get("to")) for e in log2["events"]}
+    assert by == {("joined", "New"), ("left", "Migrant"), ("left", "Conq86"), ("renamed", "RuthlessX2")}
+    assert all(e["after"] == first["collectedAt"] and e["at"] == second["collectedAt"] for e in log2["events"])
+    joined = next(e for e in log2["events"] if e["type"] == "joined")
+    assert "joinedAt" in joined
+    # Rebuilding from the saved days gives the same files.
+    before = (tmp_path / "roster" / "membership.json").read_text()
+    store.write_derived()
+    assert (tmp_path / "roster" / "membership.json").read_text() == before
+    assert len(read_json(tmp_path / "roster" / "growth.json")["days"]) == 2
+
+
+def test_membership_log_pairs_reads_and_skips_failed_days(tmp_path):
+    store = Store(tmp_path)
+    (tmp_path / "roster" / "history").mkdir(parents=True)
+    from pow_collector.store import write_json
+    write_json(tmp_path / "roster" / "history" / "2026-12-10.json",
+               {"collectedAt": "2026-12-10T00:00:00Z", "validation": {"ok": False}, "members": []})
+    write_json(tmp_path / "roster" / "history" / "2026-12-11.json",
+               {"collectedAt": "2026-12-11T00:00:00Z", "validation": {"ok": True}, "members": [{"uid": "1", "name": "A"}]})
+    assert [d["collectedAt"] for d in store.good_history()] == ["2026-12-11T00:00:00Z"]
+    good = {"collectedAt": "2026-12-11T00:00:00Z", "members": [{"uid": "1", "name": "A"}]}
+    later = {"collectedAt": "2026-12-12T00:00:00Z", "members": [{"uid": "2", "name": "B"}]}
+    log = membership_log([good, later])
+    assert [e["type"] for e in log["events"]] == ["joined", "left"]
+    assert membership_log([])["events"] == [] and membership_log([])["from"] is None
 
 
 def test_first_snapshot_has_empty_changes():

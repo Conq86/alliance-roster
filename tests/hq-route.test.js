@@ -9,13 +9,19 @@ const parse = s => R.parse(s, opts), build = r => R.build(r, opts);
 test('pages, sub-tabs and pop-ups read back from their own address', () => {
   for (const url of ['?view=hq', '?view=members', '?view=members&alliance=p0wx&tab=rankings', '?view=members&tab=cities',
     '?view=artwork&type=bd', '?view=community&community=fanart', '?view=planner', '?view=members&player=1601671101000713',
-    '?view=artwork&art=conq86&type=bd', '?view=resources&season=s3&page=12']) {
+    '?view=artwork&art=conq86&type=bd', '?view=resources&season=s3&page=12', '?view=members&tab=rankings&board=alliance-kills',
+    '?view=members&alliance=p0wx&tab=growth', '?view=members&tab=history', '?view=members&player=1601671101000713&compare=2030893170000713']) {
     assert.equal(build(parse(url)), url, url);
   }
   assert.equal(R.dialogOf(parse('?view=members&player=123')), 'member');
   assert.equal(R.dialogOf(parse('?view=artwork&art=conq86')), 'art');
   assert.equal(R.dialogOf(parse('?view=resources&season=s3&page=1')), 'page');
   assert.equal(R.dialogOf(parse('?view=resources&season=s3')), null);
+  assert.equal(R.dialogOf(parse('?view=members&player=1&compare=2')), 'compare');
+  assert.equal(R.dialogOf(parse('?view=members&player=1&compare=1')), 'member');
+  assert.equal(build(parse('?view=members&tab=rankings&board=power')), '?view=members&tab=rankings');
+  assert.equal(build(parse('?view=members&tab=roster&board=kills')), '?view=members');
+  assert.equal(parse('?view=members&tab=rankings&board=evil').board, 'power');
 });
 
 test('old addresses and short alliance names open the right page', () => {

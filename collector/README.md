@@ -88,6 +88,7 @@ Run from the repo root with `PYTHONPATH=collector` (the Windows scripts set this
 | `python -m pow_collector collect --publish` | Same, then commits and pushes the data files to `main`. |
 | `python -m pow_collector validate FILE [--alliance KEY]` | Runs the checks on a saved snapshot. |
 | `python -m pow_collector site-index` | Writes `data/alliances.json` from `config.json`. |
+| `python -m pow_collector rebuild` | Rebuilds each alliance's `growth.json` and `membership.json` from its saved days. Sends nothing to the game; `collect` does the same after every good read. |
 | `python -m pow_collector link-art [--dry-run]` | Adds artwork links for exact, unique name matches between `ROSTER.md` and `data/roster/latest.json`. Files only; never touches the game. |
 | `python -m pow_collector link-art --manual SLUG PLAYER_ID` | Adds one hand-checked link (see the main README, Player directory). |
 | `python -m pow_collector link-art --alias SLUG SAME_AS` | Groups one person's files saved under two names (e.g. `honeybee` with `xhoneybeex`); files keep their paths. |
@@ -185,6 +186,7 @@ Each daily run also sends:
 
 - Daily runs now refresh server 713 player power once, using the observed `server.rank` request with `[0, 713]`. A 4–12 second gap precedes the request. No retry is added; a failed leaderboard stops further boards and preserves the previous published board.
 - Rows must have server 713, distinct numeric player IDs, numeric power and rank, and at most 150 entries. Published rows allow only UID, display name, rank, power, alliance tag and server. This is not a full-server player list.
+- `data/roster/membership.json` (and `data/alliances/<dir>/membership.json`) lists who joined, left or changed name between each pair of successful days, rebuilt from the same history files: each change has the read that first saw it (`at`) and the one before (`after`), and a joined member also has the game's own join time. No additional game requests.
 - `data/roster/growth.json` is rebuilt from up to 366 successful daily history files. It uses stable IDs and records power, kills and HQ. Same-day reads replace that day's sample; growth needs at least two days. This costs no additional game requests.
 - Member details show dated profile power breakdown and recorded peak power. Profile refresh remains capped at 20 per daily run, after 120 hours, stopping at five misses.
 - VS daily/weekly scores are not enabled. Alliance Tracker's known duel request has alliance-session scope; no POW-targeted read has been verified from the observer account on server 864. Never publish that account's own alliance scores as POW scores.

@@ -266,6 +266,19 @@ def cmd_site_index(cfg: dict, args) -> int:
     return 0
 
 
+def cmd_rebuild(cfg: dict, args) -> int:
+    """Rebuild each alliance's growth.json and membership.json from its saved daily snapshots.
+    Sends nothing to the game. Run once after updating, so older days show up straight away."""
+    for a in cfg["alliances"]:
+        store = store_for(cfg, a)
+        if not (store.roster_dir / "history").is_dir():
+            print(f"{a['tag']}: no saved days yet")
+            continue
+        for path in store.write_derived():
+            print(f"{a['tag']}: wrote {path}")
+    return 0
+
+
 def artwork_alliance(cfg: dict) -> Optional[dict]:
     return next((a for a in cfg["alliances"] if a.get("artwork")), None)
 
@@ -439,6 +452,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ignore-age", action="store_true", help="skip the collection-time freshness check")
     p.add_argument("--alliance", metavar="KEY", help="the alliance the file is for, if the file does not say")
     sub.add_parser("site-index", parents=common, help="write data/alliances.json from the config")
+    sub.add_parser("rebuild", parents=common,
+                   help="rebuild growth.json and membership.json from saved days; sends nothing to the game")
     p = sub.add_parser("link-art", parents=common, help="save artwork-to-player links (data/artwork/links.json)")
     p.add_argument("--manual", nargs=2, metavar=("SLUG", "PLAYER_ID"),
                    help="add one hand-checked link, e.g. --manual jessyivs 1234567890000713")
@@ -459,7 +474,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
     setup_logging(cfg, args.verbose)
     handlers = {"check": cmd_check, "collect": cmd_collect, "discover": cmd_discover, "validate": cmd_validate,
-                "link-art": cmd_link_art, "site-index": cmd_site_index}
+                "link-art": cmd_link_art, "site-index": cmd_site_index,
+                "rebuild": cmd_rebuild}
     try:
         return handlers[args.command](cfg, args)
     except (LinkError, PublishError, RuntimeError, ConfigError) as exc:
