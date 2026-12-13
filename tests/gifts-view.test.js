@@ -38,13 +38,13 @@ test('Sunday morning shows this week’s rose and a fresh code with Copy and the
   assert.equal(typeof e.onclick, 'function');
 });
 
-test('a new week before Stetson’s post shows last week’s number and says so', async () => {
+test('a new week before the new number is in shows last week’s number and says so', async () => {
   const { W, el } = setup('2026-12-14T15:00:00Z');
   const e = el();
   await W.fill(e);
   const t = text(e.innerHTML);
   assert.match(t, /Last week’s lucky number/);
-  assert.match(t, /This week’s number isn’t posted yet/);
+  assert.match(t, /This week’s number isn’t in yet/);
   assert.match(t, /No new codes this week\./);
 });
 
