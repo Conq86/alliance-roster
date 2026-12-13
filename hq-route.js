@@ -32,7 +32,7 @@
     var alliances = opts.alliances || {}, shortNames = opts.shortNames || {};
     var r = { view: 'hq', alliance: opts.main || null, tab: 'roster', community: 'videos', art: 'ch',
               filter: null, board: 'power', player: null, compare: null, artwork: null, season: null, page: null, submit: false, canonical: false,
-              team: 1, edit: false };
+              team: null, edit: false };
     if (pick(requested, VIEWS)) r.view = requested;
     else if (shortNames[requested]) { r.view = 'members'; r.alliance = shortNames[requested]; r.canonical = true; }
     else if (ALIASES[requested]) { r.view = ALIASES[requested]; r.canonical = true; }

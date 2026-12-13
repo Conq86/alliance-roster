@@ -200,7 +200,8 @@
       if (empty) { el.innerHTML = html + (missing ? '' : `<section class="panel empty"><strong>Nothing here yet.</strong>Team ${team}'s leader can post this week's plan with Edit plan.</section>`); return; }
       const spots = found.length ? found.map(f => `Phase ${f.phase + 1}: <b>${esc(placeName(f.place))}</b>${f.note ? ' (' + esc(f.note) + ')' : ''}`).join(' · ') : '';
       html += `<form class="cc-find panel" data-cc-find><label for="ccName">${linked ? 'Find another name' : 'Find your name'}</label><div class="row"><input id="ccName" type="search" autocomplete="nickname" placeholder="${linked ? 'Another player' : 'Your game name'}" value="${esc(typed)}"><button class="btn primary">Find</button>${linked && typed ? `<button type="button" class="btn quiet" data-cc-me>Back to ${esc(linked.name)}</button>` : ''}</div>`
-        + (name ? `<p role="status">${mine ? `<b>${esc(name)}</b> (you) · ` : ''}${spots || `${esc(name)} isn't named in this plan. Follow your squad's orders.`}</p>`
+        + (name ? `<p role="status">${spots ? (mine ? `<b>${esc(name)}</b> (you) · ` : '') + spots
+            : `${mine ? `<b>${esc(name)}</b> (you)` : esc(name)} isn't named in Team ${team}'s plan. Follow your squad's orders.`}</p>`
           : '<p>Your name is remembered on this device.</p>')
         + (linked ? '' : '<p class="cc-linkme">Link your player on <button type="button" class="link-button" data-go="me">My Player</button> and this page opens on your spot, even after a name change.</p>') + '</form>';
       html += `<div class="cc-phases" role="tablist" aria-label="Phases">${plan.phases.map((ph, i) => `<button role="tab" data-cc-phase="${i}" aria-selected="${i === phase}"><small>${esc(ph.label || 'Phase ' + (i + 1))}</small>${esc(ph.title)}</button>`).join('')}</div>`;

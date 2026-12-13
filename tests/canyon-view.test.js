@@ -197,6 +197,14 @@ test('with no team picked, a linked player opens on the team and phase that name
   assert.match(h, /<span class="you">Conq86<\/span>/);
 });
 
+test('a linked player on a team that does not name them reads as one plain sentence', async () => {
+  const s = setup({ service: () => ({ ok: true, canyon: true, plan: null }) });
+  await s.K.mount(s.el, { team: 1, who: ME, onRoute: s.onRoute });
+  const t = text(s.el.innerHTML);
+  assert.match(t, /Conq86 \(you\) isn't named in Team 1's plan\. Follow your squad's orders\./);
+  assert.doesNotMatch(t, /\(you\) ·/);
+});
+
 test('a plan names a player by ID even after they change their name', async () => {
   const plan = { ...plans.teams['2'], team: 2, phases: plans.teams['2'].phases.map((p, i) => i !== 2 ? p
     : { ...p, assign: [...p.assign, { place: 'captain', names: ['OldName'], ids: [ME.uid] }] }) };
