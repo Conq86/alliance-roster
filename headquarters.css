@@ -377,7 +377,7 @@ audio,video{max-width:100%}
 .app-bar-line{fill:none;stroke:#c4cfda;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .app-bar-hit{fill:none;stroke:#d3efb1;stroke-width:2.6;stroke-linecap:round}
 .app-bar-ring{fill:#a4dc5822;stroke:#a4dc58;stroke-width:2.5}
-.app-bar-text{fill:#c4cfda;font:500 14px system-ui,-apple-system,sans-serif}
+.app-bar-text{fill:#c4cfda;font:500 12.5px system-ui,-apple-system,sans-serif}
 
 /* ---------- submit form ---------- */
 #submitHub{max-width:700px;margin:auto;padding:28px 20px 56px}
