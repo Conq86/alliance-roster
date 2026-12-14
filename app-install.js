@@ -66,7 +66,7 @@
     '<rect x="84" y="12" width="182" height="40" rx="20" class="app-bar-pill"/>' +
     '<circle cx="106" cy="32" r="17" class="app-bar-ring"/><path d="M98 26h16M98 32h12M98 38h8" class="app-bar-hit"/>' +
     '<text x="130" y="37" class="app-bar-text">conq86.github.io</text>' +
-    '<path d="M250 27a7 7 0 1 0 2 5M252 24v5h-5" class="app-bar-line"/>' +
+    '<path d="M251 27a7 7 0 1 0 2 5M253 24v5h-5" class="app-bar-line"/>' +
     '<rect x="274" y="12" width="40" height="40" rx="20" class="app-bar-pill"/><rect x="288" y="24" width="13" height="13" rx="3" class="app-bar-line"/><path d="M285 33v-9a3 3 0 0 1 3-3h9" class="app-bar-line"/>' +
     '</svg><figcaption>Safari\'s bar may look like this.</figcaption></figure>';
 
