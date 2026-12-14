@@ -22,8 +22,16 @@ var UA = {
   macSafari: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
   macChrome: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   macEdge: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
-  macFirefox: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0'
+  macFirefox: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0',
+  // iOS 26 and later freeze "iPhone OS 18_6"; only Version/NN says which Safari it is.
+  iphoneSafari26: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1',
+  iphoneSafari27: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Mobile/15E148 Safari/604.1',
+  ipadSafari27: 'Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Mobile/15E148 Safari/604.1',
+  iphoneEdge: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) EdgiOS/131.0.2903.92 Version/18.0 Mobile/15E148 Safari/604.1',
+  iphoneFirefox: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/133.0 Mobile/15E148 Safari/605.1.15'
 };
+function body(k, touchMac) { return A.steps(A.detect(UA[k], false, !!touchMac)).body; }
+function plain(html) { return html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ''); }
 
 test('Chrome on Android and Windows can install with the browser prompt', function () {
   var a = A.detect(UA.androidChrome, false, false), w = A.detect(UA.windowsChrome, false, false);
@@ -56,7 +64,7 @@ test('the installed app hides the button and is never called an in-app browser',
 test('an iPad in Safari (which says it is a Mac) gets the Add to Home Screen steps', function () {
   var i = A.detect(UA.ipadDesktopMode, false, true), s = A.steps(i);
   assert.strictEqual(i.ios, true); assert.strictEqual(i.macSafari, false);
-  assert.match(s.title, /Home Screen/); assert.match(s.body, /Share/); assert.match(s.body, /Add to Home Screen/); assert.match(s.body, /iPad/);
+  assert.match(s.title, /Home Screen/); assert.match(s.body, /Share/); assert.match(s.body, /Add to Home Screen/); assert.strictEqual(i.ipad, true); assert.match(s.body, /at the top, next to the address bar/);
 });
 test('Safari on a Mac gets File > Add to Dock; Chrome, Edge and Firefox on a Mac do not', function () {
   var s = A.detect(UA.macSafari, false, false);
@@ -67,6 +75,56 @@ test('Safari on a Mac gets File > Add to Dock; Chrome, Edge and Firefox on a Mac
 });
 test('every browser gets install steps it can follow', function () {
   Object.keys(UA).forEach(function (k) { var s = A.steps(A.detect(UA[k], false, k === 'ipadDesktopMode')); assert.ok(s.title && s.body, k); });
+});
+
+test('Safari on iOS 27 starts at the ≡ page menu left of the address bar, with a picture of the bar', function () {
+  var i = A.detect(UA.iphoneSafari27), b = body('iphoneSafari27');
+  assert.strictEqual(i.safariVersion, 27); assert.strictEqual(i.iosBrowser, 'safari'); assert.strictEqual(i.ipad, false);
+  assert.match(plain(b), /^Tap ≡\s+on the left of the address bar/);
+  assert.match(b, /class="app-bar"/); assert.match(b, /app-bar-ring/);
+  assert.doesNotMatch(plain(b), /Tap ⋯/);
+});
+test('Safari on iOS 26 starts at ⋯ right of the address bar', function () {
+  var b = plain(body('iphoneSafari26'));
+  assert.strictEqual(A.detect(UA.iphoneSafari26).safariVersion, 26);
+  assert.match(b, /^Tap ⋯\s+on the right of the address bar/); assert.doesNotMatch(b, /Tap ≡/);
+});
+test('Safari on iOS 18 and older taps Share in the bottom bar', function () {
+  var b = plain(body('iphoneSafari'));
+  assert.match(b, /^Tap Share\s+in the bar at the bottom/); assert.doesNotMatch(b, /≡|⋯/);
+});
+test('every iPhone and iPad route ends at View More, Add to Home Screen and Add, in that order', function () {
+  ['iphoneSafari', 'iphoneSafari26', 'iphoneSafari27', 'ipadSafari27', 'iphoneChrome', 'iphoneEdge', 'iphoneFirefox'].forEach(function (k) {
+    var b = plain(body(k)), v = b.indexOf('View More'), h = b.indexOf('Add to Home Screen'), a = b.indexOf('Tap Add');
+    assert.ok(b.indexOf('Share') >= 0 && v > b.indexOf('Share') && h > v && a > h, k + ': ' + b);
+    assert.match(b, /Edit Actions/, k);
+  });
+});
+test('on iOS 26 and 27 the Bottom and Top layouts are covered: Share on screen skips ahead', function () {
+  ['iphoneSafari26', 'iphoneSafari27'].forEach(function (k) { assert.match(plain(body(k)), /already see the Share button\s+on screen, tap it and skip to step 3/, k); });
+});
+test('iPad gets Share by the address bar with ≡ and ⋯ as the fallback, and no iPhone bar picture', function () {
+  [['ipadSafari27', false], ['ipadDesktopMode', true]].forEach(function (c) {
+    var i = A.detect(UA[c[0]], false, c[1]), b = A.steps(i).body;
+    assert.strictEqual(i.ipad, true, c[0]); assert.match(plain(b), /^Tap Share\s+at the top, next to the address bar/);
+    assert.match(plain(b), /≡/); assert.match(plain(b), /⋯/); assert.doesNotMatch(b, /class="app-bar"/);
+  });
+});
+test('Chrome on iPhone taps Share in its address bar; Edge and Firefox open their menu and can fall back to Safari', function () {
+  assert.strictEqual(A.detect(UA.iphoneChrome).iosBrowser, 'chrome');
+  assert.match(plain(body('iphoneChrome')), /^Tap Share\s+at the right end of the address bar/);
+  ['iphoneEdge', 'iphoneFirefox'].forEach(function (k) {
+    var i = A.detect(UA[k]); assert.strictEqual(i.iosBrowser, 'other', k); assert.strictEqual(i.safariVersion, null, k);
+    assert.match(plain(body(k)), /menu/); assert.match(plain(body(k)), /open this page in Safari/);
+  });
+});
+test('every button named in the iPhone steps has a picture with a label for screen readers', function () {
+  var b = body('iphoneSafari27');
+  ['page menu button', 'Share button', 'View More button', 'Add to Home Screen'].forEach(function (l) { assert.ok(b.indexOf('aria-label="' + l + '"') >= 0, l); });
+});
+test('the iPhone popup shows one progress note, not two', function () {
+  var s = A.steps(A.detect(UA.iphoneSafari27));
+  assert.strictEqual(s.ownNote, true); assert.strictEqual((s.body.match(/app-note/g) || []).length, 1);
 });
 
 console.log('\n' + passed + ' passed, ' + failures + ' failed');

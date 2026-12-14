@@ -367,6 +367,17 @@ audio,video{max-width:100%}
 .app-dialog p{font-size:15px;color:#c4cfda;margin:0 0 12px}
 .app-dialog .app-note{font-size:14px;color:#a5b5c5;border-left:2px solid #7ea34e;padding-left:10px}
 .app-dialog .row{margin-top:16px}
+.app-dialog .app-ic{display:inline-flex;vertical-align:-5px;width:24px;height:24px;align-items:center;justify-content:center;border-radius:7px;background:#1d2833;border:1px solid #34414d;color:#d3efb1}
+.app-dialog .app-ic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.app-dialog .app-sub{display:block;font-size:13.5px;line-height:1.5;color:#a5b5c5;margin-top:4px}
+.app-dialog .app-bar{margin:8px 0 4px;max-width:320px}
+.app-dialog .app-bar svg{display:block;width:100%;height:auto}
+.app-dialog .app-bar figcaption{font-size:12.5px;color:#8b9aaa;margin-top:2px}
+.app-bar-pill{fill:#1d2530;stroke:#3a4652}
+.app-bar-line{fill:none;stroke:#c4cfda;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.app-bar-hit{fill:none;stroke:#d3efb1;stroke-width:2.6;stroke-linecap:round}
+.app-bar-ring{fill:#a4dc5822;stroke:#a4dc58;stroke-width:2.5}
+.app-bar-text{fill:#c4cfda;font:500 12.5px system-ui,-apple-system,sans-serif}
 
 /* ---------- submit form ---------- */
 #submitHub{max-width:700px;margin:auto;padding:28px 20px 56px}
