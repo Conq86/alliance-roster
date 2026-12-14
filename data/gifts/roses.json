@@ -3,6 +3,22 @@
   "source": "Weekly Lucky Rose posts",
   "weeks": [
     {
+      "from": "2026-12-14",
+      "to": "2026-12-20",
+      "number": 8,
+      "rose": "Yellow",
+      "buffs": [
+        {
+          "name": "Construction Speed",
+          "value": "+20%"
+        }
+      ],
+      "duration": "2 hours",
+      "postedAt": "2026-12-14T12:54:00.000Z",
+      "id": "",
+      "via": "web"
+    },
+    {
       "from": "2026-12-07",
       "to": "2026-12-13",
       "number": 4,
