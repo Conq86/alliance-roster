@@ -150,3 +150,195 @@ Members without completed characters may be registered here using their exact ga
 ## Badge replacements
 
 - **ŁIØN badge (owner-approved 2026-11-08 UTC):** replaced `badges/lion.png` with Shawn's supplied lion-and-purple-dragon badge (`1000015236.jpg`). Converted JPEG to PNG without resizing or changing decoded pixels; 1280×1280. PNG SHA-256 `94cc32b05b3299056a229b8dd826430943496dd359820bbcee31ee213db00b05`. The earlier lion badge remains in Git history; `characters/lion.png` is unchanged.
+
+## Collection completion 2026-12 (production state)
+
+Started 2026-12-14 from Shawn's assignment to give every current POW and POWX member a character and an animated badge. Rules: `CHARACTER-RULES.md` (characters, verbatim from Shawn) and `BADGE-STYLE.md` (badges, observed). Membership comes from the live roster read on 2026-12-12 (`data/roster/latest.json`, `data/alliances/p0wx/latest.json`); matching uses the site's own `directory.js` logic (saved player-ID links first, then unique exact names). Status words for new work: `needed`, `concept`, `generated` (draft, not approved), `approved`, `committed`, `live`.
+
+### Counts at start
+
+| | POW | POWX |
+|---|---|---|
+| Current members | 98 | 100 |
+| Have a character | 49 | 0 |
+| Have a badge | 59 | 0 |
+| Need a character | 49 | 100 |
+| Need a badge | 39 | 100 |
+| Animated badges | 0 | 0 |
+
+### Unmatched artwork found at start
+
+| Art | Finding | Files |
+|---|---|---|
+| VaLLewyN | Likely •VaLLewyN• (uid 1307972991000713), now in POWX. Needs Shawn's confirmation before linking. | badges/vallewyn.png |
+| 仈仟 | Not in POW or POWX on 2026-12-12. Keep; archive decision waits for Shawn (may be a renamed member). | characters/baqian.png |
+| DrVenkmanOG | Not in POW or POWX on 2026-12-12. Keep; archive decision waits for Shawn (may be a renamed member). | characters/drvenkmanog.png |
+| Milman29 | Not in POW or POWX on 2026-12-12. Keep; archive decision waits for Shawn (may be a renamed member). | characters/milman29.png |
+| Ninja Chicken Z | Not in POW or POWX on 2026-12-12. Keep; archive decision waits for Shawn (may be a renamed member). | characters/ninja-chicken-z.png, badges/ninja-chicken-z.png |
+| Radi DE | Not in POW or POWX on 2026-12-12. Keep; archive decision waits for Shawn (may be a renamed member). | badges/radi-de.png |
+
+### Worklist (current members missing art)
+
+| Alliance | Member | Player ID | Flag | Needs | Status |
+|---|---|---|---|---|---|
+| POW | xD3V3LOP3Rx | 1703227458000713 | US | character | needed |
+| POW | M-K85 | 1087387956000713 | UN | character + badge | needed |
+| POW | PRIDE9 | 1409607120000713 | AU | badge | needed |
+| POW | Dontbotherme | 1997554356000713 | US | badge | needed |
+| POW | Mandel 웃 | 1534123880000713 | SE | character | needed |
+| POW | Ace ¥ | 1474296931000713 | US | badge | needed |
+| POW | Soyi | 1169195803000713 | ID | character | needed |
+| POW | DANI MIRZA | 1057715148000713 | KW | character + badge | needed |
+| POW | JohnSteel | 1028574237000705 | UN | character + badge | needed |
+| POW | ʚ nily ɞ | 1631704833000713 | DE | character | needed |
+| POW | R4CH33NG3L | 1924880446000713 | DE | character | needed |
+| POW | NIN89 | 1155993824000713 | US | character | needed |
+| POW | NishXReign | 1724450044000713 | BD | badge | needed |
+| POW | MØSA | 1673737265000713 | EG | character | needed |
+| POW | Pr1Mex | 1839887097000713 | GB | character + badge | needed |
+| POW | ceinna | 1041891992000713 | ID | character | needed |
+| POW | KICKERS7 | 1126185153000713 | HR | character | needed |
+| POW | MTK1928 | 1027487504000713 | ZA | badge | needed |
+| POW | Jessylvs | 1397058078000713 | BR | character | needed |
+| POW | Fawaz O | 1531391538000713 | SA | character + badge | needed |
+| POW | Kunfayakun | 1088076454000713 | ID | character | needed |
+| POW | Luieee | 1173176963000713 | RO | character + badge | needed |
+| POW | Farut | 1306655933000713 | CP | character + badge | needed |
+| POW | NITE NITE | 1267875660000713 | US | character | needed |
+| POW | ROY Z | 1666648954000713 | UN | character + badge | needed |
+| POW | N8Gris | 1319014653000713 | US | character + badge | needed |
+| POW | LongOak | 1719773606000713 | AU | character | needed |
+| POW | SpeedB | 1954132817000713 | US | badge | needed |
+| POW | KainMely | 2005627937000713 | VN | character + badge | needed |
+| POW | RODxOxD | 1328765560000713 | CA | badge | needed |
+| POW | salem232 | 1386661369000713 | IQ | badge | needed |
+| POW | Nüffel | 1321927292000713 | UN | character | needed |
+| POW | Kսri | 1277180731000713 | UN | character + badge | needed |
+| POW | KrampuZ | 1351328112000713 | KR | character + badge | needed |
+| POW | Hell081991 | 1329896536000713 | US | character + badge | needed |
+| POW | ༺  Panda  シ | 1060290487000713 | DE | character | needed |
+| POW | Mr EL Chapo | 1664304683000713 | US | character + badge | needed |
+| POW | Hopkilla | 1830088949000713 | US | character + badge | needed |
+| POW | NurseRachet | 1186169279000713 | US | character + badge | needed |
+| POW | BiggJohn | 1897871860000713 | US | character | needed |
+| POW | MrALi | 1837559841000713 | IQ | character | needed |
+| POW | TheDuckCH | 1897369261000713 | CH | character | needed |
+| POW | xDeesNutsx | 1717633446000713 | US | character + badge | needed |
+| POW | zombie slayer1 | 1778271082000713 | GB | badge | needed |
+| POW | SugarBugga | 1525073951000718 | US | character | needed |
+| POW | Jay725 | 1125196976000713 | US | character + badge | needed |
+| POW | şeymoş | 1220606533000713 | TR | character + badge | needed |
+| POW | Nixiaa | 1592718965000713 | UN | character | needed |
+| POW | Homerisfat | 1984413711000713 | GB | character + badge | needed |
+| POW | Hannibal Brc | 1076190406000713 | UN | character + badge | needed |
+| POW | Rhetty Set Go | 1053288803000713 | US | character + badge | needed |
+| POW | xMF•RaZoRx | 1690563856000713 | US | character | needed |
+| POW | FUTONtheGAS | 1103612321000713 | US | character + badge | needed |
+| POW | thelongone | 2058792531000713 | US | character + badge | needed |
+| POW | Dmmmbdmmmmmb | 1120457058000713 | US | character + badge | needed |
+| POW | Ahmad mag | 1213325084000713 | EG | badge | needed |
+| POW | Sarah86 | 1317687292000713 | US | badge | needed |
+| POW | Ezzzgii | 1587836484000713 | TR | character | needed |
+| POW | -Misha- | 1681883013000713 | NP | character + badge | needed |
+| POW | Xx KANGA xX | 2057068213000713 | US | character + badge | needed |
+| POW | Syd Smith II | 1242436522000713 | AU | badge | needed |
+| POWX | Hende36 | 1550731409000718 | US | character + badge | needed |
+| POWX | JohnDoeBoe | 1068955351000718 | EU | character + badge | needed |
+| POWX | 『SYD』 | 1311751339000713 | CA | character + badge | needed |
+| POWX | aSaP KuSh | 1840706824000711 | US | character + badge | needed |
+| POWX | TheBlackForest | 1204060114000718 | US | character + badge | needed |
+| POWX | Artemis IV | 1416568609000718 | LU | character + badge | needed |
+| POWX | Afrõ | 1645543006000718 | BO | character + badge | needed |
+| POWX | LaTitania | 1448693698000718 | SK | character + badge | needed |
+| POWX | Coleman221983 | 1279805622000718 | US | character + badge | needed |
+| POWX | CLuE | 1751704594000713 | US | character + badge | needed |
+| POWX | Roadblock10 | 1570044561000718 | US | character + badge | needed |
+| POWX | Darkest Hour | 1097389332000713 | US | character + badge | needed |
+| POWX | daní | 1893741971000718 | US | character + badge | needed |
+| POWX | ChuckOfWar | 1576864281000718 | US | character + badge | needed |
+| POWX | MUUUT | 2020650946000713 | US | character + badge | needed |
+| POWX | Sinister Hunter | 1874686278000713 | GB | character + badge | needed |
+| POWX | TyIer | 1000483316000716 | PL | character + badge | needed |
+| POWX | •VaLLewyN• | 1307972991000713 | VN | character + badge | needed |
+| POWX | Limburg | 1682503107000713 | US | character + badge | needed |
+| POWX | Medium Pace | 1087526795000713 | US | character + badge | needed |
+| POWX | WienerPatrol | 1838277973000718 | GB | character + badge | needed |
+| POWX | spiderpig69 | 1320996821000715 | US | character + badge | needed |
+| POWX | Dino Jìm | 1689107146000718 | IE | character + badge | needed |
+| POWX | ShinmonBenimaru | 1448951991000718 | JP | character + badge | needed |
+| POWX | DYNO | 1563121077000713 | VN | character + badge | needed |
+| POWX | Rāvyn | 1779286803000713 | US | character + badge | needed |
+| POWX | Hobie888 | 1888845426000713 | US | character + badge | needed |
+| POWX | NerdyMom | 1390789387000713 | US | character + badge | needed |
+| POWX | JMilo | 1548837461000718 | CP | character + badge | needed |
+| POWX | Sofia-saurus | 2023696765000713 | US | character + badge | needed |
+| POWX | Rafa1eo | 1442249126000718 | UN | character + badge | needed |
+| POWX | Aj5022 | 1133174586000713 | US | character + badge | needed |
+| POWX | 亗MOHAMMED〆 | 1481458058000718 | YE | character + badge | needed |
+| POWX | IxZEUSxI | 1257480451000718 | US | character + badge | needed |
+| POWX | Ephedra | 1251790297000718 | US | character + badge | needed |
+| POWX | BROLY619 | 1396582242000713 | MX | character + badge | needed |
+| POWX | DarZoOo | 1455401037000718 | UN | character + badge | needed |
+| POWX | SKYYGATORZ | 2237812395000717 | MY | character + badge | needed |
+| POWX | Kruegerail | 1754239504000718 | TR | character + badge | needed |
+| POWX | Alp0628 | 1747235042000713 | TR | character + badge | needed |
+| POWX | SAL’ | 1868042783000718 | SA | character + badge | needed |
+| POWX | onlyMe | 1828297536000712 | ID | character + badge | needed |
+| POWX | Redrum38 愛 | 1556899860000718 | US | character + badge | needed |
+| POWX | Lergan | 1659257603000713 | BR | character + badge | needed |
+| POWX | Perceval1320 | 1643602243000713 | MX | character + badge | needed |
+| POWX | mohamad99 | 1829547681000713 | JO | character + badge | needed |
+| POWX | JJVW | 1171018837000713 | CP | character + badge | needed |
+| POWX | SheaBird | 2036201104000713 | US | character + badge | needed |
+| POWX | Pr1meval | 1740957052000713 | IE | character + badge | needed |
+| POWX | LADYHawke | 1131519677000713 | US | character + badge | needed |
+| POWX | ArkantoS ReborN | 1313688848000716 | BD | character + badge | needed |
+| POWX | Kutlu ocmak | 1607363962000713 | TR | character + badge | needed |
+| POWX | SURE | 1509020984000709 | US | character + badge | needed |
+| POWX | Emily321 | 1323009101000713 | US | character + badge | needed |
+| POWX | Qanoon | 1276841535000713 | PK | character + badge | needed |
+| POWX | Freeze 9 | 1892564564000713 | US | character + badge | needed |
+| POWX | Marv 101 | 1303573865000718 | US | character + badge | needed |
+| POWX | Hudlia | 1635134864000718 | US | character + badge | needed |
+| POWX | Trumppp | 1162371049000718 | TO | character + badge | needed |
+| POWX | Captain BT | 1865797217000718 | US | character + badge | needed |
+| POWX | Joker-s80 | 1292490919000715 | US | character + badge | needed |
+| POWX | Canada proud | 1349637286000713 | CA | character + badge | needed |
+| POWX | Shieldmaiden7 | 1515227331000713 | US | character + badge | needed |
+| POWX | AAde | 1048520800000713 | UN | character + badge | needed |
+| POWX | NKhattak | 1832824439000713 | PK | character + badge | needed |
+| POWX | TheEvilDead2 | 1887098869000717 | CA | character + badge | needed |
+| POWX | CƠM | 2058235339000713 | VN | character + badge | needed |
+| POWX | LengMan | 1860432555000713 | GB | character + badge | needed |
+| POWX | Pig Butcher | 1920249681000718 | US | character + badge | needed |
+| POWX | Dbl Barrel | 2060546601000713 | US | character + badge | needed |
+| POWX | SMÜG-メ | 1548629761000718 | PK | character + badge | needed |
+| POWX | JEENIOUS | 1656691346000713 | US | character + badge | needed |
+| POWX | 亗Angelina〆 | 1631214233000718 | EU | character + badge | needed |
+| POWX | azazel75 gabi | 1475364678000713 | HU | character + badge | needed |
+| POWX | Maso Land | 2041341201000713 | AU | character + badge | needed |
+| POWX | OozZ | 1897589471000713 | SA | character + badge | needed |
+| POWX | Wallstreet† | 1195266725000718 | MY | character + badge | needed |
+| POWX | Elghaly21 | 1233519884000713 | QA | character + badge | needed |
+| POWX | Mattsallfolks | 1385223063000713 | US | character + badge | needed |
+| POWX | IL Fenomeno2 | 1208550731000713 | DE | character + badge | needed |
+| POWX | Jersey Rob | 1126292116000713 | US | character + badge | needed |
+| POWX | MICKUS | 1298577112000713 | EG | character + badge | needed |
+| POWX | XxRuthlessxX | 2058712521000713 | US | character + badge | needed |
+| POWX | Majestic Dumpy | 1797500129000718 | US | character + badge | needed |
+| POWX | TheOnlyCol | 1327820451000713 | US | character + badge | needed |
+| POWX | SHQ7799 | 1255581616000713 | PL | character + badge | needed |
+| POWX | PawLord | 1068083605000718 | SK | character + badge | needed |
+| POWX | Rhetto 77 | 1977177201000713 | US | character + badge | needed |
+| POWX | Stitches87 | 1355106376000713 | US | character + badge | needed |
+| POWX | Rose Rk | 1171150017000713 | UN | character + badge | needed |
+| POWX | MrsSure | 1501800277000709 | US | character + badge | needed |
+| POWX | Bobcat01 | 2060445044000713 | ZA | character + badge | needed |
+| POWX | Fighter0007 | 1219979330000713 | UN | character + badge | needed |
+| POWX | DontLookNow | 2058721856000713 | CA | character + badge | needed |
+| POWX | ALIBALOUCHI | 1073744687000713 | PK | character + badge | needed |
+| POWX | UltimateHero | 1922049927000713 | IT | character + badge | needed |
+| POWX | AlayA | 1004597285000713 | UN | character + badge | needed |
+| POWX | MaCherie | 2038118639000713 | US | character + badge | needed |
+| POWX | reverZeTaco | 1996601758000713 | US | character + badge | needed |
+| POWX | GiR | 1834119802000718 | UN | character + badge | needed |
