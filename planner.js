@@ -577,34 +577,35 @@
     const {grade,step}=placement(code);
     return grade?grades[grade]+(gradeStart[grade]>=3?' '+Math.floor(step/5)+'★'+(step%5?' '+step%5+'/5':''):''):'Empty';
   }
-  function refSlot(e,role,code,i){
+  function refSlot(e,role,code,i,picking){
     const key=refKey(e.key,i),{grade,step}=placement(code),start=gradeStart[grade],name='Slot '+(i+1);
-    const option=(g,label)=>`<option value="${g}" ${grade===g?'selected':''}>${label}</option>`;
-    const button=(n,label,action,extra='')=>`<button type="button" data-ref-slot="${key}" data-piece="${n}" aria-label="${name} ${action}" ${extra}>${label}</button>`;
-    const price=(a,b)=>Object.entries(refFees(a,b)).map(([g,n])=>fmt(n)+' '+grades[g].toLowerCase()).join(' + ');
     const planned=mode==='plan'&&code!==current(key);
-    const stars=start>=3?`<div class="p-ref-stars">${[1,2,3,4,5].map(n=>button(n*5,'★','set '+n+' stars','aria-pressed="'+(step>=5*n)+'"')).join('')}</div>
-      <div class="p-ref-step">${button(step-1,'−','remove piece',step?'':'disabled')}<span>${step===25?'5★ Max':Math.floor(step/5)+'★ · '+step%5+'/5 pieces'}</span>${button(step+1,'+','add piece',step===25?'disabled':'')}</div>
-      ${step<25?`<small>Next piece · ${price(code,code+1)} fragments</small><small>Next star · ${price(code,start+5*(Math.floor(step/5)+1))} fragments</small>`:''}`:'';
-    return `<article><header><strong>${name}</strong><select data-ref-grade="${key}" aria-label="${name} ${esc(role.job)} grade">${option('','Empty')}${Object.keys(grades).filter(g=>role.grades[g]).map(g=>option(g,g+' · '+grades[g])).join('')}</select></header>
-      ${stars}${code?`<small>${refStat(role,refTotals(role,[code]))}</small>`:''}
-      ${planned?`<small class="p-plan-tag">${refLabel(current(key))} → ${refLabel(code)}</small>`:''}</article>`;
+    const delta=planned?`<small class="p-plan-tag">${refLabel(current(key))} → ${refLabel(code)}</small>`:'';
+    if(picking===key){
+      const choices=Object.keys(role.grades).reverse().map(g=>`<button data-ref-choice="${key}" data-grade="${g}" aria-pressed="${grade===g}">
+        <b>${g}</b><span>${grades[g]} ${esc(role.job)}<small>${refStat(role,refTotals(role,[gradeStart[g]]))}</small></span></button>`).join('');
+      return `<article class="p-ref-pick"><header><strong>${name}</strong><button data-ref-open="${e.key}">Cancel</button></header>${choices}</article>`;
+    }
+    if(!code)return `<button class="p-ref-add" data-ref-pick="${key}"><small>${name}</small><b aria-hidden="true">+</b>Add ${esc(role.job)}${delta}</button>`;
+    const price=to=>Object.entries(refFees(code,to)).map(([g,n])=>fmt(n)+' '+grades[g].toLowerCase()).join(' + ');
+    const stars=start>=3?`<div><small>${Math.floor(step/5)} of 5 stars · ${step===25?'Max':step%5+' of 5 pieces'}</small>
+      ${pieceRow(key,step,5,{offset:start,name:'refugee star'})}${pieceStep(key,'refugee')}</div>
+      ${step<25?`<small>Next piece · ${price(code+1)} fragments<br>Next star · ${price(start+5*(Math.floor(step/5)+1))} fragments</small>`:''}`:'<small>This grade cannot star up.</small>';
+    return `<article data-grade="${grade}"><header><strong>${name} · ${grades[grade]}</strong><button data-ref-pick="${key}">Change</button></header>
+      <strong>${esc(role.job)}</strong><small>${refStat(role,refTotals(role,[code]))}</small>${stars}${delta}
+      <button class="p-text-button" data-ref-choice="${key}" data-grade="">Remove</button></article>`;
   }
-  function refugeeEditor(key){
+  function refugeeEditor(key,picking=''){
     const e=byKey.get(key),role=extras.refugees.roles[e.raw.id],codes=crew(key);
-    const list=refBuildings().map(b=>`<option value="${b.key}" ${b===e?'selected':''}>${esc(b.name)} · ${esc(extras.refugees.roles[b.raw.id].job)} (${crew(b.key).filter(Boolean).length}/4)</option>`).join('');
     const planned=mode==='plan'&&codes.some((c,i)=>c!==current(refKey(key,i)));
     const fees={};
     if(planned)codes.forEach((c,i)=>{for(const [g,n] of Object.entries(refFees(current(refKey(key,i)),c)))fees[g]=(fees[g]||0)+n;});
     const cost=Object.entries(fees).map(([g,n])=>fmt(n)+' '+grades[g].toLowerCase()).join(' + ');
-    drawer(`<section class="p-ref"><h2>Refugees</h2>
-      <select data-ref-building aria-label="Choose a building and profession">${list}</select>
-      <h3>${esc(role.job)} · ${esc(e.name)}</h3>
+    drawer(`<section class="p-ref"><div class="p-detail-head">${picture(entryArt(e))}<div><h2>${esc(e.name)}</h2><strong>Refugees · ${codes.filter(Boolean).length}/4</strong></div></div>
       <div class="p-ref-total">${planned?`<small>Current · ${refStat(role,refTotals(role,crew(key,current)))}</small>`:''}
       <strong>${mode==='plan'?'Planned':'Current'} · ${refStat(role,refTotals(role,codes))}</strong>
       ${cost?`<span>Plan cost · ${cost} fragments</span>`:''}</div>
-      <p class="p-note">Choose a grade for each assigned ${esc(role.job)}. Tap a star or use + for one piece. Only purple and orange can star up.</p>
-      <div class="p-ref-slots">${codes.map((c,i)=>refSlot(e,role,c,i)).join('')}</div>
+      <div class="p-ref-slots">${codes.map((c,i)=>refSlot(e,role,c,i,picking)).join('')}</div>
       <p class="p-note">${e.raw.id==='military-center'?'Unit cap is shown separately from each hero’s troop capacity. ':''}Each building has its own assignments. Plan costs assume a replacement starts at zero stars. Recruitment is excluded.</p></section>`,'ref:'+key);
   }
   function setRefugee(key,code){
@@ -617,13 +618,12 @@
     const role=extras.refugees.roles[e.raw.id];
     if(!role)return '';
     const n=crew(e.key).filter(Boolean).length;
-    return `<button class="p-ref-open" data-ref-open="${e.key}">${esc(role.job)} · ${n}/4</button>`;
+    return `<button class="p-ref-open" data-ref-open="${e.key}">Refugees · ${n}/4</button>`;
   }
   function buildings() {
     const groups={'Headquarters':['headquarters'],'Faction buildings':['toxic-garden','dawn-tower','order-hall'],'Formations':['formation'],'Troop camps':['shooter-camp','assaulter-camp','rider-camp'],'Laboratories':['laboratory','lab-no-2'],'Military':['rally-square','hospital','emergency-center','radar','restaurant','reservist-camp']};
     const assigned=new Set(Object.values(groups).flat());groups.Shelter=data.buildings.map(b=>b.id).filter(id=>!assigned.has(id));
-    const available=refBuildings(),filled=available.reduce((n,e)=>n+crew(e.key).filter(Boolean).length,0);
-    return `<div class="p-tools"><button class="btn primary" data-ref-open="b:alliance-center">Refugees · ${filled}/${available.length*4} assigned</button><small>Assign by building and plan star upgrades</small></div>`+Object.entries(groups).map(([name,ids])=>{const list=filtered().filter(e=>ids.includes(e.raw.id)).sort((a,b)=>ids.indexOf(a.raw.id)-ids.indexOf(b.raw.id)||(a.copy||1)-(b.copy||1));return !list.length?'':`<h2 class="p-group-title">${name}</h2><div class="p-building-grid">${list.map(e=>`<article class="p-building">${picture(entryArt(e))}<div><h3>${esc(e.name)}</h3>${stepper(e)}<button class="p-text-button" data-detail="${e.key}">Details</button>${refLink(e)}${target(e.key)>current(e.key)?`<small class="p-plan-tag">${current(e.key)} → ${target(e.key)}</small>`:''}</div></article>`).join('')}</div>`;}).join('');
+    return Object.entries(groups).map(([name,ids])=>{const list=filtered().filter(e=>ids.includes(e.raw.id)).sort((a,b)=>ids.indexOf(a.raw.id)-ids.indexOf(b.raw.id)||(a.copy||1)-(b.copy||1));return !list.length?'':`<h2 class="p-group-title">${name}</h2><div class="p-building-grid">${list.map(e=>`<article class="p-building">${picture(entryArt(e))}<div><h3>${esc(e.name)}</h3>${stepper(e)}<button class="p-text-button" data-detail="${e.key}">Details</button>${refLink(e)}${target(e.key)>current(e.key)?`<small class="p-plan-tag">${current(e.key)} → ${target(e.key)}</small>`:''}</div></article>`).join('')}</div>`;}).join('');
   }
   function heroTile(h,picker,power=0,eager=false) {
     const lv=heroLevel(h.id),hs=Core.heroStars(value(heroKey(h.id,'rank'))||1),stars=hs.awakened?`${hs.redStars} red ★`:`${hs.stars}★`;
@@ -882,8 +882,9 @@
     return `<div class="p-plug-ctl"><div class="p-plug-stars${top>5?' ten':''}" role="group" aria-label="Stars, ${st} of ${top}">${starBtns}</div><div class="p-plug-progress"><span>${st>=top?'Max stars':`Star-Up Progress <b>${pr}/8</b>`}</span></div>${track}<div class="p-piece-step"><button data-p-step="${esc(key)}" data-delta="-1" ${lv<=min?'disabled':''} aria-label="Back one Star-Up step">− step</button><button data-p-step="${esc(key)}" data-delta="1" ${lv>=cap?'disabled':''} aria-label="Forward one Star-Up step">+ step</button></div></div>`;
   }
   function pieceStep(key,label){
-    const e=byKey.get(key),lv=value(key),min=mode==='plan'?current(key):0,cap=capFor(e);
-    return `<div class="p-piece-step"><button data-p-step="${esc(key)}" data-delta="-1" ${lv<=Math.max(min,key.endsWith(':rank')?1:0)?'disabled':''} aria-label="Remove one ${esc(label)} piece">− piece</button><button data-p-step="${esc(key)}" data-delta="1" ${lv>=cap?'disabled':''} aria-label="Add one ${esc(label)} piece">+ piece</button>${maxButton(e,lv)}</div>${maxNote(e)}`;
+    const e=byKey.get(key),lv=value(key),base=e.refBuilding?gradeStart[placement(lv).grade]:0;
+    const min=base||(mode==='plan'?current(key):0),cap=base?base+25:capFor(e);
+    return `<div class="p-piece-step"><button data-p-step="${esc(key)}" data-delta="-1" ${lv<=Math.max(min,key.endsWith(':rank')?1:0)?'disabled':''} aria-label="Remove one ${esc(label)} piece">− piece</button><button data-p-step="${esc(key)}" data-delta="1" ${lv>=cap?'disabled':''} aria-label="Add one ${esc(label)} piece">+ piece</button>${base?`<button class="p-max" data-set="${key}" data-value="${cap}" ${lv===cap?'disabled':''}>Max</button>`:maxButton(e,lv)}</div>${maxNote(e)}`;
   }
   const STAT_NAMES=['Hero ATK','Hero DEF','Hero ATK %','Hero DEF %','Troop capacity','Troop capacity %'];
   const statText=(n,i)=>i===2||i===3||i===5?`+${n.toFixed(1)}%`:`+${fmt(Math.round(n))}`;
@@ -1100,11 +1101,15 @@
     });
   }
   async function onClick(event) {
-    const ref=event.target.closest('[data-ref-open],[data-ref-slot]');
+    const ref=event.target.closest('[data-ref-open],[data-ref-pick],[data-ref-choice]');
     if(ref){
-      const {refOpen,refSlot,piece}=ref.dataset;
+      const {refOpen,refPick,refChoice,grade}=ref.dataset;
       if(refOpen)return refugeeEditor(refOpen);
-      return setRefugee(refSlot,gradeStart[placement(value(refSlot)).grade]+Number(piece));
+      if(refPick)return refugeeEditor(byKey.get(refPick).refBuilding,refPick);
+      const original=current(refChoice);
+      if(placement(value(refChoice)).grade===grade)return refugeeEditor(byKey.get(refChoice).refBuilding);
+      const restore=mode==='plan'&&placement(original).grade===grade;
+      return setRefugee(refChoice,restore?original:gradeStart[grade]||0);
     }
     const special=event.target.closest('[data-mode],[data-tree],[data-detail],[data-p-step],[data-p-max],[data-set],[data-zoom],[data-hero],[data-close],[data-activate],[data-deactivate],[data-battle],[data-squad],[data-slot],[data-pick],[data-remove],[data-vtab],[data-vmod],[data-vpart],[data-formation]');
     if(special && root.contains(special)) {
@@ -1118,7 +1123,9 @@
       if(d.deactivate){changeLevel(heroKey(d.deactivate),0);heroDetail(d.deactivate);return;}
       if(d.pStep||d.set||d.pMax) {
         const key=d.pStep||d.set||d.pMax,wasDrawer=!!special.closest('.p-drawer');
-        changeLevel(key,d.pMax?Math.max(value(key),maxFor(byKey.get(key)).to):d.pStep?value(key)+Number(d.delta):Number(d.value));
+        const next=d.pMax?Math.max(value(key),maxFor(byKey.get(key)).to):d.pStep?value(key)+Number(d.delta):Number(d.value);
+        if(byKey.get(key)?.refBuilding)return setRefugee(key,next);
+        changeLevel(key,next);
         if(wasDrawer){if(key.startsWith('h:'))heroDetail(key.split(':')[1]);else detail(key);}return;
       }
       if(d.vtab){vtab=d.vtab;render();return;}
@@ -1179,12 +1186,6 @@
   }
   async function onChange(event) {
     const input=event.target;
-    if(input.hasAttribute('data-ref-building'))return refugeeEditor(input.value);
-    if(input.dataset.refGrade){
-      const key=input.dataset.refGrade,original=current(key);
-      const restore=mode==='plan'&&placement(original).grade===input.value;
-      return setRefugee(key,restore?original:gradeStart[input.value]||0);
-    }
     if(input.dataset.timer)return;
     if(input.dataset.setting){const key=input.dataset.setting,[min,max]=SETTINGS[key]||[],v=Number(input.value);if(!(key in SETTINGS)||input.value===''||!Number.isInteger(v)||v<min||v>max){input.setCustomValidity(`Enter a whole number from ${min} to ${max}.`);input.reportValidity();return;}input.setCustomValidity('');checkpoint();store.settings[key]=v;save();render();return;}
     if(input.dataset.outfit){const id=input.dataset.outfit.split(':')[1];changeLevel(input.dataset.outfit,input.checked?1:0);heroDetail(id);return;}
