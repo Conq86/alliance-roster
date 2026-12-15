@@ -606,7 +606,11 @@
       <strong>${mode==='plan'?'Planned':'Current'} · ${refStat(role,refTotals(role,codes))}</strong>
       ${cost?`<span>Plan cost · ${cost} fragments</span>`:''}</div>
       <div class="p-ref-slots">${codes.map((c,i)=>refSlot(e,role,c,i,picking)).join('')}</div>
-      <p class="p-note">${e.raw.id==='military-center'?'Unit cap is shown separately from each hero’s troop capacity. ':''}Each building has its own assignments. Plan costs assume a replacement starts at zero stars. Recruitment is excluded.</p></section>`,'ref:'+key);
+      <details class="p-note"><summary>How the bonuses are counted</summary>
+      <p>These estimates use the full skill values in Last Z PC build 1.250.735, including partial pieces. The star description can show a smaller bonus. It is not added again.</p>
+      ${e.raw.id==='military-center'?'<p>Officers raise the base unit cap. An orange Officer starts at +250 and reaches +1,250 at five stars. The five-star description shows +500.</p>':''}
+      ${e.raw.id==='alliance-center'?'<p>Five-star help duration is +450s for orange and +288s for purple in the skill table. The star descriptions show +225s and +140s. Base help time is excluded.</p>':''}
+      <p>Replacement costs start at zero stars and exclude recruitment. Fragment estimates use community data.</p></details></section>`,'ref:'+key);
   }
   function setRefugee(key,code){
     const slot=byKey.get(key);
