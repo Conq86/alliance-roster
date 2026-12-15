@@ -336,5 +336,76 @@
     return {plan: typeof plan.name === 'string' ? plan.name.slice(0, 80) : 'My plan', upgrades: raised.length,
       next: first ? {name: name(first.key), from: first.from, to: first.to} : null, hq: level(cur['b:headquarters']) || null};
   }
-  return {planSummary, allianceLevels, formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearMax, gearUnlock, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet, moduleStats, pluginPower, exclusiveState, exclusiveShards, cleanLevels};
+  /* Building copies the game gives every account. The planner keys the first copy b:<id> and the rest b:<id>:<n>. */
+  const BUILDING_COPIES = {formation: 4, hospital: 2, residence: 6, farmhouse: 4, lumberyard: 4, 'steel-plant': 5, warehouse: 3, 'wind-turbine': 4, 'smelting-plant': 4, 'training-ground': 4, watchtower: 3};
+
+  /* Research and building power the way the game's profile splits it. Both tables hold the power a level
+     gives in total (not per step), so a level is read straight off its row. Season buildings count as
+     buildings in the game, keyed a:season:<id> here. */
+  function sectionPower(ref, combat, read) {
+    var research = 0, building = 0, season = 0;
+    (ref.research || []).forEach(function (t) {
+      t.nodes.forEach(function (n) {
+        var lv = read('r:' + t.id + ':' + n.id), stat = lv && (n.stats || []).find(function (s) { return s.key === 'power'; });
+        if (stat) research += stat.values[Math.min(lv, stat.values.length) - 1] || 0;
+      });
+    });
+    (ref.buildings || []).forEach(function (b) {
+      for (var i = 1; i <= (BUILDING_COPIES[b.id] || 1); i++) {
+        var lv = read(i === 1 ? 'b:' + b.id : 'b:' + b.id + ':' + i), row = lv && b.costs.find(function (c) { return c.level === lv; });
+        if (row && typeof row.power === 'number') building += row.power;
+      }
+    });
+    Object.keys(combat.buildingPower || {}).forEach(function (id) {
+      if (id.indexOf('season-') !== 0) return;
+      var lv = read('a:season:' + id), rows = combat.buildingPower[id];
+      if (lv) season += rows[Math.min(lv, rows.length) - 1] || 0;
+    });
+    return {research: research, building: building + season, seasonBuilding: season};
+  }
+
+  /* Planner totals next to the player's own profile read, one row per part of the game's power split.
+     Power from buildings, research, heroes and the vehicle never goes down, so a planner total below the
+     read is missing entries however old the read is. Above the read means upgrades since it was taken,
+     or an entry set too high. Army is shown from the game only: the planner does not track troops.
+     facts says what is entered, so a short row can name the likely gap. */
+  var POWER_PARTS = [
+    {part: 'building', label: 'Buildings', section: 'buildings'},
+    {part: 'research', label: 'Research', section: 'research'},
+    {part: 'hero', label: 'Heroes', section: 'heroes'},
+    {part: 'vehicle', label: 'Vehicle', section: 'vehicle'}
+  ];
+  function listWords(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
+  function powerHints(part, f) {
+    var out = [];
+    if (part === 'building') {
+      if (f.season > 0 && !f.seasonBuildings) out.push('No season buildings entered yet. The game counts them in building power.');
+      var zero = f.zeroBuildings || [];
+      if (zero.length) out.push((zero.length > 6 ? zero.length + ' buildings are' : listWords(zero) + (zero.length === 1 ? ' is' : ' are')) + ' at level 0 here.');
+    } else if (part === 'research') {
+      if (f.emptyTrees) out.push(f.emptyTrees + ' research tree' + (f.emptyTrees === 1 ? ' has' : 's have') + ' nothing entered.');
+    } else if (part === 'hero') {
+      out.push('You have entered ' + f.heroes + ' hero' + (f.heroes === 1 ? '' : 'es') + '. The game counts every hero you own, in a squad or not.');
+    } else if (part === 'vehicle') {
+      var slots = f.pluginSlots || [], none = [], some = [];
+      slots.forEach(function (n, q) { if (!n) none.push(q + 1); else if (n < 4) some.push('Squad ' + (q + 1) + ' has ' + n + ' of 4'); });
+      if (none.length || some.length) out.push('Tactical Plugins are not all entered: ' + listWords(some.concat(none.length ? [(none.length === 1 ? 'Squad ' : 'Squads ') + listWords(none.map(String)) + (none.length === 1 ? ' has' : ' have') + ' none'] : [])) + '. The game counts the plugins in all four formations.');
+      if (f.modulesAtZero) out.push(f.modulesAtZero + ' exterior module' + (f.modulesAtZero === 1 ? ' is' : 's are') + ' at level 0.');
+    }
+    return out;
+  }
+  function powerCheck(planner, profile, facts, now) {
+    var split = profile && profile.powerBreakdown;
+    if (!split || !POWER_PARTS.every(function (p) { return Number.isFinite(split[p.part]); })) return null;
+    var at = Date.parse(profile.collectedAt), days = Number.isFinite(at) ? Math.max(0, Math.floor(((now || Date.now()) - at) / 864e5)) : null;
+    var rows = POWER_PARTS.map(function (p) {
+      var mine = Math.round(planner[p.part] || 0), game = split[p.part], gap = mine - game;
+      var status = !mine && game ? 'empty' : Math.abs(gap) <= game * 0.01 ? 'match' : gap < 0 ? 'short' : 'above';
+      return {part: p.part, label: p.label, section: p.section, planner: mine, game: game, gap: gap, status: status,
+        hints: status === 'short' || status === 'empty' ? powerHints(p.part, facts || {}) : []};
+    });
+    return {at: profile.collectedAt || null, days: days, old: days !== null && days > 7, rows: rows,
+      army: Number.isFinite(split.army) ? split.army : null, short: rows.filter(function (r) { return r.status === 'short' || r.status === 'empty'; }).length};
+  }
+  return {planSummary, allianceLevels, formatDuration, adjustTime, reduce, parseGate, gateStatus, treePercent, miaBonus, vehicleUpgrade, queueFinish, heroStars, gearStars, gearCap, gearMax, gearUnlock, gearState, vehicleNext, modChain, phaseRewards, partWorth, partState, partCost, formationSet, moduleStats, pluginPower, exclusiveState, exclusiveShards, cleanLevels, BUILDING_COPIES, sectionPower, powerCheck};
 });
