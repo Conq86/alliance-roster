@@ -227,14 +227,17 @@
 
   /* Tactical Plugin power. table[quality] lists power at 0, 1, 2 ... stars; a plugin between stars
      (grade > 0) is worth statFactor x its hero ATK or DEF for qualities I to III, which matches all 18 star
-     values. Quality IV between stars is not known: we show the last full star and exact is false. */
+     values. Ultra (IV) power climbs in 8 equal steps from one star to the next (Star-Up Progress X/8):
+     Shawn's four Wings of Dawn plugins on 2026-12-15 showed 1 star 7/8 = 286,000, 2 stars 0/8 = 294,000,
+     2 stars 4/8 = 342,000, 2 stars 7/8 = 378,000 and 3 stars = 390,000, all on that line. Every star band
+     in the table splits into whole 1,000s this way. */
   function pluginPower(pp, quality, star, grade, stat) {
     var rows = pp.byQuality[String(quality)];
     if (!rows) return {power: 0, exact: false};
     var s = Math.max(0, Math.min(rows.length - 1, star || 0));
     if (!grade || s >= rows.length - 1) return {power: rows[s], exact: true};
     if (quality < 5) return {power: Math.round(pp.statFactor * (stat || 0)), exact: true};
-    return {power: rows[s], exact: false};
+    return {power: Math.round(rows[s] + (rows[s + 1] - rows[s]) * Math.min(grade, 8) / 8), exact: true};
   }
 
   /* Exclusive weapon. ex.star[n-1] is item power after n Star Up steps, ex.starSt[n-1] the hero stats

@@ -296,10 +296,26 @@ test('tactical plugin power: table at whole stars, 300 x stat between stars for 
       var r = C.pluginPower(pp, ch.quality, row[0], row[1], ch.fx[flat][Math.min(i, ch.fx[flat].length - 1)]);
       if (!row[1]) assert.strictEqual(r.power, pp.byQuality[ch.quality][row[0]], ch.id + ' star ' + row[0]);
       if (!row[1] && ch.quality < 5) assert.strictEqual(r.power, 300 * ch.fx[flat][Math.min(i, ch.fx[flat].length - 1)], ch.id);
-      if (row[1] && ch.quality === 5) assert.strictEqual(r.exact, false);
+      if (row[1] && ch.quality === 5) assert.strictEqual(r.exact, true);
     });
   });
   assert.strictEqual(C.pluginPower(pp, 5, 10, 0, 0).power, 1654000);
+});
+
+test('Ultra plugin power between stars matches the game (Shawn, 2026-12-15)', function () {
+  var pp = extras.vehicle.pluginPower, p = function (star, step) { return C.pluginPower(pp, 5, star, step, 0).power; };
+  assert.strictEqual(p(1, 7), 286000); // Capacitor Armor and Electro Pulse, 1 star 7/8
+  assert.strictEqual(p(2, 0), 294000); // their next step
+  assert.strictEqual(p(2, 4), 342000); // EM Shield, 2 stars 4/8
+  assert.strictEqual(p(2, 5), 354000);
+  assert.strictEqual(p(2, 7), 378000); // Fire Amplifier, 2 stars 7/8
+  assert.strictEqual(p(3, 0), 390000);
+  assert.strictEqual(p(1, 7) * 2 + p(2, 4) + p(2, 7), 1292000);
+  // The stored level is stars x 8 + progress, so his levels 15, 15, 20 and 23 are these rows.
+  var ch = combat.chips.filter(function (c) { return c.id && c.quality === 5 && /Fire Amplifier.*Wings/.test(c.name); })[0];
+  assert.deepStrictEqual(ch.lv[23], [2, 7]);
+  assert.strictEqual(ch.fx['35000'][23], 15.25);
+  assert.strictEqual(ch.fx['35216'][23], 932);
 });
 
 test('exclusive weapon matches the game (Ms. Wrecker at 2 stars and 1 piece)', function () {

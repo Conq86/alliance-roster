@@ -567,3 +567,27 @@
 .pow-planner .p-piece-step{flex-wrap:wrap;row-gap:6px}
 .pow-planner .p-alliance-intro{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:14px 0 0}
 .pow-planner .p-alliance-intro .p-note{flex:1 1 260px;margin:0}
+/* Round 12: Tactical Plugin Star-Up like the game. Stars on top, then Star-Up Progress X/8 as 7 dots and a
+   diamond for the next star. */
+.pow-planner .p-plug-ctl{display:flex;flex-direction:column;gap:6px}
+.pow-planner .p-plug-stars{display:grid;grid-template-columns:repeat(5,minmax(0,32px));gap:2px}
+.pow-planner .p-plug-star{min-height:32px;height:32px;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:#4a5262;font-size:22px;line-height:1}
+.pow-planner .p-plug-star.on{color:#ffc93c;text-shadow:0 0 5px rgba(255,201,60,.6)}
+.pow-planner .p-plug-star.high.on{color:#ff8a3c;text-shadow:0 0 5px rgba(255,138,60,.6)}
+.pow-planner .p-plug-star:hover:not(:disabled),.pow-planner .p-plug-node:hover:not(:disabled){border-color:var(--p-line);background:#ffffff08}
+.pow-planner .p-plug-star:focus-visible,.pow-planner .p-plug-node:focus-visible{outline:2px solid var(--p-gold);outline-offset:1px}
+.pow-planner .p-plug-progress span{font-size:13px;font-weight:700;color:var(--p-muted)}
+.pow-planner .p-plug-progress b{color:#5fd38d;font-variant-numeric:tabular-nums}
+.pow-planner .p-plug-track{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:center;max-width:280px}
+.pow-planner .p-plug-track::before{content:"";position:absolute;left:8%;right:8%;top:50%;height:3px;margin-top:-1.5px;background:#2c3a52;border-radius:2px}
+.pow-planner .p-plug-node{position:relative;display:grid;place-items:center;min-height:30px;height:30px;padding:0;border:1px solid transparent;border-radius:8px;background:transparent}
+.pow-planner .p-plug-node i{display:block;width:12px;height:12px;border-radius:50%;background:#2c3a52;border:2px solid #4a5a76}
+.pow-planner .p-plug-node.on i{background:#5fe0d0;border-color:#bff6ef;box-shadow:0 0 6px rgba(95,224,208,.7)}
+.pow-planner .p-plug-node.end i{width:13px;height:13px;border-radius:2px;transform:rotate(45deg);background:#3a465c;border-color:#5c6c88}
+.pow-planner .p-plug-ctl .p-piece-step button{min-height:34px;padding:4px 10px}
+.pow-planner .p-plug-star:disabled,.pow-planner .p-plug-node:disabled{opacity:.45;cursor:not-allowed}
+/* Round 12: restore points in the footer. */
+.pow-planner .p-restore{margin-top:12px;padding-top:10px;border-top:1px solid var(--p-line)}
+.pow-planner .p-restore h3{margin:0 0 4px;font-size:15px}
+.pow-planner .p-restore ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.pow-planner .p-restore li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
