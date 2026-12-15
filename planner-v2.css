@@ -644,8 +644,11 @@
 .pow-planner .p-check-hint{grid-column:1/-1;font-size:13px;color:var(--p-muted)}
 @media (max-width:560px){.pow-planner .p-check-row{grid-template-columns:1fr 1fr}.pow-planner .p-check-tag{text-align:left}}
 /* Screenshot import */
-.pow-planner .p-shot-cta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border:1px dashed var(--p-line);border-radius:12px;padding:10px 14px;margin:0 0 14px;background:var(--p-panel)}
-.pow-planner .p-shot-cta p{margin:0;font-size:14px;color:var(--p-muted);flex:1 1 240px}
+.pow-planner .p-group-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pow-planner .p-group-row .p-group-title{margin-inline-end:auto}
+.pow-planner .p-shot-open{white-space:nowrap}
+.pow-planner .p-form-power:has(.p-shot-open){justify-content:flex-start;flex-wrap:wrap}
+.pow-planner .p-form-power:has(.p-shot-open) strong{margin-inline-start:auto}
 .pow-planner .p-shot-steps{margin:8px 0 14px;padding-left:22px;line-height:1.5}
 .pow-planner .p-shot-pick{display:inline-flex;cursor:pointer;margin:4px 0 10px}
 .pow-planner .p-shot-pick:focus-within{outline:2px solid #8fb4ff;outline-offset:2px}
