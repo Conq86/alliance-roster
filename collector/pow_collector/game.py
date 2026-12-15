@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import ntpath
 import subprocess
 import time
 from typing import Iterable, Optional
@@ -28,27 +29,66 @@ def find_pid(process_name: str) -> Optional[int]:
     return None
 
 
+def _starts_game_directly(launch: str, process_name: str) -> bool:
+    """True when game.launch points at the game executable itself rather than the Last Z.exe stub."""
+    name = str(launch).replace("\\", "/").rsplit("/", 1)[-1]
+    return name.lower() == process_name.lower()
+
+
+DIRECT_START_HINT = (
+    "Started directly, Survival.exe quits itself at its update check (seen on 2026-12-14). "
+    "Set game.launch in collector/config.local.json to the Last Z.exe launcher stub, the file the "
+    "desktop shortcut opens (for example C:\\Users\\<you>\\AppData\\Local\\Last Z\\Last Z.exe)."
+)
+
+
 def ensure_running(game_cfg: dict, allow_launch: bool) -> bool:
-    """Return True if this call started the game. Raises if it is not running and can't be started."""
-    if find_pid(game_cfg["process"]) is not None:
+    """Return True if this call started the game. Raises GameNotReady if it is not running and
+    can't be started, or if it started and then quit by itself.
+
+    game.launch must be the Last Z.exe stub (what the desktop shortcut opens). The stub runs the
+    game's update check and then starts Survival.exe. Starting Survival.exe directly makes the game
+    quit itself about 10 seconds in, at that update check, so a process that merely appeared is not
+    proof the game started: it has to stay up for game.launch_settle_s seconds."""
+    process = game_cfg["process"]
+    if find_pid(process) is not None:
         return False
     launch = game_cfg.get("launch")
     if not allow_launch or not launch:
         raise GameNotReady(
-            f"{game_cfg['process']} is not running. Open Last Z on the observer account, "
+            f"{process} is not running. Open Last Z on the observer account, "
             "or set game.launch in collector/config.local.json and pass --launch."
         )
+    direct = _starts_game_directly(launch, process)
+    if direct:
+        log.warning("game.launch starts %s directly; this usually quits at the update check. %s", process,
+                    DIRECT_START_HINT)
     log.info("starting the game: %s", launch)
+    workdir = ntpath.dirname(str(launch)) or None  # the game is Windows-only; ntpath takes / and \
     try:
-        subprocess.Popen([launch], close_fds=True)
+        subprocess.Popen([launch], cwd=workdir, close_fds=True)
     except OSError as exc:
         raise GameNotReady(f"could not start the game from game.launch ({launch}): {exc}") from exc
+
     deadline = time.monotonic() + float(game_cfg["launch_wait_s"])
-    while time.monotonic() < deadline:
+    pid = None
+    while pid is None:
+        if time.monotonic() >= deadline:
+            raise GameNotReady(f"{process} did not start within {game_cfg['launch_wait_s']}s after "
+                               f"opening {launch}")
         time.sleep(5)
-        if find_pid(game_cfg["process"]) is not None:
-            return True
-    raise GameNotReady(f"{game_cfg['process']} did not start within {game_cfg['launch_wait_s']}s")
+        pid = find_pid(process)
+
+    settle_s = float(game_cfg.get("launch_settle_s", 30))
+    settled_at = time.monotonic() + settle_s
+    while time.monotonic() < settled_at:
+        time.sleep(2)
+        if find_pid(process) is None:
+            reason = f"{process} started (pid {pid}) and quit by itself within {settle_s:.0f}s."
+            raise GameNotReady(f"{reason} {DIRECT_START_HINT}" if direct else
+                               f"{reason} Check the game's Player.log for why it closed.")
+    log.info("game started (pid %s) and stayed up for %.0fs", pid, settle_s)
+    return True
 
 
 def close(game_cfg: dict) -> None:

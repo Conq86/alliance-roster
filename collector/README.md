@@ -114,11 +114,11 @@ The daily script (`windows/run-daily.ps1`) first pulls `main` when the checkout 
    py -3 -m venv C:\POW713\venv
    C:\POW713\venv\Scripts\python.exe -m pip install -r C:\POW713\alliance-roster\collector\requirements.txt
    ```
-4. Create `collector\config.local.json` (not committed) with the game's path, so the daily run can start it, and the spare account's player ID (shown under `account` by `check`):
+4. Create `collector\config.local.json` (not committed) with the path of the **Last Z.exe launcher stub** (the file the desktop shortcut opens), so the daily run can start the game, and the spare account's player ID (shown under `account` by `check`):
    ```json
-   { "game": { "launch": "C:\\Path\\To\\Last Z\\Survival.exe", "observer_uid": "1234567890000864" } }
+   { "game": { "launch": "C:\\Users\\<you>\\AppData\\Local\\Last Z\\Last Z.exe", "observer_uid": "1234567890000864" } }
    ```
-   The installer refuses to register the task without `game.launch`: a closed game used to cost a whole day.
+   Don't point `game.launch` at `Game\Survival.exe`. Started directly, the game quits itself about 10 seconds in, at its update check (`[CDN] init`, then `app quit real begin` in `Player.log`); that is why the 2026-12-14 run failed. The stub runs that check and then starts `Survival.exe`, with no click. A start only counts once `Survival.exe` has stayed up for `game.launch_settle_s` (30) seconds; if it quits sooner the run fails with exit code `2`, records why, and the next hourly try starts it again.
 
 ## Which account is read
 
@@ -131,11 +131,11 @@ The collector only reads with the spare observer account. Before sending anythin
 3. `discover --roster --minutes 5`, then open the alliance member list and the leaderboards in the game. This confirms the real reply names and fields.
 4. `collect --all-profiles --no-rankings` without `--publish`. Read `data/roster/latest.json` and the run folder, and compare a few members with the game.
 5. If that looks right, `collect --publish`.
-6. Register the daily task:
+6. Schedule the daily run. On Shawn's PC the schedule is PersonalAI's `pow713-roster` job (task `\PersonalAI\pow713-roster`, defined in PersonalAI's `schedules\jobs.json`), which runs `windows\run-daily.ps1`; change the schedule there. Only on a PC without PersonalAI, register the task with:
    ```
    powershell -ExecutionPolicy Bypass -File C:\POW713\alliance-roster\collector\windows\install-task.ps1 -Time 06:00
    ```
-   The first try is at 06:00 plus up to 40 minutes. The task then fires every hour for 16 hours and 10 minutes after sign-in, and wakes the PC from sleep where wake timers are allowed; each try asks `due` first, so once the day's read works the rest exit at once. Runs that reached the game and failed are capped at 3 a day (`game.max_game_attempts_per_day`). The task runs only while the Windows user is signed in (a locked screen is fine), because the game needs a desktop.
+   The installer refuses to run when `\PersonalAI\pow713-roster` exists, so the PC never gets two crawl tasks. Either way the schedule is the same: the first try is at 06:00 plus up to 40 minutes. The task then fires every hour for 16 hours and 10 minutes after sign-in, and wakes the PC from sleep where wake timers are allowed; each try asks `due` first, so once the day's read works the rest exit at once. Runs that reached the game and failed are capped at 3 a day (`game.max_game_attempts_per_day`). The task runs only while the Windows user is signed in (a locked screen is fine), because the game needs a desktop.
 
 ## Health check
 
