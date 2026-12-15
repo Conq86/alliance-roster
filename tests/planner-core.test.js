@@ -258,10 +258,13 @@ test('exterior module EXP matches the game (Lv.8 needs 21,870) and costs count i
   assert.strictEqual(C.partCost(parts, 8, 9, 14475).exp, 21870 - 14475);
 });
 
-test('plugin formation: four of one faction, set level is the lowest star', function () {
-  assert.deepStrictEqual(C.formationSet([{type: 2, rank: 2}, {type: 2, rank: 2}, {type: 2, rank: 1}, {type: 2, rank: 1}]), {type: 2, level: 1});
-  assert.deepStrictEqual(C.formationSet([{type: 2, rank: 2}, {type: 1, rank: 2}, {type: 2, rank: 1}, {type: 2, rank: 1}]), {type: 0, level: 0});
-  assert.deepStrictEqual(C.formationSet([{type: 2, rank: 2}, null, {type: 2, rank: 1}, {type: 2, rank: 1}]), {type: 0, level: 0});
+test('plugin resonance: four orange (Ultra) plugins of any faction, level is the lowest star', function () {
+  assert.deepStrictEqual(C.formationSet([{type: 2, rank: 2, quality: 5}, {type: 2, rank: 2, quality: 5}, {type: 2, rank: 1, quality: 5}, {type: 2, rank: 1, quality: 5}]), {type: 2, level: 1, active: true});
+  // A mix of factions still resonates (KelGris's Squad 2, checked against her game Mod Vehicle Bonus on 2026-12-15).
+  assert.deepStrictEqual(C.formationSet([{type: 1, rank: 2, quality: 5}, {type: 2, rank: 2, quality: 5}, {type: 1, rank: 2, quality: 5}, {type: 2, rank: 2, quality: 5}]), {type: 0, level: 2, active: true});
+  // Below orange quality, or an empty slot, there is no resonance.
+  assert.deepStrictEqual(C.formationSet([{type: 2, rank: 2, quality: 5}, {type: 2, rank: 2, quality: 4}, {type: 2, rank: 1, quality: 5}, {type: 2, rank: 1, quality: 5}]), {type: 0, level: 0, active: false});
+  assert.deepStrictEqual(C.formationSet([{type: 2, rank: 2, quality: 5}, null, {type: 2, rank: 1, quality: 5}, {type: 2, rank: 1, quality: 5}]), {type: 0, level: 0, active: false});
 });
 
 test('exterior module stats and power match the game and the Wild Hoggs table', function () {

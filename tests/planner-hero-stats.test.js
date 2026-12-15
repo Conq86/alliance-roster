@@ -35,14 +35,28 @@ test('Guard of Order decorations add units led to every hero', function () {
   assert.strictEqual(deco.troops - alone.troops, 45);
 });
 
-test('the Tactical Plugin set bonus counts once in hero ATK and DEF, as it does in the vehicle power line', function () {
-  var chip = combat.chips.find(function (c) { return c.type === 2; });
-  var set = {items: [0, 1, 2, 3].map(function () { return {id: chip.id, rank: 1, grade: 1}; })};
-  var none = engine.hero(alma, {}), plug = engine.hero(alma, {vehicle: {chips: [set]}});
+function ultra(type, stars) {
+  var ids = [1, 2, 3, 4].map(function (slot) { return combat.chips.find(function (c) { return c.slot === slot && c.type === type && c.quality === 5; }).id; });
+  return {items: ids.map(function (id) { return {id: id, rank: stars, grade: 0}; })};
+}
+
+test('Plugin Resonance counts once in hero ATK and DEF, as it does in the vehicle power line', function () {
+  var none = engine.hero(alma, {}), plug = engine.hero(alma, {vehicle: {chips: [ultra(2, 1)]}});
   var bonus = combat.vehicle.chips['wings-of-dawn'][1];
   assert.strictEqual(Math.round(plug.atk - none.atk), bonus[0]);
   assert.strictEqual(Math.round(plug.def - none.def), bonus[1]);
   assert.strictEqual(plug.lines.vehicle - none.lines.vehicle, (bonus[0] + bonus[1]) * 25);
+});
+
+test('every squad adds its own Plugin Resonance, any faction mix, only for orange plugins', function () {
+  var none = engine.hero(alma, {});
+  // KelGris, 2026-12-15: squads at 1, 2 (Blood Rose and Wings of Dawn mixed), 1 and 1 stars = 40+60+40+40.
+  var mixed = ultra(1, 2); mixed.items[1] = ultra(2, 2).items[1]; mixed.items[3] = ultra(2, 2).items[3];
+  var four = engine.hero(alma, {vehicle: {chips: [ultra(2, 1), mixed, ultra(3, 1), ultra(1, 1)]}});
+  assert.strictEqual(four.lines.vehicle - none.lines.vehicle, (180 + 180) * 25);
+  var purple = combat.chips.filter(function (c) { return c.type === 2 && c.quality === 4; });
+  var low = engine.hero(alma, {vehicle: {chips: [{items: purple.slice(0, 4).map(function (c) { return {id: c.id, rank: 3, grade: 0}; })}]}});
+  assert.strictEqual(low.lines.vehicle, none.lines.vehicle);
 });
 
 test('Alma power still matches the game panel', function () {
