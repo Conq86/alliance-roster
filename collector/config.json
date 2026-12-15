@@ -27,6 +27,7 @@
     "handler": "GameMain.Protocal",
     "launch": null,
     "launch_wait_s": 180,
+    "launch_settle_s": 30,
     "ready_timeout_s": 600,
     "close_if_launched": true,
     "observer_uid": null,

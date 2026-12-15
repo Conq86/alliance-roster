@@ -1,4 +1,5 @@
-# install-task.ps1: registers the daily "POW713 Roster" task for the signed-in Windows user.
+# install-task.ps1: registers the daily "POW713 Roster" task for the signed-in Windows user, on a PC
+# where PersonalAI does not already schedule the crawl (it refuses if \PersonalAI\pow713-roster exists).
 #
 # How the schedule works (so one closed game, sleep or missed hour no longer costs a whole day):
 # - First try each day at -Time plus a random delay of up to -SpreadMinutes, so the game doesn't
@@ -27,12 +28,23 @@ $collector = Split-Path -Parent $PSScriptRoot
 # game happens to be closed is a lost day (that is what happened on 2026-12-14), so refuse to install.
 $local = Join-Path $collector "config.local.json"
 if (-not (Test-Path $local)) {
-  throw "collector\config.local.json is missing. Create it with the game's path, e.g. { `"game`": { `"launch`": `"C:\\...\\Survival.exe`" } } (see collector\README.md)."
+  throw "collector\config.local.json is missing. Create it with the game's path, e.g. { `"game`": { `"launch`": `"C:\\...\\Last Z\\Last Z.exe`" } } (see collector\README.md)."
 }
 $localCfg = Get-Content $local -Raw | ConvertFrom-Json
 $launch = $localCfg.game.launch
 if (-not $launch) { throw "game.launch is not set in collector\config.local.json. The daily run needs it to open Last Z by itself." }
 if (-not (Test-Path $launch)) { throw "game.launch points to $launch, which does not exist." }
+# Started directly, Survival.exe quits itself at its update check; the Last Z.exe stub (what the
+# desktop shortcut opens) runs that check and then starts the game. Seen on 2026-12-14.
+if ((Split-Path -Leaf $launch) -ieq "Survival.exe") {
+  throw "game.launch points to Survival.exe, which quits itself at the update check when started directly. Point it at the Last Z.exe launcher stub instead (the file the desktop shortcut opens, e.g. $env:LOCALAPPDATA\Last Z\Last Z.exe)."
+}
+# One crawl task per PC: where PersonalAI schedules the crawl (its pow713-roster job), change the
+# schedule there instead of adding a second task.
+$personalAiTask = Get-ScheduledTask -TaskPath "\PersonalAI\" -TaskName "pow713-roster" -ErrorAction SilentlyContinue
+if ($personalAiTask) {
+  throw "PersonalAI already schedules the crawl (task \PersonalAI\pow713-roster). Change its schedule in PersonalAI's schedules\jobs.json instead of installing a second task."
+}
 if (-not $localCfg.game.observer_uid) {
   Write-Warning "game.observer_uid is not set. Runs still refuse an account that is in P0W or P0WX, but pinning the spare account's player ID (shown by 'python -m pow_collector check') is safer."
 }
