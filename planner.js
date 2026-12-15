@@ -455,6 +455,98 @@
     delete c.cuts;
     return c;
   }
+  // Simulate each next step against the selected plan. Never write a trial into the save.
+  let advisorSort='gain', advisorResource='', affordableOnly=false, choices=[];
+  function upgradeChoices(){
+    const q=squads()[selectedSquad],field=battleMode==='field',line=['shooters','assaulters','riders'].indexOf(q.type)+1;
+    const score=a=>engine.squad(q.slots.map(id=>a.owned[id]).filter(Boolean),a,field?selectedSquad+1:1,line,q.tier,field).power;
+    const levels=new Map(entries.map(e=>[e.key,value(e.key)]));
+    const read=k=>levels.get(k)||0,base=combatState(read),before=score(base),out=[];
+    if(!q.slots.some(id=>base.owned[id]))return out;
+    const tech=new Set(combatData.research.map(r=>r.id));
+    for(const e of entries){
+      const from=value(e.key),to=from+1;
+      if(to>e.max)continue;
+      switch(e.kind){
+        case 'heroes':{
+          const id=e.raw.id,h=base.owned[id],f=e.field;
+          if(!h||f.includes('Quality')||f.startsWith('outfit-')||to>maxFor(e).to)continue;
+          if(!q.slots.includes(id)&&!['honor','rank','skill4','breakthrough','exclusive'].includes(f))continue;
+          if(f==='level'&&!value('b:headquarters'))continue;
+          if(f.startsWith('skill')){
+            const sk=combatData.heroes.find(r=>r.key===id).skills[Number(f.slice(-1))-1];
+            if(!from||h.level<sk.level||h.rank<sk.unlock)continue;
+          }
+          if(f==='honor'&&h.rank<26)continue;
+          if((f==='exclusive'||f==='breakthrough')&&!from)continue; // Release dates vary by server.
+          if(f==='breakthrough'&&h.ex.star<combatData.heroGates.breakthrough[id]?.exLevelByRow[from])continue;
+          if(/(Promotion|Mythic)$/.test(f)&&value(heroKey(id,f.replace(/(Promotion|Mythic)$/,'Quality')))!==5)continue;
+          break;
+        }
+        case 'research':if(!tech.has(e.raw.referenceId)||gateCheck(e.tree).some(g=>!g.met))continue;break;
+        case 'buildings':case 'mods':case 'vehicle':break;
+        case 'plugins':if(to>capFor(e))continue;break;
+        case 'seasons':if(e.group!=='season'||!value('cfg:season')||e.raw.season!==value('cfg:season'))continue;break;
+        default:continue;
+      }
+      if(requirements(e,to).some(r=>value(r.key)<r.level))continue;
+      // Cumulative difference accounts for plan-wide super upgrades and replaced plugins.
+      const start=current(e.key),prior=costs(e,start,from),next=costs(e,start,to);
+      if(next.missing.size||prior.missing.size)continue;
+      const price=Object.entries(next.amounts).map(([k,n])=>[k,n-(prior.amounts[k]||0)]).filter(([,n])=>n>0);
+      if(!price.length||price.some(([k])=>!resources[k]))continue;
+      const gain=score(combatState(k=>k===e.key?to:read(k)))-before;
+      if(gain>0)out.push({e,from,to,gain,price});
+    }
+    return out;
+  }
+
+  function advisor(note='',refresh=true){
+    if(refresh)choices=upgradeChoices();
+    const budget=total(),keys=[...new Set(choices.flatMap(r=>r.price.map(([k])=>k)))].sort((a,b)=>resources[a].localeCompare(resources[b]));
+    if(!keys.includes(advisorResource))advisorResource=keys[0]||'';
+    const shortage=(k,n)=>store.inventory[k]===undefined||budget.missing.size?null:Math.max(0,n+(budget.amounts[k]||0)-store.inventory[k]);
+    const units=r=>r.price.find(([k])=>k===advisorResource)?.[1];
+    const rank=r=>advisorSort==='gain'?r.gain:advisorSort==='cheap'?-units(r):r.gain/units(r);
+    const best=choices.filter(r=>(advisorSort==='gain'||units(r))&&(!affordableOnly||r.price.every(([k,n])=>shortage(k,n)===0)))
+      .sort((a,b)=>rank(b)-rank(a)||b.gain-a.gain||a.e.key.localeCompare(b.e.key)).slice(0,3);
+    const option=(v,label,on)=>`<option value="${esc(v)}" ${on?'selected':''}>${esc(label)}</option>`;
+    const cards=best.map((r,i)=>{
+      const {e,gain,from,to,price}=r;
+      const label=e.kind==='plugins'?'Squad '+(e.squad+1)+' · '+chipLabel(combatData.chips[value('cfg:chip:'+e.squad+':'+e.slot)-1].name):e.name;
+      const display=n=>{
+        if(e.field==='rank'){
+          const h=Core.heroStars(n);
+          return h.awakened?h.redStars+' red ★ '+h.redPieces+'/5':h.stars+'★ '+h.pieces+'/5';
+        }
+        if(e.field?.endsWith('Promotion')){
+          const g=Core.gearStars(n);
+          return g.stars+'★ '+g.pieces+'/6';
+        }
+        return n;
+      };
+      const costs=price.map(([k,n])=>{
+        const need=shortage(k,n);
+        return `<div class="planner-total"><span>${esc(resources[k])}</span><strong>${fmt(n)} <small>${need===null?'· unknown balance':need?'· short '+fmt(need):'· covered'}</small></strong></div>`;
+      }).join('');
+      const open=e.kind==='heroes'?`data-hero="${esc(e.raw.id)}"`:`data-detail="${esc(e.key)}"`;
+      return `<article class="p-card"><small>${i?'Alternative '+i:'Top pick'} · ${esc(title(e.kind))}</small>
+        <h3>${esc(label)} · ${display(from)} → ${display(to)}</h3><strong class="p-gain">+${fmt(gain)} squad power</strong>
+        ${advisorSort==='value'?`<p>${Number(rank(r).toPrecision(4))} power per ${esc(resources[advisorResource])}</p>`:''}
+        ${costs}<div class="p-tools"><button class="btn primary" data-advice="add" data-key="${esc(e.key)}">Add to Plan</button><button ${open}>Open upgrade</button></div></article>`;
+    }).join('');
+    drawer(`<div class="p-advisor"><h2>Next upgrade</h2><p>Plan · ${esc(plan().name)} · ${esc(title(battleMode))}</p>
+      <div class="p-detail-grid"><label>Squad<select data-rank="squad">${squads().map((q,i)=>option(i,'Squad '+(i+1)+' · '+q.slots.filter(Boolean).length+'/5',i===selectedSquad)).join('')}</select></label>
+      <label>Goal<select data-rank="goal">${[['gain','Biggest power gain'],['cheap','Cheapest in material'],['value','Best gain per material']].map(([v,l])=>option(v,l,v===advisorSort)).join('')}</select></label>
+      ${advisorSort!=='gain'&&keys.length?`<label>Material<select data-rank="resource">${keys.map(k=>option(k,resources[k],k===advisorResource)).join('')}</select></label>`:''}</div>
+      <div class="p-tools"><label><input type="checkbox" data-rank="only" ${affordableOnly?'checked':''}> Affordable now</label><button data-advice="inventory">Edit inventory</button></div>
+      <p class="p-note">One step from this plan. Planned costs are reserved. Unknown balances are excluded by Affordable now. ${advisorSort==='gain'?'':'Only upgrades using the chosen material compete. Other costs still apply.'}</p>
+      ${budget.missing.size?'<p class="planner-notice">Some plan costs are missing. Affordability is unknown.</p>':''}
+      <div role="status">${note?`<p class="planner-notice">${esc(note)}</p>`:''}</div>
+      ${cards||(!squads()[selectedSquad].slots.some(Boolean)?'<p>Assign heroes to this squad first.</p><button data-advice="squads">Open squads</button>':affordableOnly?'<p>No confirmed affordable upgrades. Edit inventory or turn off Affordable now.</p>':'<p>No priced power gains found. Check your HQ, heroes, gear and prerequisites.</p>')}
+      <p class="p-note">Estimated from your squad and recorded levels. Checks heroes, equipped gear, research, buildings, vehicle and equipped plugins. Skips missing costs and zero immediate gains. Enter fragments by hero. Server unlocks and future milestones may vary.</p></div>`,'advisor');
+  }
+
   function total() {
     const out = emptyCost(); out.count = 0;
     for (const e of entries) {
@@ -1011,7 +1103,7 @@
     let view=root.querySelector(':scope>[data-view]');const place=view?notePlace(view):null;
     if(!view){root.innerHTML='<div data-view></div>';view=root.firstChild;}
     const tabList=[['research','Research'],['buildings','Buildings'],['heroes','Heroes'],['squads','Squads'],['vehicle','Vehicle'],['seasons','Seasons'],['account','Bonuses'],['plans','Plan totals']];
-    view.innerHTML=`<header class="p-head"><div class="p-brand"><button class="link-button p-backlink" data-go="resources">← Alliance resources</button><h1>Last Z Planner <span>POW 713</span></h1></div><div class="p-head-controls"><div class="p-mode" role="group" aria-label="Editing mode"><button data-mode="progress" aria-pressed="${mode==='progress'}">Progress</button><button data-mode="plan" aria-pressed="${mode==='plan'}">Plan</button></div><label class="p-plan-select"><span>Plan</span><select data-action="select" aria-label="Saved plan">${store.plans.map(p=>`<option value="${esc(p.id)}" ${p.id===plan().id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><button class="p-icon-button" data-action="undo" ${undo?'':'disabled'} aria-label="Undo or redo the last change" title="Undo / redo">↶</button></div></header><div class="p-tabs" role="navigation" aria-label="Planner sections">${tabList.map(([k,label])=>`<button data-section="${k}" aria-pressed="${section===k||(k==='vehicle'&&section==='mods')}">${label}</button>`).join('')}</div><p class="p-modeline ${mode}">${mode==='progress'?'<strong>Progress</strong> Record what you have finished in the game.':'<strong>Plan</strong> Set the levels you want next. Totals show in Plan totals.'}</p><div role="status" aria-live="polite">${message?`<p class="planner-notice">${esc(message)}</p>`:''}${storageProblem?`<p class="planner-notice">${esc(storageProblem)}</p>`:''}${syncNote?`<p class="planner-notice">${esc(syncNote)}</p>`:''}${lossHint()}${loadNote?`<p class="planner-notice">${esc(loadNote)} ${oldSave?'<button class="link-button" data-action="oldsave">Download the old save</button>':''} <button class="link-button" data-action="dismiss-note">OK</button></p>`:''}</div>${appStrip()}${profilePanel()}${!['squads','plans','vehicle'].includes(section)?`<div class="p-tools p-search">${`<input aria-label="Search planner" type="search" data-search value="${esc(query)}" placeholder="Search ${section==='mods'?'modifications':section==='account'?'bonuses':section}">${['buildings','mods'].includes(section)?`<label><input type="checkbox" data-hide-max ${hideMax?'checked':''}> Hide maxed</label>`:''}`}</div>`:''}${ribbon()}<section class="planner-main" aria-label="${title(section)}"><div data-rows>${rows()}</div></section><details class="p-footer" data-keep="footer"><summary>Saved plans, backups & data sources</summary><p>Progress is shared across plans. Plan changes stay separate until applied. Saved on this device; export a backup to transfer between desktop and phone.</p><div class="p-tools"><button data-action="new">New plan</button><button data-action="rename">Rename plan</button><button data-action="delete" ${store.plans.length<2?'disabled':''}>Delete plan</button><button data-action="export">Export backup</button><button data-action="import">Import backup</button><input type="file" data-import accept="application/json,.json" aria-label="Import planner backup" hidden></div>${restoreList()}<p>Independent POW implementation with its own code and design. Research, building and vehicle tables come from <a href="https://lastztools.xd3v3lop3rx.dev/" target="_blank" rel="noopener">Last Z Tools</a> (Wild Hoggs / in-game sources). Hero, combat, season and vehicle-rank numbers and the game artwork were read from the public <a href="https://lastz.stresswar.com/" target="_blank" rel="noopener">StressWar</a> planner. Snapshot ${esc(data.captured_date)}. Sources are listed in data/planner/SOURCES.md.</p><p>Coverage: 21 research trees with unlock gates, buildings, 36 heroes with ranks, skills, outfits and equipment, squad power, vehicle levels with modifier rank, Mia and Super Upgrade, modifications, Tactical Plugins, Moonlit cards, season buildings and mastery, account bonuses and decorations. Squad numbers are power comparisons, not battle predictions. Shop and outfit prices vary, so they are left out of budgets.</p></details>`;
+    view.innerHTML=`<header class="p-head"><div class="p-brand"><button class="link-button p-backlink" data-go="resources">← Alliance resources</button><h1>Last Z Planner <span>POW 713</span></h1></div><div class="p-head-controls"><div class="p-mode" role="group" aria-label="Editing mode"><button data-mode="progress" aria-pressed="${mode==='progress'}">Progress</button><button data-mode="plan" aria-pressed="${mode==='plan'}">Plan</button></div><label class="p-plan-select"><span>Plan</span><select data-action="select" aria-label="Saved plan">${store.plans.map(p=>`<option value="${esc(p.id)}" ${p.id===plan().id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><button class="p-icon-button" data-action="undo" ${undo?'':'disabled'} aria-label="Undo or redo the last change" title="Undo / redo">↶</button></div></header><div class="p-tabs" role="navigation" aria-label="Planner sections">${tabList.map(([k,label])=>`<button data-section="${k}" aria-pressed="${section===k||(k==='vehicle'&&section==='mods')}">${label}</button>`).join('')}</div><div class="p-upgrade-row"><button class="btn primary" data-advice="start" title="Compare upgrades in your selected plan">Next upgrade</button><p class="p-modeline ${mode}">${mode==='progress'?'<strong>Progress</strong> Record what you have finished in the game.':'<strong>Plan</strong> Set the levels you want next. Totals show in Plan totals.'}</p></div><div role="status" aria-live="polite">${message?`<p class="planner-notice">${esc(message)}</p>`:''}${storageProblem?`<p class="planner-notice">${esc(storageProblem)}</p>`:''}${syncNote?`<p class="planner-notice">${esc(syncNote)}</p>`:''}${lossHint()}${loadNote?`<p class="planner-notice">${esc(loadNote)} ${oldSave?'<button class="link-button" data-action="oldsave">Download the old save</button>':''} <button class="link-button" data-action="dismiss-note">OK</button></p>`:''}</div>${appStrip()}${profilePanel()}${!['squads','plans','vehicle'].includes(section)?`<div class="p-tools p-search">${`<input aria-label="Search planner" type="search" data-search value="${esc(query)}" placeholder="Search ${section==='mods'?'modifications':section==='account'?'bonuses':section}">${['buildings','mods'].includes(section)?`<label><input type="checkbox" data-hide-max ${hideMax?'checked':''}> Hide maxed</label>`:''}`}</div>`:''}${ribbon()}<section class="planner-main" aria-label="${title(section)}"><div data-rows>${rows()}</div></section><details class="p-footer" data-keep="footer"><summary>Saved plans, backups & data sources</summary><p>Progress is shared across plans. Plan changes stay separate until applied. Saved on this device; export a backup to transfer between desktop and phone.</p><div class="p-tools"><button data-action="new">New plan</button><button data-action="rename">Rename plan</button><button data-action="delete" ${store.plans.length<2?'disabled':''}>Delete plan</button><button data-action="export">Export backup</button><button data-action="import">Import backup</button><input type="file" data-import accept="application/json,.json" aria-label="Import planner backup" hidden></div>${restoreList()}<p>Independent POW implementation with its own code and design. Research, building and vehicle tables come from <a href="https://lastztools.xd3v3lop3rx.dev/" target="_blank" rel="noopener">Last Z Tools</a> (Wild Hoggs / in-game sources). Hero, combat, season and vehicle-rank numbers and the game artwork were read from the public <a href="https://lastz.stresswar.com/" target="_blank" rel="noopener">StressWar</a> planner. Snapshot ${esc(data.captured_date)}. Sources are listed in data/planner/SOURCES.md.</p><p>Coverage: 21 research trees with unlock gates, buildings, 36 heroes with ranks, skills, outfits and equipment, squad power, vehicle levels with modifier rank, Mia and Super Upgrade, modifications, Tactical Plugins, Moonlit cards, season buildings and mastery, account bonuses and decorations. Squad numbers are power comparisons, not battle predictions. Shop and outfit prices vary, so they are left out of budgets.</p></details>`;
     if(place)restorePlace(view,place,true);
     const tabs=root.querySelector('.p-tabs'),active=tabs.querySelector('[aria-pressed="true"]');if(active)tabs.scrollLeft=active.offsetLeft-tabs.offsetLeft-(tabs.clientWidth-active.offsetWidth)/2;
     const chain=root.querySelector('[data-mod-chain]'),node=chain?.querySelector('.selected');if(node)chain.scrollLeft=node.offsetLeft-chain.offsetLeft-(chain.clientWidth-node.offsetWidth)/2;
@@ -1106,6 +1198,36 @@
     });
   }
   async function onClick(event) {
+    const button=event.target.closest('[data-advice]');
+    if(button){
+      const action=button.dataset.advice;
+      if(action==='start'){mode='plan';render();return advisor();}
+      if(action==='squads'){closeDrawer();section='squads';render();return;}
+      if(action==='inventory'){
+        const keys=new Set(['wood','food','steel','electricity','zent','badges','power-core','forging-stone','heroXP','alloy','blueprints','wrenches',...choices.flatMap(r=>r.price.map(([k])=>k)),...Object.keys(total().amounts)]);
+        drawer(`<h2>Resource inventory</h2><p>Enter what you own before planned spending. Blank means unknown. Quantities are shared across plans.</p>
+          <div class="planner-inventory">${[...keys].filter(k=>resources[k]).map(k=>`<label class="planner-field">${esc(resources[k])}<input type="number" inputmode="numeric" step="1" min="0" max="1000000000000000" placeholder="Unknown" data-balance="${esc(k)}" value="${store.inventory[k]??''}"></label>`).join('')}</div>
+          <div class="p-tools"><button class="btn primary" data-advice="save">Save and rank</button><button data-advice="back">Cancel</button></div>`,'balances');return;
+      }
+      if(action==='back')return advisor('',false);
+      if(action==='save'){
+        const inventory={...store.inventory};
+        for(const input of button.closest('dialog').querySelectorAll('[data-balance]')){
+          if(!input.reportValidity())return;
+          if(input.value==='')delete inventory[input.dataset.balance];
+          else inventory[input.dataset.balance]=Number(input.value);
+        }
+        checkpoint();store.inventory=inventory;save();render();return advisor('Inventory updated.',false);
+      }
+      if(action==='add'){
+        const r=choices.find(r=>r.e.key===button.dataset.key);
+        if(!r||mode!=='plan'||value(r.e.key)!==r.from)return advisor();
+        changeLevel(r.e.key,r.to);
+        advisor('Added '+r.e.name+' to '+plan().name+'. Showing the next step.');
+        root.querySelector('dialog[open]').scrollTop=0;return;
+      }
+    }
+
     const ref=event.target.closest('[data-ref-open],[data-ref-pick],[data-ref-choice]');
     if(ref){
       const {refOpen,refPick,refChoice,grade}=ref.dataset;
@@ -1191,6 +1313,14 @@
   }
   async function onChange(event) {
     const input=event.target;
+    if(input.dataset.rank){
+      const field=input.dataset.rank;
+      if(field==='squad'){selectedSquad=Number(input.value);render();}
+      if(field==='goal')advisorSort=input.value;
+      if(field==='resource')advisorResource=input.value;
+      if(field==='only')affordableOnly=input.checked;
+      return advisor('',field==='squad');
+    }
     if(input.dataset.timer)return;
     if(input.dataset.setting){const key=input.dataset.setting,[min,max]=SETTINGS[key]||[],v=Number(input.value);if(!(key in SETTINGS)||input.value===''||!Number.isInteger(v)||v<min||v>max){input.setCustomValidity(`Enter a whole number from ${min} to ${max}.`);input.reportValidity();return;}input.setCustomValidity('');checkpoint();store.settings[key]=v;save();render();return;}
     if(input.dataset.outfit){const id=input.dataset.outfit.split(':')[1];changeLevel(input.dataset.outfit,input.checked?1:0);heroDetail(id);return;}
