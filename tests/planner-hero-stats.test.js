@@ -1,6 +1,5 @@
 'use strict';
-// Hero ATK, DEF and troop capacity on the hero screen: faction buffs from owned heroes,
-// decoration troops, and the plugin set bonus counted once. Hero power must not change.
+// Hero panel attributes and formation bonuses use different sources.
 var assert = require('assert');
 var combat = require('../data/planner/combat.json');
 var engine = require('../planner-combat.js').create(combat);
@@ -12,20 +11,20 @@ var alma = {heroId: 'alma', level: 160, rank: 26, skills: [30, 30, 30, 30], outf
   gear: [g('d5-submachine-gun', 1), g('d5-helmet', 2), g('d5-heavy-armor', 1), g('d5-power-boots', 1)]};
 var helper = function (id, extra) { return Object.assign({heroId: id, level: 160, rank: 26, skills: [30, 30, 30, 30], outfits: [], intensify: 0, ex: {}, gear: []}, extra || {}); };
 
-test('owned Wings of Dawn 4-star skills raise Alma ATK and DEF by their percent of her base stats', function () {
+test('faction combat percentages do not inflate the hero panel', function () {
   var alone = engine.hero(alma, {owned: {alma: alma}});
   var team = engine.hero(alma, {owned: {alma: alma, fiona: helper('fiona'), isabella: helper('isabella'), angelina: helper('angelina')}});
-  assert.strictEqual(Math.round((team.atk - alone.atk) * 100) / 100, Math.round(alone.core[0] * 0.10 * 100) / 100);
-  assert.strictEqual(Math.round((team.def - alone.def) * 100) / 100, Math.round(alone.core[1] * 0.15 * 100) / 100);
-  assert.strictEqual(team.power, alone.power, 'faction buffs are not part of the game hero power panel');
-});
-
-test('a hero of another faction does not get Wings of Dawn buffs', function () {
-  var bloodRose = combat.heroes.find(function (h) { return h.camp === 1; }).key;
-  var x = helper(bloodRose);
-  var alone = engine.hero(x, {owned: {}}), team = engine.hero(x, {owned: {fiona: helper('fiona'), isabella: helper('isabella')}});
   assert.strictEqual(team.atk, alone.atk);
   assert.strictEqual(team.def, alone.def);
+  assert.strictEqual(team.power, alone.power);
+});
+
+test('Honor shares flat attributes across factions and counts the selected hero once', function () {
+  var alone = engine.hero(alma, {});
+  var team = engine.hero(alma, {owned: {alma: alma, bella: helper('bella', {intensify:12}), isabella: helper('isabella', {intensify:112})}});
+  assert.strictEqual(team.atk - alone.atk, 60);
+  assert.strictEqual(team.def - alone.def, 224);
+  assert.strictEqual(team.power, alone.power);
 });
 
 test('Guard of Order decorations add units led to every hero', function () {
@@ -40,11 +39,13 @@ function ultra(type, stars) {
   return {items: ids.map(function (id) { return {id: id, rank: stars, grade: 0}; })};
 }
 
-test('Plugin Resonance counts once in hero ATK and DEF, as it does in the vehicle power line', function () {
+test('resonance contributes to vehicle and panel attributes but vehicle power counts it once', function () {
   var none = engine.hero(alma, {}), plug = engine.hero(alma, {vehicle: {chips: [ultra(2, 1)]}});
   var bonus = combat.vehicle.chips['wings-of-dawn'][1];
-  assert.strictEqual(Math.round(plug.atk - none.atk), bonus[0]);
-  assert.strictEqual(Math.round(plug.def - none.def), bonus[1]);
+  assert.strictEqual(Math.round(plug.atk - none.atk), 2 * bonus[0]);
+  assert.strictEqual(Math.round(plug.def - none.def), 2 * bonus[1]);
+  assert.strictEqual(Math.round(plug.pre[0] - none.pre[0]), bonus[0]);
+  assert.strictEqual(Math.round(plug.pre[1] - none.pre[1]), bonus[1]);
   assert.strictEqual(plug.lines.vehicle - none.lines.vehicle, (bonus[0] + bonus[1]) * 25);
 });
 

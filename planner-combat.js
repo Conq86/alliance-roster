@@ -22,14 +22,25 @@
       for(const [id,level,,power] of d.carSkills)if(num(a.vehicle?.mods,id)>=level)vehicleSkill=power;
       if(field&&a.mastery?.['C14-1'])add(fx,{35000:a.mastery['C14-1']*2,35004:a.mastery['C14-1']*2});
       const pluginBonus=(a.vehicle?.chips||[]).map(pluginSet).reduce((sum,row)=>[sum[0]+row[0],sum[1]+row[1]],[0,0]);vehicle[0]+=pluginBonus[0];vehicle[1]+=pluginBonus[1];
-      return {fx,tech,vehicle,vehicleSkill,pluginBonus};
+      // Hall effects 30442 and 30443 apply to every hero, regardless of faction.
+      const rosterHonor={atk:0,def:0};
+      for(const h of Object.values(a.owned||{})){
+        if(!h.level)continue;
+        const raw=d.heroes.find(x=>x.key===h.heroId),ho=d.intensify[raw?.ig];
+        if(ho)rosterHonor[ho.stat]+=Math.min(h.intensify||0,ho.max)*ho.k;
+      }
+      return {fx,tech,vehicle,vehicleSkill,pluginBonus,rosterHonor};
     }
-    // Faction %, flat faction effects and troop bonuses, applied the same way for the hero screen and for squads.
+    // Formation combat adds faction and squad effects to the pre-combat attributes.
+    function heroTroops(base,camp,fx){
+      return base*(1+(num(fx,30461)+num(fx,d.squad.campPct[camp]?.[2]))/100)
+        +num(fx,30460)+num(fx,d.squad.campEffects[camp]?.[2]);
+    }
     function withFactionBuffs(pre,core,camp,fx,acc){
       const n=id=>num(fx,id),cp=d.squad.campPct[camp],ce=d.squad.campEffects[camp];
       return [pre[0]+core[0]*(n(35067)+n(cp?.[0]))/100+n(ce?.[0])-num(acc.tech,ce?.[0]),
         pre[1]+core[1]*(n(35068)+n(cp?.[1]))/100+n(ce?.[1])-num(acc.tech,ce?.[1]),
-        pre[2]*(1+(n(30461)+n(cp?.[2]))/100)+n(30460)+n(ce?.[2])];
+        heroTroops(pre[2],camp,fx)];
     }
     // Account effects plus what owned heroes give every hero of their faction: 4-star skills, Hall of Honor, weapon breakthroughs.
     function buffs(a={},acc=account(a)){
@@ -72,10 +83,14 @@
       const core=base.map((v,i)=>v+rk[i]);
       const atk=core[0]*(1+stat[2]/100)+stat[0]+outfit[0]+te[0]+bs[0]+acc.vehicle[0]+(ho?.stat==='atk'?hoStat:0),def=core[1]*(1+stat[3]/100)+stat[1]+outfit[1]+te[1]+bs[1]+acc.vehicle[1]+(ho?.stat==='def'?hoStat:0),troops=core[2]*(1+stat[5]/100)+stat[4]+bs[2]+num(acc.fx,30441);
       lines.total=Object.values(lines).reduce((s,n)=>s+n,0);
-      // acc.vehicle already holds every squad's Plugin Resonance, so atk/def above count it once.
-      // The game's hero screen also counts faction buffs from the account and from owned heroes.
-      const pre=[atk,def,troops],game=withFactionBuffs(pre,core,raw.camp,own===false?acc.fx:buffs(a,acc),acc);
-      return {id:raw.key,camp:raw.camp,atk:game[0],def:game[1],troops:game[2],pre,power:Math.floor(lines.total),lines,fx,ownedFx,damage:damage+(get(raw.ex.spd,(h.ex?.star||0)-1)||0),core,honor,ho,raw};
+      // Keep the formation inputs and individual power lines independent of the hero panel.
+      // The panel uses roster-wide flat Honor instead of faction combat percentages.
+      // Resonance contributes through vehicle stats and the hero bonus (inferred from Amelia).
+      const pre=[atk,def,troops],inRoster=!!a.owned?.[raw.key]?.level;
+      const panelAtk=atk+acc.rosterHonor.atk-(inRoster&&ho?.stat==='atk'?hoStat:0)+acc.pluginBonus[0];
+      const panelDef=def+acc.rosterHonor.def-(inRoster&&ho?.stat==='def'?hoStat:0)+acc.pluginBonus[1];
+      const capacity=heroTroops(troops,raw.camp,own?buffs(a,acc):acc.fx);
+      return {id:raw.key,camp:raw.camp,atk:panelAtk,def:panelDef,troops:capacity,pre,power:Math.floor(lines.total),lines,fx,ownedFx,damage:damage+(get(raw.ex.spd,(h.ex?.star||0)-1)||0),core,honor,ho,raw};
     }
     function squad(members,a={},index=1,line=1,tier=1,field=true){
       const acc=account(a,field),hs=members.map(h=>hero(h,a,acc)).filter(Boolean);if(!hs.length)return {power:0,troops:0,camp:0,factors:{}};
