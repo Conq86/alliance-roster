@@ -87,6 +87,8 @@ Run from the repo root with `PYTHONPATH=collector` (the Windows scripts set this
 | `python -m pow_collector collect --alliance p0wx` | Only the alliances named (repeat the flag for more). |
 | `python -m pow_collector collect --publish` | Same, then commits and pushes the data files to `main`. |
 | `python -m pow_collector validate FILE [--alliance KEY]` | Runs the checks on a saved snapshot. |
+| `python -m pow_collector due` | For the hourly task: exit `0` if today's read is still needed, `10` if every alliance was read today or today's game attempts are used up. Sends nothing. |
+| `python -m pow_collector health` | Exit `1` if the published roster is out of date. The cloud health check runs it. Sends nothing. |
 | `python -m pow_collector site-index` | Writes `data/alliances.json` from `config.json`. |
 | `python -m pow_collector rebuild` | Rebuilds each alliance's `growth.json` and `membership.json` from its saved days. Sends nothing to the game; `collect` does the same after every good read. |
 | `python -m pow_collector link-art [--dry-run]` | Adds artwork links for exact, unique name matches between `ROSTER.md` and `data/roster/latest.json`. Files only; never touches the game. |
@@ -97,7 +99,9 @@ Run from the repo root with `PYTHONPATH=collector` (the Windows scripts set this
 
 Extra `collect` flags: `--launch` (start the game first, needs `game.launch`), `--no-profiles`, `--all-profiles` (ask for every member's profile once, still spaced out; for the first fill, about 15 minutes for 98 members), `--no-rankings`, `--accept-drop`.
 
-Exit codes: `0` good, `1` setup or config error, `2` game not ready, `3` collection failed, `4` rejected by the checks. With several alliances, the worst result counts.
+Exit codes: `0` good, `1` setup or config error, `2` game not ready or wrong account logged in (nothing was sent to the game), `3` collection failed, `4` rejected by the checks, `5` another run is going. With several alliances, the worst result counts.
+
+Every failure, at any stage (git pull, game closed and couldn't be started, attach, wrong account, a crash), is written to each alliance's `status.json` and pushed. The same failure repeated within 6 hours is not rewritten, so hourly retries don't fill the history.
 
 The daily script (`windows/run-daily.ps1`) first pulls `main` when the checkout is on `main`, so a change merged on GitHub (like a new alliance) is used by the same morning's run. A failed pull is logged and the run goes on with the code it has.
 
@@ -110,10 +114,15 @@ The daily script (`windows/run-daily.ps1`) first pulls `main` when the checkout 
    py -3 -m venv C:\POW713\venv
    C:\POW713\venv\Scripts\python.exe -m pip install -r C:\POW713\alliance-roster\collector\requirements.txt
    ```
-4. Create `collector\config.local.json` (not committed) with the game's path, so the daily run can start it:
+4. Create `collector\config.local.json` (not committed) with the game's path, so the daily run can start it, and the spare account's player ID (shown under `account` by `check`):
    ```json
-   { "game": { "launch": "C:\\Path\\To\\Last Z\\Survival.exe" } }
+   { "game": { "launch": "C:\\Path\\To\\Last Z\\Survival.exe", "observer_uid": "1234567890000864" } }
    ```
+   The installer refuses to register the task without `game.launch`: a closed game used to cost a whole day.
+
+## Which account is read
+
+The collector only reads with the spare observer account. Before sending anything, each run reads the logged-in account from the client (no request). With `game.observer_uid` set, the player ID must match it. Without it, an account that is a member of P0W or P0WX is refused, because the only such account on the PC is a real member's. Either way the run stops with exit code `2`, sends nothing and records why. If the spare account ever joins P0W, `observer_uid` must be set.
 
 ## First run
 
@@ -124,9 +133,13 @@ The daily script (`windows/run-daily.ps1`) first pulls `main` when the checkout 
 5. If that looks right, `collect --publish`.
 6. Register the daily task:
    ```
-   powershell -ExecutionPolicy Bypass -File C:\POW713\alliance-roster\collector\windows\install-task.ps1 -Time 06:00 -SpreadHours 3
+   powershell -ExecutionPolicy Bypass -File C:\POW713\alliance-roster\collector\windows\install-task.ps1 -Time 06:00
    ```
-   The task runs only while the Windows user is signed in, because the game needs a desktop.
+   The first try is at 06:00 plus up to 40 minutes. The task then fires every hour for 16 hours and 10 minutes after sign-in, and wakes the PC from sleep where wake timers are allowed; each try asks `due` first, so once the day's read works the rest exit at once. Runs that reached the game and failed are capped at 3 a day (`game.max_game_attempts_per_day`). The task runs only while the Windows user is signed in (a locked screen is fine), because the game needs a desktop.
+
+## Health check
+
+`.github/workflows/roster-health.yml` runs twice a day on GitHub and fails when the last good read is over 30 hours old or there was no try in 26 hours (`health` in `config.json`). A failed scheduled run makes GitHub email the account that set it up. This covers what the PC can't report itself: PC off, signed out, task gone, git broken.
 
 If the game refuses the member list for an account outside P0W, the run fails with exit code `3` and says so in `status.json`. The usual fix is to raise the spare account's HQ (many game screens unlock at HQ 13), then try again.
 

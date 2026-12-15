@@ -1,0 +1,203 @@
+"""The daily schedule: every failure is recorded, the wrong account is refused, the hourly task
+knows when a run is due, and the cloud health check notices stale data."""
+
+from datetime import timedelta
+
+import pytest
+
+from pow_collector import __main__ as cli
+from pow_collector import config as config_mod
+from pow_collector import game as game_mod
+from pow_collector.publish import PublishError
+from pow_collector.store import read_json, write_json
+from pow_collector.timeutil import iso, utc_now
+
+from .helpers import AID
+from .test_alliances import game, run_cli
+
+GOOD = {"result": "ok", "reason": None, "lastGoodCollectedAt": "2026-12-12T13:00:38Z",
+        "completeness": "verified", "members": 98}
+
+
+def status(tmp_path, key="p0w"):
+    sub = "roster" if key == "p0w" else "alliances/p0wx"
+    return read_json(tmp_path / "data" / sub / "status.json")
+
+
+def seed_status(tmp_path, doc, key="p0w"):
+    sub = "roster" if key == "p0w" else "alliances/p0wx"
+    write_json(tmp_path / "data" / sub / "status.json", doc)
+
+
+def cfg_at(tmp_path, monkeypatch):
+    monkeypatch.setattr(config_mod, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(cli, "REPO_ROOT", tmp_path)
+    return config_mod.load_config(local=False)
+
+
+# -- the account guard ------------------------------------------------------------------------
+
+def test_main_account_in_p0w_is_refused_and_nothing_is_sent(tmp_path, monkeypatch):
+    g = game()
+    g.own_alliance = AID  # logged in to an account that is a member of P0W
+    assert run_cli(tmp_path, monkeypatch, g) == cli.EXIT_NOT_READY
+    assert g.sent == []
+    st = status(tmp_path)
+    assert st["result"] == "failed" and "spare account" in st["reason"]
+    assert not list((tmp_path / "collector" / "runs").glob("attempts-*.json"))
+
+
+def test_pinned_observer_uid_must_match(tmp_path, monkeypatch):
+    g = game()
+    g.own_uid = "111"
+    assert run_cli(tmp_path, monkeypatch, g, game_cfg={"observer_uid": "222"}) == cli.EXIT_NOT_READY
+    assert g.sent == [] and "not the spare account 222" in status(tmp_path)["reason"]
+
+
+def test_pinned_observer_uid_unreadable_fails_closed(tmp_path, monkeypatch):
+    g = game()
+    assert run_cli(tmp_path, monkeypatch, g, game_cfg={"observer_uid": "222"}) == cli.EXIT_NOT_READY
+    assert g.sent == []
+
+
+def test_observer_outside_our_alliances_is_accepted(tmp_path, monkeypatch):
+    g = game()
+    g.own_alliance = "ffffffffffffffffffffffffffffffff"
+    assert run_cli(tmp_path, monkeypatch, g) == cli.EXIT_OK
+
+
+# -- failures that used to leave no trace ------------------------------------------------------
+
+def test_game_not_running_is_recorded(tmp_path, monkeypatch):
+
+    def not_running(gcfg, allow_launch):
+        raise game_mod.GameNotReady("Survival.exe is not running.")
+
+    g = game()
+    monkeypatch.setattr(game_mod, "ensure_running", not_running)
+    # run_cli sets ensure_running itself, so call cmd_collect the same way with this one kept.
+    monkeypatch.setattr(config_mod, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(cli, "REPO_ROOT", tmp_path)
+    c = config_mod.load_config(local=False)
+    code = cli.cmd_collect(c, cli.build_parser().parse_args(["collect"]))
+    assert code == cli.EXIT_NOT_READY and g.sent == []
+    st = status(tmp_path)
+    assert st["result"] == "failed" and "not running" in st["reason"]
+    assert status(tmp_path, "p0wx")["result"] == "failed"
+
+
+def test_checkout_update_failure_is_recorded_and_published(tmp_path, monkeypatch):
+    c = cfg_at(tmp_path, monkeypatch)
+    published = []
+
+    def bad_sync(repo, remote, branch):
+        raise PublishError("git pull failed: conflict")
+
+    monkeypatch.setattr(cli, "sync", bad_sync)
+    monkeypatch.setattr(cli, "publish", lambda repo, paths, msg, *a: published.append((list(paths), msg)))
+    code = cli.cmd_collect(c, cli.build_parser().parse_args(["collect", "--publish"]))
+    assert code == cli.EXIT_SETUP
+    assert "could not update" in status(tmp_path)["reason"]
+    assert published and "collection failed" in published[0][1]
+
+
+def test_unexpected_error_is_recorded(tmp_path, monkeypatch):
+    g = game()
+
+    def boom(link, cfg, opts):
+        raise KeyError("surprise")
+
+    assert run_cli(tmp_path, monkeypatch, g) == cli.EXIT_OK  # sets up the patches
+    monkeypatch.setattr(cli, "run_collection", boom)
+    code = cli.cmd_collect(config_mod.load_config(local=False), cli.build_parser().parse_args(["collect"]))
+    assert code == cli.EXIT_FAILED and "unexpected error" in status(tmp_path)["reason"]
+
+
+def test_another_run_holding_the_lock_is_not_a_failure(tmp_path, monkeypatch):
+    c = cfg_at(tmp_path, monkeypatch)
+    lock = tmp_path / "collector" / "runs" / "collector.lock"
+    lock.parent.mkdir(parents=True)
+    lock.write_text("1")
+    assert cli.cmd_collect(c, cli.build_parser().parse_args(["collect"])) == cli.EXIT_BUSY
+    assert status(tmp_path) is None
+
+
+# -- repeated failures don't flood the site's history ------------------------------------------
+
+def test_same_failure_is_rewritten_only_every_six_hours(tmp_path, monkeypatch):
+    c = cfg_at(tmp_path, monkeypatch)
+    store = cli.store_for(c, c["alliances"][0])
+    assert store.save_failed("game closed")
+    assert store.save_failed("game closed") == []
+    assert store.save_failed("wrong account")
+    st = read_json(store.status)
+    st["lastAttemptAt"] = iso(utc_now() - timedelta(hours=7))
+    write_json(store.status, st)
+    assert store.save_failed("wrong account")
+
+
+# -- the hourly task's "is a run due?" ---------------------------------------------------------
+
+def test_due_until_every_alliance_is_read_today(tmp_path, monkeypatch):
+    c = cfg_at(tmp_path, monkeypatch)
+    now = iso(utc_now())
+    assert cli.cmd_due(c, None) == 0
+    seed_status(tmp_path, dict(GOOD, lastAttemptAt=now))
+    assert cli.cmd_due(c, None) == 0  # P0WX not read yet
+    seed_status(tmp_path, dict(GOOD, lastAttemptAt=now), "p0wx")
+    assert cli.cmd_due(c, None) == 10
+    seed_status(tmp_path, dict(GOOD, result="failed", reason="x", lastAttemptAt=now), "p0wx")
+    assert cli.cmd_due(c, None) == 0
+
+
+def test_yesterdays_good_run_does_not_count_for_today(tmp_path, monkeypatch):
+    c = cfg_at(tmp_path, monkeypatch)
+    old = iso(utc_now() - timedelta(days=1, hours=1))
+    for key in ("p0w", "p0wx"):
+        seed_status(tmp_path, dict(GOOD, lastAttemptAt=old), key)
+    assert cli.cmd_due(c, None) == 0
+
+
+def test_runs_that_reached_the_game_are_capped_per_day(tmp_path, monkeypatch):
+    c = cfg_at(tmp_path, monkeypatch)
+    for code in (cli.EXIT_NOT_READY, cli.EXIT_BUSY, cli.EXIT_FAILED, cli.EXIT_REJECTED):
+        cli.record_attempt(c, code)
+    assert cli.cmd_due(c, None) == 0  # only 2 of those reached the game
+    cli.record_attempt(c, cli.EXIT_FAILED)
+    assert cli.cmd_due(c, None) == 10
+
+
+# -- the cloud health check --------------------------------------------------------------------
+
+def test_health_ok_when_fresh(tmp_path, monkeypatch):
+    c = cfg_at(tmp_path, monkeypatch)
+    now = iso(utc_now())
+    for key in ("p0w", "p0wx"):
+        seed_status(tmp_path, dict(GOOD, lastAttemptAt=now, lastGoodCollectedAt=now), key)
+    assert cli.cmd_health(c, None) == 0
+
+
+def test_health_fails_when_stale_or_never_tried(tmp_path, monkeypatch, capsys):
+    c = cfg_at(tmp_path, monkeypatch)
+    now = iso(utc_now())
+    seed_status(tmp_path, dict(GOOD, lastAttemptAt=now, lastGoodCollectedAt=now))
+    seed_status(tmp_path, dict(GOOD, lastAttemptAt="2026-12-12T13:02:18Z"), "p0wx")
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert cli.cmd_health(c, None) == 1
+    out = capsys.readouterr().out
+    assert "P0WX: STALE" in out and "daily task is not running" in out and "P0W: ok" in out
+    assert "out of date" in summary.read_text()
+
+
+def test_attach_failure_like_dec_14_counts_as_not_ready(tmp_path, monkeypatch):
+    g = game()
+    assert run_cli(tmp_path, monkeypatch, g) == cli.EXIT_OK
+
+    def no_attach(cfg, timeout):
+        raise cli.LinkError("could not attach to Survival.exe: unable to find process with name 'Survival.exe'")
+
+    monkeypatch.setattr(cli, "connect", no_attach)
+    code = cli.cmd_collect(config_mod.load_config(local=False), cli.build_parser().parse_args(["collect"]))
+    assert code == cli.EXIT_NOT_READY and "unable to find process" in status(tmp_path)["reason"]
+    assert not list((tmp_path / "collector" / "runs").glob("attempts-*.json"))

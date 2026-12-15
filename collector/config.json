@@ -28,7 +28,13 @@
     "launch": null,
     "launch_wait_s": 180,
     "ready_timeout_s": 600,
-    "close_if_launched": true
+    "close_if_launched": true,
+    "observer_uid": null,
+    "max_game_attempts_per_day": 3
+  },
+  "health": {
+    "max_good_age_hours": 30,
+    "max_attempt_age_hours": 26
   },
   "roster": {
     "request": {

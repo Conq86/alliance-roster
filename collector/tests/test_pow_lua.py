@@ -151,3 +151,12 @@ def test_alliance_tech_table_uses_the_tables_own_columns(lua):
     assert out == {"ok": True, "rows": [{"id": 2050100, "name": 200500, "description": 220100, "max_lv": 10, "tab": 2,
                                          "info": "1;+1%", "nameText": "Stronger Armor", "effectText": "Rider DEF"}]}
     assert call(lua, "sent") == {}
+
+
+def test_own_account_reads_the_player_id_and_sends_nothing(lua):
+    lua.execute('LuaEntry = { Player = { GetUid = function(self) return 4242000713 end } }')
+    assert call(lua, "__pow.ownAccount()") == {"ok": True, "uid": "4242000713"}
+    lua.execute('LuaEntry = { Player = { uid = "1234567890000864" } }')
+    assert call(lua, "__pow.ownAccount()") == {"ok": True, "uid": "1234567890000864"}
+    lua.execute('LuaEntry = { Player = { } }')
+    assert call(lua, "__pow.ownAccount()") == {"ok": True, "uid": ""}

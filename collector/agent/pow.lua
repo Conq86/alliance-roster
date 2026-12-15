@@ -241,6 +241,27 @@ function P.ownAlliance()
   return { ok = false, error = tostring(id) }
 end
 
+-- Read-only, sends nothing: the logged-in player's own ID, from the client's memory. The field
+-- name differs between client builds, so a few known spellings are tried; "" when none is found.
+function P.ownAccount()
+  local ok, uid = pcall(function()
+    local player = LuaEntry.Player
+    for _, getter in ipairs({ "GetUid", "GetUID", "GetPlayerUid", "GetUserId" }) do
+      if type(player[getter]) == "function" then
+        local v = player[getter](player)
+        if v ~= nil and v ~= "" and v ~= 0 then return v end
+      end
+    end
+    for _, key in ipairs({ "uid", "playerUid", "userId" }) do
+      local v = player[key]
+      if v ~= nil and v ~= "" and v ~= 0 and type(v) ~= "table" and type(v) ~= "function" then return v end
+    end
+    return ""
+  end)
+  if ok then return { ok = true, uid = tostring(uid or "") } end
+  return { ok = false, error = tostring(uid) }
+end
+
 -- Read-only, sends nothing: the alliance tech table shipped with the client (LuaDatatable.alScienceTab),
 -- with each node's name and effect in the client's language. Columns come from the table's own index.
 function P.allianceTechTable()

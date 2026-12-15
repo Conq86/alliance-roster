@@ -81,6 +81,13 @@ class BaseLink:
             raise LuaError(f"could not read the account's alliance: {got.get('error') if isinstance(got, dict) else got}")
         return str(got.get("id") or "")
 
+    def own_account(self) -> dict:
+        """The logged-in player's own ID, read from the client ({"uid": ...}, "" if unknown). Sends nothing."""
+        got = self.eval("__pow.ownAccount()")
+        if not isinstance(got, dict) or not got.get("ok"):
+            raise LuaError(f"could not read the logged-in player: {got.get('error') if isinstance(got, dict) else got}")
+        return {"uid": str(got.get("uid") or "")}
+
     def alliance_tech_table(self) -> List[dict]:
         """The alliance tech table shipped with the client (names, max levels, effects). Sends nothing."""
         got = self.eval("__pow.allianceTechTable()", timeout=30)

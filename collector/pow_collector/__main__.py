@@ -1,4 +1,4 @@
-"""Command line: python -m pow_collector {check,collect,discover,validate,link-art}.
+"""Command line: python -m pow_collector {check,collect,discover,validate,due,health,link-art}.
 
   check     attach to the running game and load the helpers. Sends nothing to the game server.
   collect   read every configured alliance's roster (plus member count, profiles and configured
@@ -7,6 +7,8 @@
   discover  record which requests the game's own screens send and every reply they get, for a
             set number of minutes, into collector/runs/. Used to confirm field and request names.
   validate  run the checks on a saved snapshot file.
+  due       for the hourly scheduled task: exit 0 if today's read is still needed, 10 if not.
+  health    exit 1 if the published roster is out of date (run by the cloud health check).
   site-index  write data/alliances.json (the website's list of alliances) from the config.
   link-art  save new artwork links (exact unique names only), one hand-checked link with
             --manual SLUG PLAYER_ID, or group two file names of one person with --alias SLUG SAME_AS.
@@ -33,7 +35,7 @@ from .link import GameLink, LinkError
 from .normalize import build_snapshot
 from .publish import PublishError, publish, sync
 from .store import Store, read_json, site_index, write_json
-from .timeutil import iso, utc_now
+from .timeutil import iso, parse_iso, utc_now
 from .validate import validate
 
 log = logging.getLogger("pow")
@@ -56,6 +58,10 @@ def new_run_dir(cfg: dict) -> Path:
     return run_dir
 
 
+class AnotherRun(RuntimeError):
+    """Another collector run holds the lock. Not a failure: the scheduled task simply tries again later."""
+
+
 class RunLock:
     """Stops two runs from driving the game at once."""
 
@@ -69,7 +75,7 @@ class RunLock:
         except FileExistsError:
             age = time.time() - self.path.stat().st_mtime
             if age < 3 * 3600:
-                raise RuntimeError(f"another run is going (lock file {self.path}, {age / 60:.0f} minutes old)")
+                raise AnotherRun(f"another run is going (lock file {self.path}, {age / 60:.0f} minutes old)")
             self.path.unlink()
             fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         os.write(fd, str(os.getpid()).encode())
@@ -104,7 +110,13 @@ def cmd_check(cfg: dict, args) -> int:
     link = connect(cfg, timeout=60)
     try:
         status = link.status()
-        print(json.dumps({"status": status, "agent": link.agent_stats(),
+        account = {}
+        for name, read in (("uid", lambda: link.own_account().get("uid")), ("allianceId", link.own_alliance_id)):
+            try:
+                account[name] = read()
+            except Exception as exc:  # report what the client gives; check sends nothing either way
+                account[name] = f"unreadable: {exc}"
+        print(json.dumps({"status": status, "account": account, "agent": link.agent_stats(),
                           "defines": link.eval('__pow.defines({"AlRank", "AllianceRankLimit"})')}, indent=1))
         ready = status.get("network") and status.get("msgDefines") and status.get("handler")
         print("READY: the collector can run." if ready else "NOT READY: log in and wait for the city view, then retry.")
@@ -167,7 +179,45 @@ def write_site_index(cfg: dict) -> List[Path]:
     return [path]
 
 
+# Exit codes (also in collector/README.md). 2 means nothing was sent to the game server.
+EXIT_OK, EXIT_SETUP, EXIT_NOT_READY, EXIT_FAILED, EXIT_REJECTED, EXIT_BUSY = 0, 1, 2, 3, 4, 5
+
+
+def attempts_path(cfg: dict, day: str) -> Path:
+    return repo_path(cfg, "runs_dir") / f"attempts-{day}.json"
+
+
+def local_day(when=None) -> str:
+    """The PC's own calendar day (the scheduled task's days are local days)."""
+    return (when or utc_now()).astimezone().strftime("%Y-%m-%d")
+
+
+def record_attempt(cfg: dict, code: int) -> None:
+    """Count today's runs that sent requests to the game (failed or rejected), so the hourly retries
+    stop after game.max_game_attempts_per_day instead of asking the game all day."""
+    if code not in (EXIT_FAILED, EXIT_REJECTED):
+        return
+    path = attempts_path(cfg, local_day())
+    doc = read_json(path) or {"attempts": []}
+    doc["attempts"].append({"at": iso(utc_now()), "code": code})
+    write_json(path, doc)
+
+
 def cmd_collect(cfg: dict, args) -> int:
+    try:
+        lock = RunLock(repo_path(cfg, "runs_dir") / "collector.lock").__enter__()
+    except AnotherRun as exc:
+        log.warning("%s; this run stops here and the next scheduled try picks it up", exc)
+        return EXIT_BUSY
+    try:
+        code = _collect(cfg, args)
+    finally:
+        lock.__exit__(None, None, None)
+    record_attempt(cfg, code)
+    return code
+
+
+def _collect(cfg: dict, args) -> int:
     from . import game
 
     repo = REPO_ROOT
@@ -175,35 +225,61 @@ def cmd_collect(cfg: dict, args) -> int:
     targets = alliances(cfg, args.alliance)
     stores = {a["key"]: store_for(cfg, a) for a in cfg["alliances"]}
     run_dir = new_run_dir(cfg)
-    with RunLock(repo_path(cfg, "runs_dir") / "collector.lock"):
-        if args.publish:
-            sync(repo, pub["remote"], pub["branch"])
-        launched = game.ensure_running(cfg["game"], allow_launch=args.launch)
-        link: Optional[GameLink] = None
+
+    def fail(reason: str, code: int) -> int:
+        """Every failure, whatever stage it happens in, is written to each alliance's status.json and
+        published, so the site and the health check see it. Publishing is best effort: if git itself
+        is what failed, the cloud health check still notices the missing run."""
+        log.error("collection failed: %s", reason)
+        changed = [p for a in targets for p in stores[a["key"]].save_failed(reason)]
+        if args.publish and changed:
+            try:
+                publish(repo, changed, f"Roster: collection failed ({utc_now():%Y-%m-%d})",
+                        pub["remote"], pub["branch"], pub["attempts"])
+            except PublishError as exc:
+                log.error("could not publish the failure either: %s", exc)
+        return code
+
+    if args.publish:
         try:
-            ready_timeout = float(cfg["game"]["ready_timeout_s"])
-            link = connect(cfg, timeout=ready_timeout if launched else 60)
-            wait_until_ready(link, ready_timeout if launched else 60)
-            # Every alliance's last good list, not just this run's: an alliance found by its tag
-            # keeps its ID, and a player who moved between alliances keeps their profile.
-            previous = {key: st.previous() for key, st in stores.items()}
-            opts = Options(profiles=not args.no_profiles, rankings=not args.no_rankings,
-                           extended_wait_s=ready_timeout if launched else 0,
-                           all_profiles=args.all_profiles, previous=previous, only=[a["key"] for a in targets],
-                           alliance_info=not args.no_alliance_reads, alliance_tech=not args.no_alliance_reads,
-                           tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]})
-            collection = run_collection(link, cfg, opts)
-        except (CollectError, LinkError) as exc:
-            log.error("collection failed: %s", exc)
-            changed = [p for a in targets for p in stores[a["key"]].save_failed(str(exc))]
-            if args.publish:
-                publish(repo, changed, f"Roster: collection failed ({utc_now():%Y-%m-%d})", pub["remote"], pub["branch"], pub["attempts"])
-            return 3
-        finally:
-            if link is not None:
-                link.close()
-            if launched and cfg["game"]["close_if_launched"]:
-                game.close(cfg["game"])
+            sync(repo, pub["remote"], pub["branch"])
+        except PublishError as exc:
+            return fail(f"could not update the PC's copy of the site before collecting: {exc}", EXIT_SETUP)
+    try:
+        launched = game.ensure_running(cfg["game"], allow_launch=args.launch)
+    except game.GameNotReady as exc:
+        return fail(str(exc), EXIT_NOT_READY)
+    link: Optional[GameLink] = None
+    try:
+        ready_timeout = float(cfg["game"]["ready_timeout_s"])
+        link = connect(cfg, timeout=ready_timeout if launched else 60)
+        wait_until_ready(link, ready_timeout if launched else 60)
+        game.check_account(link, cfg["game"], [a.get("id") for a in cfg["alliances"]])
+        # Every alliance's last good list, not just this run's: an alliance found by its tag
+        # keeps its ID, and a player who moved between alliances keeps their profile.
+        previous = {key: st.previous() for key, st in stores.items()}
+        opts = Options(profiles=not args.no_profiles, rankings=not args.no_rankings,
+                       extended_wait_s=ready_timeout if launched else 0,
+                       all_profiles=args.all_profiles, previous=previous, only=[a["key"] for a in targets],
+                       alliance_info=not args.no_alliance_reads, alliance_tech=not args.no_alliance_reads,
+                       tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]})
+        collection = run_collection(link, cfg, opts)
+    except game.WrongAccount as exc:
+        return fail(str(exc), EXIT_NOT_READY)
+    except LinkError as exc:
+        # Attaching failed (no game, game closing, still loading): nothing reached the server.
+        sent = link is not None and link.ready
+        return fail(str(exc), EXIT_FAILED if sent else EXIT_NOT_READY)
+    except CollectError as exc:
+        return fail(str(exc), EXIT_FAILED)
+    except Exception as exc:  # anything unexpected still has to show up on the site and in the health check
+        log.exception("unexpected error during collection")
+        return fail(f"unexpected error: {type(exc).__name__}: {exc}", EXIT_FAILED)
+    finally:
+        if link is not None:
+            link.close()
+        if launched and cfg["game"]["close_if_launched"]:
+            game.close(cfg["game"])
 
     changed: List[Path] = []
     codes: List[int] = []
@@ -258,6 +334,79 @@ def cmd_collect(cfg: dict, args) -> int:
         publish(repo, changed, f"Roster: {', '.join(summary)}, {iso(collection.started_at)}",
                 pub["remote"], pub["branch"], pub["attempts"])
     return max(codes) if codes else 0
+
+
+def status_of(cfg: dict, alliance: dict) -> dict:
+    return read_json(alliance_dir(cfg, alliance) / "status.json") or {}
+
+
+def cmd_due(cfg: dict, args) -> int:
+    """Used by the hourly scheduled task: 0 = a run is due now, 10 = nothing to do today (every
+    alliance already read today, or today's game attempts are used up). Sends nothing."""
+    today = local_day()
+    attempts = len((read_json(attempts_path(cfg, today)) or {}).get("attempts", []))
+    cap = int(cfg["game"].get("max_game_attempts_per_day", 3))
+    if attempts >= cap:
+        print(f"NOT DUE: {attempts} runs today already reached the game and failed (limit {cap}); "
+              "the failure is on the site and the health check, and tomorrow's run tries again")
+        return 10
+    pending = []
+    for a in cfg["alliances"]:
+        st = status_of(cfg, a)
+        try:
+            done = st.get("result") == "ok" and local_day(parse_iso(st["lastAttemptAt"])) == today
+        except (KeyError, TypeError, ValueError):
+            done = False
+        if not done:
+            pending.append(a["tag"])
+    if not pending:
+        print(f"NOT DUE: every alliance was read today ({today})")
+        return 10
+    print(f"DUE: not read yet today ({today}): {', '.join(pending)}")
+    return 0
+
+
+def cmd_health(cfg: dict, args) -> int:
+    """For the cloud health check (GitHub Actions): fails when the published data is out of date,
+    whatever the reason (PC off, task missing, game closed, crash, push failing). Sends nothing."""
+    hcfg = cfg.get("health") or {}
+    max_good = float(hcfg.get("max_good_age_hours", 30))
+    max_try = float(hcfg.get("max_attempt_age_hours", 26))
+    now = utc_now()
+    lines, problems = [], 0
+
+    def age_h(text):
+        try:
+            return (now - parse_iso(text)).total_seconds() / 3600
+        except (TypeError, ValueError):
+            return None
+
+    for a in cfg["alliances"]:
+        st = status_of(cfg, a)
+        good, tried = age_h(st.get("lastGoodCollectedAt")), age_h(st.get("lastAttemptAt"))
+        bad = []
+        if good is None or good > max_good:
+            bad.append(f"last good read {st.get('lastGoodCollectedAt') or 'never'}"
+                       + (f" ({good:.0f} h ago, limit {max_good:.0f} h)" if good is not None else ""))
+        if tried is None or tried > max_try:
+            bad.append(f"no attempt since {st.get('lastAttemptAt') or 'ever'} (limit {max_try:.0f} h): "
+                       "the PC's daily task is not running")
+        if st.get("result") == "failed":
+            bad.append(f"last attempt {st.get('lastAttemptAt')} failed: {st.get('reason')}")
+        if bad and (good is None or good > max_good or tried is None or tried > max_try):
+            problems += 1
+            lines.append(f"- {a['tag']}: STALE. " + "; ".join(bad))
+        else:
+            lines.append(f"- {a['tag']}: ok, last good read {st.get('lastGoodCollectedAt')}"
+                         + (f"; last attempt failed: {st.get('reason')}" if st.get("result") == "failed" else ""))
+    head = ("Roster data is out of date" if problems else "Roster data is current") + f" ({iso(now)})"
+    text = head + "\n\n" + "\n".join(lines)
+    print(text)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write("## " + text + "\n")
+    return 1 if problems else 0
 
 
 def cmd_site_index(cfg: dict, args) -> int:
@@ -451,6 +600,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--accept-drop", action="store_true")
     p.add_argument("--ignore-age", action="store_true", help="skip the collection-time freshness check")
     p.add_argument("--alliance", metavar="KEY", help="the alliance the file is for, if the file does not say")
+    sub.add_parser("due", parents=common,
+                   help="for the hourly task: exit 0 if a run is due today, 10 if not; sends nothing")
+    sub.add_parser("health", parents=common,
+                   help="exit 1 if the published roster is out of date (cloud health check); sends nothing")
     sub.add_parser("site-index", parents=common, help="write data/alliances.json from the config")
     sub.add_parser("rebuild", parents=common,
                    help="rebuild growth.json and membership.json from saved days; sends nothing to the game")
@@ -475,7 +628,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     setup_logging(cfg, args.verbose)
     handlers = {"check": cmd_check, "collect": cmd_collect, "discover": cmd_discover, "validate": cmd_validate,
                 "link-art": cmd_link_art, "site-index": cmd_site_index,
-                "rebuild": cmd_rebuild}
+                "rebuild": cmd_rebuild, "due": cmd_due, "health": cmd_health}
     try:
         return handlers[args.command](cfg, args)
     except (LinkError, PublishError, RuntimeError, ConfigError) as exc:
