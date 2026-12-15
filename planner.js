@@ -23,7 +23,10 @@
   const picture = (path, cls='', eager=false) => imagePath(path) ? `<img class="${cls}" src="${imagePath(path)}" alt="" ${eager?'loading="eager" fetchpriority="high"':'loading="lazy"'} decoding="async">` : '<span class="p-placeholder" aria-hidden="true">✦</span>';
   const heroPic = (id, eager=false) => picture(`heroes/${id}/icon.avif`, '', eager);
   const heroLevel = id => value(heroKey(id));
-  const troopSize = id => heroData.levels[heroLevel(id)-1]?.troops || 0;
+  const troopSize = id => {
+    const raw=combatData.heroes.find(h=>h.key===id);
+    return raw ? combatData.levels[raw.rarity-1][heroLevel(id)-1]?.[2] ?? 0 : 0;
+  };
   const squads = () => (mode === 'plan' ? plan().squads || store.squads : store.squads)[battleMode];
   function editableSquadsRoot(){if(!plan().squads)plan().squads=clone(store.squads);return plan().squads;}
   function editableSquads() { if(mode==='plan' && !plan().squads)plan().squads=clone(store.squads); return squads(); }
@@ -839,6 +842,11 @@
   /* Same words and order as the game's hero power (i) panel, so each line can be checked against it. */
   const POWER_LINES={level:'Level Power',star:'Star Power',skill:'Skill Power',equip:'Equipment Power',vehicle:'Mod Vehicle Bonus',structure:'Structure',techs:'Techs',hoh:'Hall of Honor',exclusive:'Exclusive Equipment',outfit:'Outfits'};
   // The game counts the vehicle, the faction building, research and the player's other heroes in every hero's numbers.
+  function gearLevelNote(gear){
+    const minimum=combatData.heroGates.gearCap.promoteNeedsEnhance;
+    const low=gear.flatMap((g,i)=>g.promote && g.level<minimum ? [['Weapon','Helmet','Armor','Boots'][i]+' (Lv. '+g.level+')'] : []);
+    return low.length?`<p class="p-warn">Check enhancement levels for ${low.join(', ')}. Promotion requires level ${minimum}. Equipment Power uses the levels shown here.</p>`:'';
+  }
   function heroAccountNote(raw,stats){
     const camp=combatData.camps[raw.camp]?.split(' (')[0]||'faction',building=title(combatData.buildings[raw.camp]?.id||'');
     const missing=[['vehicle','Vehicle','Vehicle'],['structure','buildings',building||'Faction building'],['techs','research','Research']].filter(([k])=>!(stats.lines[k]>0));
@@ -877,6 +885,7 @@
       <h3>Where the power comes from</h3>
       <p class="p-note">Same lines, in the same order, as the game's hero power panel (tap the i next to the power). If a line differs, check that part here.</p>
       <div class="p-power-lines">${lines.map(([k,v])=>`<div><span>${esc(POWER_LINES[k]||title(k))}</span><i style="width:${Math.max(2,Math.round(v/top*100))}%"></i><strong>${fmt(Math.round(v))}</strong></div>`).join('')}</div>
+      ${gearLevelNote(a.owned[id].gear)}
       ${heroAccountNote(raw,stats)}
       <button data-deactivate="${id}">${mode==='plan'?'Reset planned level':'Deactivate hero'}</button>`}`,'h:'+id);
   }
