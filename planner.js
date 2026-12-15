@@ -10,7 +10,7 @@
   const clone = o => JSON.parse(JSON.stringify(o));
   const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const fresh = () => ({version: 3, settings: {}, squads: emptySquads(), current: {}, inventory: {}, plans: [{id: uid(), name: 'My next upgrades', targets: {}}], selected: null});
-  let data, loading, entries = [], byKey = new Map(), store, root, section = 'research', tree = null, query = '', changedOnly = false, message = '', storageProblem = '', loadNote = '', oldSave = '', freshStart = false, undo;
+  let data, loading, entries = [], byKey = new Map(), store, root, section = 'research', tree = null, query = '', changedOnly = false, message = '', storageProblem = '', loadNote = '', oldSave = '', freshStart = false, undo, lastText, syncNote = '';
   let combatData, extras, engine, allianceTechFile = null;
   let mountId = 0, heroData, art, mode = 'progress', faction = '', rosterOnly = false, tableView = false, hideMax = false, zoom = 1, selectedSquad = 0, battleMode = 'field';
   let heroSeen = null;
@@ -280,12 +280,65 @@
     const me = window.POWMe.get();
     if (me) store.player = {uid: me.uid, name: me.name, alliance: me.alliance}; else delete store.player;
   }
+  /* Saving. Every open copy of the planner on this device (the POW app, browser tabs) shares one save.
+     lastText is the save as this copy last read or wrote it. If another copy has saved since, this copy is
+     out of date: writing its whole store would wipe the other copy's work (Dec 15: KelGris kept Research
+     but lost Buildings, Heroes, Squads and Vehicle). So it loads the newer save instead and says so. */
+  const RESTORE = KEY + '.restore', RESTORE_MAX = 5, RESTORE_GAP = 30 * 60e3;
+  function readSaved() { try { return localStorage.getItem(KEY); } catch (_) { return undefined; } }
+  function outOfDate() { const now = readSaved(); return lastText !== undefined && now !== undefined && now !== null && now !== lastText; }
+  function adoptNewer(note) {
+    // This page's own copy becomes a restore point if it held more than the save it gives way to.
+    const mine = store ? JSON.stringify(store) : null;
+    store = null; undo = null; load(); syncNote = note;
+    if (mine && levelCount(mine) - levelCount(lastText || '') >= 5) keepRestorePoint(mine, lastText || '', 'other');
+  }
   function save() {
     freshStart = false; syncMe();
-    try { localStorage.setItem(KEY, JSON.stringify(store)); storageProblem = ''; }
-    catch (_) { storageProblem = 'This browser is not saving your changes (private mode, an in-app browser or full storage). They last until you close this page. Export a backup, or use the POW app.'; return; }
+    if (outOfDate()) { adoptNewer('Your last change was not saved: this page was out of date, so it loaded the newer progress saved in another window or the app. Make that change again.'); return false; }
+    const text = JSON.stringify(store), prev = readSaved();
+    if (prev && prev !== text) keepRestorePoint(prev, text);
+    try { localStorage.setItem(KEY, text); if (localStorage.getItem(KEY) !== text) throw Error('not kept'); lastText = text; storageProblem = ''; syncNote = ''; }
+    catch (_) { storageProblem = 'This browser is not saving your changes (private mode, an in-app browser or full storage). They last until you close this page. Export a backup, or use the POW app.'; return false; }
     // Ask the browser to keep this site's data instead of clearing it to free space. Installed apps get this by default.
     if (!persistAsked && navigator.storage?.persist) { persistAsked = true; navigator.storage.persisted().then(yes => yes || navigator.storage.persist()).catch(() => {}); }
+    return true;
+  }
+  // Restore points: the last few saves before they were replaced, one every 30 minutes at most, plus one
+  // whenever a save would drop five or more levels at once (Undo, Apply, Import, Clear). Kept on this device.
+  function levelCount(text) { try { const r = JSON.parse(text); return [r.current, ...(r.plans || []).map(p => p.targets)].reduce((n, o) => n + Object.values(o || {}).filter(v => v > 0).length, 0); } catch (_) { return 0; } }
+  function restorePoints() { try { const r = JSON.parse(localStorage.getItem(RESTORE) || '[]'); return Array.isArray(r) ? r.filter(p => p && typeof p.text === 'string' && typeof p.at === 'number') : []; } catch (_) { return []; } }
+  function keepRestorePoint(prev, next, force) {
+    const list = restorePoints(), last = list[0], had = levelCount(prev);
+    if (!had || (!force && last && Date.now() - last.at < RESTORE_GAP && had - levelCount(next) < 5)) return;
+    if (last && last.text === prev) return;
+    list.unshift({at: Date.now(), levels: had, text: prev, ...(force ? {other: force === 'other'} : {})});
+    for (let n = Math.min(list.length, RESTORE_MAX); n > 0; n--) { try { localStorage.setItem(RESTORE, JSON.stringify(list.slice(0, n))); return; } catch (_) {} }
+  }
+  function restoreFrom(at) {
+    const p = restorePoints().find(x => x.at === at); if (!p) return;
+    let restored; try { restored = validate(JSON.parse(p.text), {skipped: 0}); } catch (_) { message = 'That restore point could not be read.'; render(); return; }
+    keepRestorePoint(JSON.stringify(store), p.text, true); checkpoint(); store = restored; if (!store.plans.some(x => x.id === store.selected)) store.selected = store.plans[0].id;
+    if (save()) message = `Restored the save from ${new Date(p.at).toLocaleString()}. Undo puts back what you had.`;
+    render();
+  }
+  // If another window or the app replaced this page's work with a save holding far fewer levels, say so
+  // where it can't be missed. Drops made on this page (deleting a plan, Undo) were seen, so they don't count.
+  function lossHint() {
+    const p = restorePoints()[0]; if (!p || !p.other || Date.now() - p.at > 3 * 864e5) return '';
+    let seen = 0; try { seen = Number(localStorage.getItem(RESTORE + '.seen')) || 0; } catch (_) {}
+    const now = levelCount(JSON.stringify(store)), gap = (p.levels || 0) - now;
+    if (seen === p.at || gap < 10) return '';
+    return `<p class="planner-notice">Your save has ${fmt(gap)} fewer levels than it had on ${esc(new Date(p.at).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}))}. <button class="link-button" data-action="restore" data-at="${p.at}">Restore that save</button> <button class="link-button" data-action="restore-keep" data-at="${p.at}">Keep what I have</button></p>`;
+  }
+  function restoreList() {
+    const list = restorePoints(); if (!list.length) return '';
+    return `<div class="p-restore"><h3>Restore points on this device</h3><p>The planner keeps your last ${RESTORE_MAX} saves from before big changes, at most one every 30 minutes. Use one if progress went missing.</p><ul>${list.map(p => `<li><span>${esc(new Date(p.at).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}))} · ${fmt(p.levels || 0)} levels set</span><button class="btn" data-action="restore" data-at="${p.at}">Restore</button></li>`).join('')}</ul></div>`;
+  }
+  // Another window or the app saved: take its save, so this page never writes an old copy over it.
+  function syncFromOthers(note) {
+    if (!store || !root || !root.isConnected || !outOfDate()) return;
+    adoptNewer(note); render();
   }
   // A copy of the old save stays on this device before anything replaces it. The first copy is kept,
   // because it is the one that still holds the member's real progress.
@@ -296,7 +349,7 @@
     if (store) return;
     store = fresh(); store.selected = store.plans[0].id;
     let saved = null;
-    try { saved = localStorage.getItem(KEY); }
+    try { saved = localStorage.getItem(KEY); lastText = saved; }
     catch (_) { storageProblem = 'This browser is blocking saved data (private mode or an in-app browser). Changes last until you close this page. Export a backup, or use the POW app.'; return; }
     if (!saved) { freshStart = true; return; }
     let raw;
@@ -484,7 +537,7 @@
   }
   function squadEquipment(){
     const q=selectedSquad,side=mode==='plan'?'target':'current';
-    return `<details class="p-bonus-group" data-keep="plugins:${q}"><summary>Tactical Plugins · Squad ${q+1}</summary><div class="p-detail-grid">${[0,1,2,3].map(slot=>{const id=value(`cfg:chip:${q}:${slot}`),chip=combatData.chips[id-1],level=value(`plugin:${q}:${slot}`),row=chip?.lv[Math.min(level,chip.lv.length-1)];return `<div><label>${esc(combatData.chipSlots[slot+1])}<select data-level="cfg:chip:${q}:${slot}" data-side="${side}"><option value="0">None</option>${combatData.chips.map((c,i)=>({c,i})).filter(({c})=>c.slot===slot+1).map(({c,i})=>`<option value="${i+1}" ${id===i+1?'selected':''}>${esc(chipLabel(c.name))}</option>`).join('')}</select></label>${chip?`${stepper(byKey.get(`plugin:${q}:${slot}`))}<small>${row?.[0]||0} stars · step ${row?.[1]||0}</small>`:''}</div>`;}).join('')}</div><p class="p-note">Four matching-faction plugins activate their set bonus at the lowest star level. Upgrades are included in plan totals.</p></details>${value('cfg:season')===5?`<details class="p-bonus-group" data-keep="moonlit:${q}"><summary>Moonlit equipped cards · Squad ${q+1}</summary><div class="p-detail-grid">${[0,1,2].map(slot=>`<label>Card ${slot+1}<select data-level="cfg:card:${q}:${slot}" data-side="${side}"><option value="0">None</option>${combatData.moonlit.map((c,i)=>`<option value="${i+1}" ${value(`cfg:card:${q}:${slot}`)===i+1?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`).join('')}</div><p class="p-note">Three equipped cards per squad. Selecting an assigned card moves it here. These bonuses apply in Moonlit field combat.</p></details>`:''}`;
+    return `<details class="p-bonus-group" data-keep="plugins:${q}"><summary>Tactical Plugins · Squad ${q+1}</summary><div class="p-detail-grid">${[0,1,2,3].map(slot=>{const id=value(`cfg:chip:${q}:${slot}`),chip=combatData.chips[id-1],level=value(`plugin:${q}:${slot}`),row=chip?.lv[Math.min(level,chip.lv.length-1)];return `<div><label>${esc(combatData.chipSlots[slot+1])}<select data-level="cfg:chip:${q}:${slot}" data-side="${side}"><option value="0">None</option>${combatData.chips.map((c,i)=>({c,i})).filter(({c})=>c.slot===slot+1).map(({c,i})=>`<option value="${i+1}" ${id===i+1?'selected':''}>${esc(chipLabel(c.name))}</option>`).join('')}</select></label>${chip&&chip.lv.length>1?pluginStarUp(byKey.get(`plugin:${q}:${slot}`),chip):''}</div>`;}).join('')}</div><p class="p-note">Four matching-faction plugins activate their set bonus at the lowest star level. Upgrades are included in plan totals.</p></details>${value('cfg:season')===5?`<details class="p-bonus-group" data-keep="moonlit:${q}"><summary>Moonlit equipped cards · Squad ${q+1}</summary><div class="p-detail-grid">${[0,1,2].map(slot=>`<label>Card ${slot+1}<select data-level="cfg:card:${q}:${slot}" data-side="${side}"><option value="0">None</option>${combatData.moonlit.map((c,i)=>`<option value="${i+1}" ${value(`cfg:card:${q}:${slot}`)===i+1?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`).join('')}</div><p class="p-note">Three equipped cards per squad. Selecting an assigned card moves it here. These bonuses apply in Moonlit field combat.</p></details>`:''}`;
   }
   function squadView() {
     const q=squads()[selectedSquad],members=q.slots.map(hero).filter(Boolean),counts={};members.forEach(h=>counts[h.faction]=(counts[h.faction]||0)+1);
@@ -554,8 +607,8 @@
   const effValue=(id,v)=>{const pct=(combatData.effectNames[id]||[])[1];return `${Number(v||0).toLocaleString('en',{maximumFractionDigits:2})}${pct?'%':''}`;};
   function vehicleForm(read=value){let name='';for(const n of modNodes())if(FORMS.includes(n.name)&&read('m:'+n.node)>=n.maxLevel)name=n.name;return name;}
   /* Vehicle power as the game adds it up: vehicle level, modifications, the six exterior modules and the
-     Tactical Plugins in all four formations. exact is false where a module's third stat or an Ultra (IV)
-     plugin sits between known values (see planner-core.js). */
+     Tactical Plugins in all four formations. exact is false where a module's third stat sits
+     between known values (see planner-core.js). */
   const MODS=()=>extras.vehicle.modules;
   function partPct(i,read=value){const k='part:'+i,lv=read(k);return lv&&lv===current(k)?Core.partState(extras.vehicle.upgrade.parts,lv,current('cfg:partexp:'+i)).pct:0;}
   function partStats(i,read=value){return Core.moduleStats(MODS(),MODS().parts[PARTS[i].id].kind,read('part:'+i),partPct(i,read));}
@@ -579,7 +632,7 @@
   }
   function vehicleView(){
     const body=vtab==='modify'?modifyView():vtab==='parts'?partsView():vtab==='plugins'?pluginsView():upgradeView();
-    return `<div class="p-veh">${vehHead()}${body}<p class="p-note p-veh-foot">Vehicle power adds up the vehicle level, modifications, all six exterior modules and the Tactical Plugins in all four formations. A ~ means one module or Ultra plugin sits between values we can confirm, so the real number is a little higher.</p></div>`;
+    return `<div class="p-veh">${vehHead()}${body}<p class="p-note p-veh-foot">Vehicle power adds up the vehicle level, modifications, all six exterior modules and the Tactical Plugins in all four formations. A ~ means one module sits between values we can confirm, so the real number is a little higher.</p></div>`;
   }
   function upgradeView(){
     const up=extras.vehicle.upgrade,rank=setting('vehicleRank'),r=up.ranks[rank]||up.ranks[0],mia=Core.miaBonus(up.expert,miaSkill()),superRank=up.ranks.findIndex(x=>x.super),sup=up.ranks[superRank]?.super;
@@ -651,18 +704,17 @@
     const q=formation,chipOf=slot=>combatData.chips[value(`cfg:chip:${q}:${slot}`)-1],rowOf=(chip,slot)=>chip?.lv[Math.min(value(`plugin:${q}:${slot}`),chip.lv.length-1)]||[0,0];
     const setOf=(f,read=value)=>Core.formationSet([0,1,2,3].map(slot=>{const c=combatData.chips[read(`cfg:chip:${f}:${slot}`)-1];return c?{type:c.type,rank:(c.lv[Math.min(read(`plugin:${f}:${slot}`),c.lv.length-1)]||[0])[0]}:null;}));
     const stars=(n,max=5)=>`<span class="p-stars" aria-label="${n} star${n===1?'':'s'}">${Array.from({length:Math.max(max,n)},(_,k)=>`<i class="${k<n?'on':''}">★</i>`).join('')}</span>`;
-    const formPower=[0,1,2,3].reduce((t,slot)=>t+(chipPower(q,slot)?.power||0),0),ultraGap=[0,1,2,3].some(slot=>chipPower(q,slot)?.exact===false);
+    const formPower=[0,1,2,3].reduce((t,slot)=>t+(chipPower(q,slot)?.power||0),0);
     const set=setOf(q),fac=FACTIONS[set.type],bonus=fac?combatData.vehicle.chips[fac[0]]:null,nowB=bonus?.[set.level]||[0,0],nextB=bonus?.[set.level+1];
     const card=slot=>{const chip=chipOf(slot),row=rowOf(chip,slot),f=chip?FACTIONS[chip.type]:null,level=value(`plugin:${q}:${slot}`),pe=byKey.get(`plugin:${q}:${slot}`),pw=chipPower(q,slot);
       const fx=chip?Object.entries(chip.fx||{}).map(([id,v])=>`<tr><th>${effLabel(id)}</th><td>${effValue(id,v[Math.min(level,v.length-1)])}</td><td class="up">${level<v.length-1?'→ '+effValue(id,v[level+1]):'max'}</td></tr>`).join(''):'';
       const step=chip&&level<chip.lv.length-1?costs(pe,level,level+1):null;
-      return `<article class="p-plugin p-plugin-${slot+1} ${f?'f-'+f[0]:'none'}"><div class="p-plugin-icon">${vic(PLUGIN_ICON[slot+1])}${f?`<span class="p-fac-dot" title="${f[1]}"></span>`:''}</div><div class="p-plugin-body"><label>${esc(combatData.chipSlots[slot+1])}<select data-level="cfg:chip:${q}:${slot}" data-side="${mode==='plan'?'target':'current'}"><option value="0">None</option>${combatData.chips.map((c,i)=>({c,i})).filter(({c})=>c.slot===slot+1).map(({c,i})=>`<option value="${i+1}" ${value(`cfg:chip:${q}:${slot}`)===i+1?'selected':''}>${esc(chipLabel(c.name))}</option>`).join('')}</select></label>${chip?`${stars(row[0],Math.min(5,Math.max(1,chip.lv[chip.lv.length-1][0])))}<small>Star ${row[0]} · step ${row[1]}</small><strong class="p-plugin-power">Power ${fmt(pw.power)}${pw.exact?'':'+'}</strong>${chip.lv.length>1?stepper(pe):''}${fx?`<table class="p-now-next"><tbody>${fx}</tbody></table>`:''}${step?`<small class="p-step-cost">Next step: ${esc(costText(step))}</small>`:''}`:'<small>Empty slot</small>'}</div></article>`;};
+      return `<article class="p-plugin p-plugin-${slot+1} ${f?'f-'+f[0]:'none'}"><div class="p-plugin-icon">${vic(PLUGIN_ICON[slot+1])}${f?`<span class="p-fac-dot" title="${f[1]}"></span>`:''}</div><div class="p-plugin-body"><label>${esc(combatData.chipSlots[slot+1])}<select data-level="cfg:chip:${q}:${slot}" data-side="${mode==='plan'?'target':'current'}"><option value="0">None</option>${combatData.chips.map((c,i)=>({c,i})).filter(({c})=>c.slot===slot+1).map(({c,i})=>`<option value="${i+1}" ${value(`cfg:chip:${q}:${slot}`)===i+1?'selected':''}>${esc(chipLabel(c.name))}</option>`).join('')}</select></label>${chip?`<strong class="p-plugin-power">Power ${fmt(pw.power)}${pw.exact?'':'+'}</strong>${chip.lv.length>1?pluginStarUp(pe,chip):'<small>No Star-Up for this plugin</small>'}${fx?`<table class="p-now-next"><tbody>${fx}</tbody></table>`:''}${step?`<small class="p-step-cost">Next step: ${esc(costText(step))}</small>`:''}`:'<small>Empty slot</small>'}</div></article>`;};
     return `<div class="p-formations" role="group" aria-label="Formation">${[0,1,2,3].map(f=>{const s=setOf(f);return `<button class="p-formation ${FACTIONS[s.type]?'f-'+FACTIONS[s.type][0]:''}" data-formation="${f}" aria-pressed="${f===q}"><span class="p-hex">${ROMAN[f]}</span>${stars(s.level)}<small>Squad ${f+1}</small></button>`;}).join('')}</div>
       <div class="p-form-head ${fac?'f-'+fac[0]:''}"><div class="p-fac-badge">${vic('chip')}</div><div><strong>${fac?`${fac[1]} plugin set`:'No plugin set'}</strong><small>${fac?`Set level ${set.level} · adds ATK +${fmt(nowB[0])} and DEF +${fmt(nowB[1])} to every hero${nextB?`. Next star: +${fmt(nextB[0])}`:''}`:'Four plugins of one faction make a set. The set level is the lowest star among them.'}</small></div></div>
-      <div class="p-form-power"><span>Plugin power in Formation ${ROMAN[q]}</span><strong>${fmt(formPower)}${ultraGap?'+':''}</strong></div>
+      <div class="p-form-power"><span>Plugin power in Formation ${ROMAN[q]}</span><strong>${fmt(formPower)}</strong></div>
       <div class="p-plugin-board"><span class="p-board-mark" aria-hidden="true">${ROMAN[q]}</span>${[0,1,3,2].map(card).join('')}</div>
-      ${ultraGap?'<p class="p-unconfirmed">'+vic('lock')+' An Ultra (IV) plugin between stars shows the power of its last full star, marked +. We know its power at every full star but not the steps in between yet.</p>':''}
-      <p class="p-note">Plugin power matches the game at every star. Formation ${ROMAN[q]} is Squad ${q+1}. These are the same plugins as on the Squads page, so changes show in squad power and plan totals. Only your best set counts for vehicle ATK and DEF.</p>`;
+      <p class="p-note">Plugin power matches the game at every star and Star-Up step. Set the stars, then tap the Star-Up Progress dots the way the game shows them. Formation ${ROMAN[q]} is Squad ${q+1}. These are the same plugins as on the Squads page, so changes show in squad power and plan totals. Only your best set counts for vehicle ATK and DEF.</p>`;
   }
   function fitTree(){const st=root.querySelector('.p-stage'),g=root.querySelector('.p-graph');if(!st||!g||!st.clientWidth)return;const z=Math.max(.6,Math.min(1,(st.clientWidth-16)/Number(g.dataset.width)));if(z<.99){zoom=Math.round(z*100)/100;render();}}
   /* Keeping the user's place. Every edit redraws the planner from its saved state, which used to throw away
@@ -718,6 +770,17 @@
   function pieceRow(key,steps,per,{kind='star',tone='',offset=0,name='star'}={}){
     const stars=Math.floor(steps/per),bits=steps%per;
     return `<div class="p-pieces" role="group" aria-label="${esc(title(name))}s">${[0,1,2,3,4].map(i=>{const fill=i<stars?per:i===stars?bits:0,full=(i+1)*per,to=steps===full?i*per:full;return `<button class="p-piece-btn" data-set="${esc(key)}" data-value="${offset+to}" aria-label="${steps===full?`Set to ${i} ${name}${i===1?'':'s'}`:`Set to ${i+1} full ${name}${i?'s':''}`}">${shape(kind,fill,tone)}</button>`;}).join('')}</div>`;
+  }
+  /* Tactical Plugin Star-Up, read like the game: stars, then Star-Up Progress X/8 toward the next star.
+     The stored level is unchanged (stars x 8 + progress = the row in chip.lv), so old saves read the same. */
+  function pluginStarUp(e,chip){
+    const key=e.key,lv=Math.min(value(key),chip.lv.length-1),[st,pr]=chip.lv[lv]||[0,0],cap=chip.lv.length-1,top=chip.lv[cap][0];
+    const min=mode==='plan'&&target(`cfg:chip:${e.squad}:${e.slot}`)===current(`cfg:chip:${e.squad}:${e.slot}`)?current(key):0;
+    const at=(s,g)=>{if(s>=top)return cap;const i=chip.lv.findIndex(r=>r[0]===s&&r[1]===g);return i<0?cap:i;};
+    const btn=(to,cls,label,inner)=>`<button class="${cls}" data-set="${esc(key)}" data-value="${to}" aria-label="${esc(label)}" ${to<min?'disabled':''}>${inner}</button>`;
+    const starBtns=Array.from({length:top},(_,k)=>{const n=k+1,to=n===st?at(n-1,pr):at(n,n>=top?0:pr);return btn(to,`p-plug-star${n<=st?' on':''}${n>5?' high':''}`,n===st?`Set to ${n-1} stars`:`Set to ${n} star${n===1?'':'s'}`,'★');}).join('');
+    const track=st>=top?'':`<div class="p-plug-track" role="group" aria-label="Star-Up Progress">${Array.from({length:8},(_,k)=>{const n=k+1,last=n===8,to=last?at(st+1,0):n===pr?at(st,n-1):at(st,n);return btn(to,`p-plug-node${last?' end':''}${n<=pr?' on':''}`,last?`Star up to ${st+1} stars`:n===pr?`Set progress to ${n-1} of 8`:`Set progress to ${n} of 8`,'<i></i>');}).join('')}</div>`;
+    return `<div class="p-plug-ctl"><div class="p-plug-stars${top>5?' ten':''}" role="group" aria-label="Stars, ${st} of ${top}">${starBtns}</div><div class="p-plug-progress"><span>${st>=top?'Max stars':`Star-Up Progress <b>${pr}/8</b>`}</span></div>${track}<div class="p-piece-step"><button data-p-step="${esc(key)}" data-delta="-1" ${lv<=min?'disabled':''} aria-label="Back one Star-Up step">− step</button><button data-p-step="${esc(key)}" data-delta="1" ${lv>=cap?'disabled':''} aria-label="Forward one Star-Up step">+ step</button></div></div>`;
   }
   function pieceStep(key,label){
     const e=byKey.get(key),lv=value(key),min=mode==='plan'?current(key):0,cap=capFor(e);
@@ -837,7 +900,7 @@
     let view=root.querySelector(':scope>[data-view]');const place=view?notePlace(view):null;
     if(!view){root.innerHTML='<div data-view></div>';view=root.firstChild;}
     const tabList=[['research','Research'],['buildings','Buildings'],['heroes','Heroes'],['squads','Squads'],['vehicle','Vehicle'],['seasons','Seasons'],['account','Bonuses'],['plans','Plan totals']];
-    view.innerHTML=`<header class="p-head"><div class="p-brand"><button class="link-button p-backlink" data-go="resources">← Alliance resources</button><h1>Last Z Planner <span>POW 713</span></h1></div><div class="p-head-controls"><div class="p-mode" role="group" aria-label="Editing mode"><button data-mode="progress" aria-pressed="${mode==='progress'}">Progress</button><button data-mode="plan" aria-pressed="${mode==='plan'}">Plan</button></div><label class="p-plan-select"><span>Plan</span><select data-action="select" aria-label="Saved plan">${store.plans.map(p=>`<option value="${esc(p.id)}" ${p.id===plan().id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><button class="p-icon-button" data-action="undo" ${undo?'':'disabled'} aria-label="Undo or redo the last change" title="Undo / redo">↶</button></div></header><div class="p-tabs" role="navigation" aria-label="Planner sections">${tabList.map(([k,label])=>`<button data-section="${k}" aria-pressed="${section===k||(k==='vehicle'&&section==='mods')}">${label}</button>`).join('')}</div><p class="p-modeline ${mode}">${mode==='progress'?'<strong>Progress</strong> Record what you have finished in the game.':'<strong>Plan</strong> Set the levels you want next. Totals show in Plan totals.'}</p><div role="status" aria-live="polite">${message?`<p class="planner-notice">${esc(message)}</p>`:''}${storageProblem?`<p class="planner-notice">${esc(storageProblem)}</p>`:''}${loadNote?`<p class="planner-notice">${esc(loadNote)} ${oldSave?'<button class="link-button" data-action="oldsave">Download the old save</button>':''} <button class="link-button" data-action="dismiss-note">OK</button></p>`:''}</div>${appStrip()}${profilePanel()}${!['squads','plans','vehicle'].includes(section)?`<div class="p-tools p-search">${`<input aria-label="Search planner" type="search" data-search value="${esc(query)}" placeholder="Search ${section==='mods'?'modifications':section==='account'?'bonuses':section}">${['buildings','mods'].includes(section)?`<label><input type="checkbox" data-hide-max ${hideMax?'checked':''}> Hide maxed</label>`:''}`}</div>`:''}${ribbon()}<section class="planner-main" aria-label="${title(section)}"><div data-rows>${rows()}</div></section><details class="p-footer" data-keep="footer"><summary>Saved plans, backups & data sources</summary><p>Progress is shared across plans. Plan changes stay separate until applied. Saved on this device; export a backup to transfer between desktop and phone.</p><div class="p-tools"><button data-action="new">New plan</button><button data-action="rename">Rename plan</button><button data-action="delete" ${store.plans.length<2?'disabled':''}>Delete plan</button><button data-action="export">Export backup</button><button data-action="import">Import backup</button><input type="file" data-import accept="application/json,.json" aria-label="Import planner backup" hidden></div><p>Independent POW implementation with its own code and design. Research, building and vehicle tables come from <a href="https://lastztools.xd3v3lop3rx.dev/" target="_blank" rel="noopener">Last Z Tools</a> (Wild Hoggs / in-game sources). Hero, combat, season and vehicle-rank numbers and the game artwork were read from the public <a href="https://lastz.stresswar.com/" target="_blank" rel="noopener">StressWar</a> planner. Snapshot ${esc(data.captured_date)}. Sources are listed in data/planner/SOURCES.md.</p><p>Coverage: 21 research trees with unlock gates, buildings, 36 heroes with ranks, skills, outfits and equipment, squad power, vehicle levels with modifier rank, Mia and Super Upgrade, modifications, Tactical Plugins, Moonlit cards, season buildings and mastery, account bonuses and decorations. Squad numbers are power comparisons, not battle predictions. Shop and outfit prices vary, so they are left out of budgets.</p></details>`;
+    view.innerHTML=`<header class="p-head"><div class="p-brand"><button class="link-button p-backlink" data-go="resources">← Alliance resources</button><h1>Last Z Planner <span>POW 713</span></h1></div><div class="p-head-controls"><div class="p-mode" role="group" aria-label="Editing mode"><button data-mode="progress" aria-pressed="${mode==='progress'}">Progress</button><button data-mode="plan" aria-pressed="${mode==='plan'}">Plan</button></div><label class="p-plan-select"><span>Plan</span><select data-action="select" aria-label="Saved plan">${store.plans.map(p=>`<option value="${esc(p.id)}" ${p.id===plan().id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><button class="p-icon-button" data-action="undo" ${undo?'':'disabled'} aria-label="Undo or redo the last change" title="Undo / redo">↶</button></div></header><div class="p-tabs" role="navigation" aria-label="Planner sections">${tabList.map(([k,label])=>`<button data-section="${k}" aria-pressed="${section===k||(k==='vehicle'&&section==='mods')}">${label}</button>`).join('')}</div><p class="p-modeline ${mode}">${mode==='progress'?'<strong>Progress</strong> Record what you have finished in the game.':'<strong>Plan</strong> Set the levels you want next. Totals show in Plan totals.'}</p><div role="status" aria-live="polite">${message?`<p class="planner-notice">${esc(message)}</p>`:''}${storageProblem?`<p class="planner-notice">${esc(storageProblem)}</p>`:''}${syncNote?`<p class="planner-notice">${esc(syncNote)}</p>`:''}${lossHint()}${loadNote?`<p class="planner-notice">${esc(loadNote)} ${oldSave?'<button class="link-button" data-action="oldsave">Download the old save</button>':''} <button class="link-button" data-action="dismiss-note">OK</button></p>`:''}</div>${appStrip()}${profilePanel()}${!['squads','plans','vehicle'].includes(section)?`<div class="p-tools p-search">${`<input aria-label="Search planner" type="search" data-search value="${esc(query)}" placeholder="Search ${section==='mods'?'modifications':section==='account'?'bonuses':section}">${['buildings','mods'].includes(section)?`<label><input type="checkbox" data-hide-max ${hideMax?'checked':''}> Hide maxed</label>`:''}`}</div>`:''}${ribbon()}<section class="planner-main" aria-label="${title(section)}"><div data-rows>${rows()}</div></section><details class="p-footer" data-keep="footer"><summary>Saved plans, backups & data sources</summary><p>Progress is shared across plans. Plan changes stay separate until applied. Saved on this device; export a backup to transfer between desktop and phone.</p><div class="p-tools"><button data-action="new">New plan</button><button data-action="rename">Rename plan</button><button data-action="delete" ${store.plans.length<2?'disabled':''}>Delete plan</button><button data-action="export">Export backup</button><button data-action="import">Import backup</button><input type="file" data-import accept="application/json,.json" aria-label="Import planner backup" hidden></div>${restoreList()}<p>Independent POW implementation with its own code and design. Research, building and vehicle tables come from <a href="https://lastztools.xd3v3lop3rx.dev/" target="_blank" rel="noopener">Last Z Tools</a> (Wild Hoggs / in-game sources). Hero, combat, season and vehicle-rank numbers and the game artwork were read from the public <a href="https://lastz.stresswar.com/" target="_blank" rel="noopener">StressWar</a> planner. Snapshot ${esc(data.captured_date)}. Sources are listed in data/planner/SOURCES.md.</p><p>Coverage: 21 research trees with unlock gates, buildings, 36 heroes with ranks, skills, outfits and equipment, squad power, vehicle levels with modifier rank, Mia and Super Upgrade, modifications, Tactical Plugins, Moonlit cards, season buildings and mastery, account bonuses and decorations. Squad numbers are power comparisons, not battle predictions. Shop and outfit prices vary, so they are left out of budgets.</p></details>`;
     if(place)restorePlace(view,place,true);
     const tabs=root.querySelector('.p-tabs'),active=tabs.querySelector('[aria-pressed="true"]');if(active)tabs.scrollLeft=active.offsetLeft-tabs.offsetLeft-(tabs.clientWidth-active.offsetWidth)/2;
     const chain=root.querySelector('[data-mod-chain]'),node=chain?.querySelector('.selected');if(node)chain.scrollLeft=node.offsetLeft-chain.offsetLeft-(chain.clientWidth-node.offsetWidth)/2;
@@ -976,6 +1039,8 @@
     if(action==='alliance-pow'){const pow=powTech().levels;checkpoint();const side=mode==='progress'?store.current:plan().targets;let n=0;for(const [id,lv] of Object.entries(pow)){const key='a:alliance:'+id;if(!byKey.has(key))continue;side[key]=mode==='plan'?Math.max(current(key),target(key),lv):lv;n++;}message=`Alliance Tech set to POW's levels from ${allianceDay()} (${n} techs).`;save();render();return;}
     if(action==='squad-clear'){checkpoint();editableSquads()[selectedSquad].slots.fill(null);save();render();return;}
     if (action === 'export') return exportBackup();
+    if (action === 'restore-keep') { try { localStorage.setItem(RESTORE + '.seen', b.dataset.at); } catch (_) {} render(); return; }
+    if (action === 'restore') { const at=Number(b.dataset.at); if (!await ask('Load this restore point? What you have now becomes a restore point too, and Undo puts it back.')) return; restoreFrom(at); return; }
     if (action === 'oldsave') return downloadOldSave();
     if (action === 'dismiss-note') { loadNote = ''; render(); return; }
     if (action === 'hide-movenote') { try { localStorage.setItem(MOVE_KEY, String(Date.now())); } catch (_) {} freshStart = false; render(); return; }
@@ -1055,9 +1120,9 @@
       try {
         if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-13`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();})).concat(allianceTech())).finally(()=>{loading=null;});[data,heroData,art,combatData,extras,allianceTechFile]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
         if(ticket!==mountId || !el.isConnected)return;
-        load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
+        if(store&&outOfDate()){store=null;undo=null;}load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
         el.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details[data-keep]'))openState.set(d.dataset.keep,d.open);},true);
-        warmHeroArt();if(!flushBound){flushBound=true;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushTyping();});window.addEventListener('pagehide',flushTyping);}
+        warmHeroArt();if(!flushBound){flushBound=true;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushTyping();else syncFromOthers('Loaded the newer progress saved in another window or the app.');});window.addEventListener('pagehide',flushTyping);window.addEventListener('pageshow',()=>syncFromOthers('Loaded the newer progress saved in another window or the app.'));window.addEventListener('focus',()=>syncFromOthers('Loaded the newer progress saved in another window or the app.'));window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)syncFromOthers('Updated with the progress just saved in another window or the app.');});}
         el.addEventListener('input',e=>{if(e.target.hasAttribute('data-search')){query=e.target.value;el.querySelector('[data-rows]').innerHTML=rows();}if(e.target.hasAttribute('data-profile-search')){pickQuery=e.target.value;const box=el.querySelector('[data-profile-results]');if(box)box.innerHTML=pickResults();}});
         loadPeople().then(list=>{people=list;if(ticket===mountId&&el.isConnected&&profilePanel())render();});
       }catch(_){if(ticket===mountId && el.isConnected)el.innerHTML='<p>The planner data could not load. Check your connection and reopen Planner.</p><button class="btn" data-go="resources">Back to Resources</button>';}
