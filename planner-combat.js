@@ -5,7 +5,8 @@
     const get=(a,i)=>a?.[i]??0, num=(o,k)=>Number(o?.[k]||0);
     const add=(a,b)=>{for(const [k,v] of Object.entries(b||{}))a[k]=(a[k]||0)+v;return a;};
     const effects=(fx,lv)=>Object.fromEntries(Object.entries(fx||{}).map(([k,v])=>[k,lv>0?get(v,lv-1):0]));
-    function pluginSet(p){const items=(p?.items||[]).map(i=>({item:i,chip:d.chips.find(c=>c.id===i.id)}));if(items.length!==4||items.some(x=>!x.chip)||new Set(items.map(x=>x.chip.type)).size!==1)return [0,0];const camp=['','blood-rose','wings-of-dawn','guard-of-order'][items[0].chip.type],rank=Math.min(...items.map(x=>x.item.rank||0));return d.vehicle.chips[camp]?.[rank]||[0,0];}
+    // Plugin Resonance: four orange (Ultra) plugins in a squad, any faction, at the lowest star. Each squad adds its own.
+    function pluginSet(p){const items=(p?.items||[]).map(i=>({item:i,chip:d.chips.find(c=>c.id===i.id)}));if(items.length!==4||items.some(x=>!x.chip||x.chip.quality<5))return [0,0];const table=d.vehicle.chips[['','blood-rose','wings-of-dawn','guard-of-order'][items[0].chip.type]]||Object.values(d.vehicle.chips)[0],rank=Math.min(...items.map(x=>x.item.rank||0));return table?.[rank]||[0,0];}
     function account(a={},field=true){
       const fx={},tech={};
       for(const r of d.research)add(tech,effects(r.fx,num(a.research,r.id)));
@@ -20,7 +21,7 @@
       add(fx,effects(d.vehicle.blueprint,(a.vehicle?.blueprints??blueprints)+1));
       for(const [id,level,,power] of d.carSkills)if(num(a.vehicle?.mods,id)>=level)vehicleSkill=power;
       if(field&&a.mastery?.['C14-1'])add(fx,{35000:a.mastery['C14-1']*2,35004:a.mastery['C14-1']*2});
-      const pluginBonus=(a.vehicle?.chips||[]).map(pluginSet).reduce((best,row)=>[Math.max(best[0],row[0]),Math.max(best[1],row[1])],[0,0]);vehicle[0]+=pluginBonus[0];vehicle[1]+=pluginBonus[1];
+      const pluginBonus=(a.vehicle?.chips||[]).map(pluginSet).reduce((sum,row)=>[sum[0]+row[0],sum[1]+row[1]],[0,0]);vehicle[0]+=pluginBonus[0];vehicle[1]+=pluginBonus[1];
       return {fx,tech,vehicle,vehicleSkill,pluginBonus};
     }
     // Faction %, flat faction effects and troop bonuses, applied the same way for the hero screen and for squads.
@@ -71,7 +72,7 @@
       const core=base.map((v,i)=>v+rk[i]);
       const atk=core[0]*(1+stat[2]/100)+stat[0]+outfit[0]+te[0]+bs[0]+acc.vehicle[0]+(ho?.stat==='atk'?hoStat:0),def=core[1]*(1+stat[3]/100)+stat[1]+outfit[1]+te[1]+bs[1]+acc.vehicle[1]+(ho?.stat==='def'?hoStat:0),troops=core[2]*(1+stat[5]/100)+stat[4]+bs[2]+num(acc.fx,30441);
       lines.total=Object.values(lines).reduce((s,n)=>s+n,0);
-      // acc.vehicle already holds the plugin set bonus, so atk/def above count it once.
+      // acc.vehicle already holds every squad's Plugin Resonance, so atk/def above count it once.
       // The game's hero screen also counts faction buffs from the account and from owned heroes.
       const pre=[atk,def,troops],game=withFactionBuffs(pre,core,raw.camp,own===false?acc.fx:buffs(a,acc),acc);
       return {id:raw.key,camp:raw.camp,atk:game[0],def:game[1],troops:game[2],pre,power:Math.floor(lines.total),lines,fx,ownedFx,damage:damage+(get(raw.ex.spd,(h.ex?.star||0)-1)||0),core,honor,ho,raw};

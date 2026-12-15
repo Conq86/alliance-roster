@@ -260,14 +260,15 @@
     return total;
   }
 
-  /* Tactical Plugin formation: four plugins of one faction make a set, and the set level is the lowest
-     star among them. list items are {type, rank} or null for an empty slot. */
+  /* Tactical Plugin Resonance for one squad. It is on when all four slots hold an orange (Ultra, quality 5)
+     plugin, of any faction; its level is the lowest star among them. Every squad's resonance adds to every hero.
+     type is the shared faction (for colour only) or 0 for a mix. list items are {type, rank, quality} or null. */
+  var RESONANCE_QUALITY = 5;
   function formationSet(list) {
     var items = list || [];
-    if (items.length !== 4 || items.some(function (x) { return !x || !x.type; })) return {type: 0, level: 0};
-    var type = items[0].type;
-    if (items.some(function (x) { return x.type !== type; })) return {type: 0, level: 0};
-    return {type: type, level: Math.min.apply(null, items.map(function (x) { return x.rank || 0; }))};
+    if (items.length !== 4 || items.some(function (x) { return !x || !x.type || (x.quality || 0) < RESONANCE_QUALITY; })) return {type: 0, level: 0, active: false};
+    var type = items.every(function (x) { return x.type === items[0].type; }) ? items[0].type : 0;
+    return {type: type, level: Math.min.apply(null, items.map(function (x) { return x.rank || 0; })), active: true};
   }
 
   // Old saves: keep every entry the planner still knows, pull out-of-range levels back into range and
