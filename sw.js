@@ -17,6 +17,8 @@ function keep(req) {
   var url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return false;
   if (/\/(badges|characters|media|guides)\//.test(url.pathname)) return false;
+  // The screenshot reader (about 7 MB) is fetched only when a player opens the import; it is not kept here.
+  if (/\/vendor\/tesseract\//.test(url.pathname)) return false;
   return req.mode === 'navigate' || /\.(js|css|json|webmanifest)$/.test(url.pathname) || /\/icons\/|\/favicon\.ico$/.test(url.pathname);
 }
 

@@ -719,7 +719,8 @@
   function buildings() {
     const groups={'Headquarters':['headquarters'],'Faction buildings':['toxic-garden','dawn-tower','order-hall'],'Formations':['formation'],'Troop camps':['shooter-camp','assaulter-camp','rider-camp'],'Laboratories':['laboratory','lab-no-2'],'Military':['rally-square','hospital','emergency-center','radar','restaurant','reservist-camp']};
     const assigned=new Set(Object.values(groups).flat());groups.Shelter=data.buildings.map(b=>b.id).filter(id=>!assigned.has(id));
-    return Object.entries(groups).map(([name,ids])=>{const list=filtered().filter(e=>ids.includes(e.raw.id)).sort((a,b)=>ids.indexOf(a.raw.id)-ids.indexOf(b.raw.id)||(a.copy||1)-(b.copy||1));return !list.length?'':`<h2 class="p-group-title">${name}</h2><div class="p-building-grid">${list.map(e=>`<article class="p-building">${picture(entryArt(e))}<div><h3>${esc(e.name)}</h3>${stepper(e)}<button class="p-text-button" data-detail="${e.key}">Details</button>${refLink(e)}${target(e.key)>current(e.key)?`<small class="p-plan-tag">${current(e.key)} → ${target(e.key)}</small>`:''}</div></article>`).join('')}</div>`;}).join('');
+    const cta=Imp&&!query?`<div class="p-shot-cta"><p>Fill these in from screenshots of the game's Building List. You check every change before it's saved.</p><button class="btn" data-action="shot-open" data-kind="buildings">Read screenshots</button></div>`:'';
+    return cta+Object.entries(groups).map(([name,ids])=>{const list=filtered().filter(e=>ids.includes(e.raw.id)).sort((a,b)=>ids.indexOf(a.raw.id)-ids.indexOf(b.raw.id)||(a.copy||1)-(b.copy||1));return !list.length?'':`<h2 class="p-group-title">${name}</h2><div class="p-building-grid">${list.map(e=>`<article class="p-building">${picture(entryArt(e))}<div><h3>${esc(e.name)}</h3>${stepper(e)}<button class="p-text-button" data-detail="${e.key}">Details</button>${refLink(e)}${target(e.key)>current(e.key)?`<small class="p-plan-tag">${current(e.key)} → ${target(e.key)}</small>`:''}</div></article>`).join('')}</div>`;}).join('');
   }
   function heroTile(h,picker,power=0,eager=false) {
     const lv=heroLevel(h.id),hs=Core.heroStars(value(heroKey(h.id,'rank'))||1),stars=hs.awakened?`${hs.redStars} red ★`:`${hs.stars}★`;
@@ -807,7 +808,9 @@
   const MODS=()=>extras.vehicle.modules;
   function partPct(i,read=value){const k='part:'+i,lv=read(k);return lv&&lv===current(k)?Core.partState(extras.vehicle.upgrade.parts,lv,current('cfg:partexp:'+i)).pct:0;}
   function partStats(i,read=value){return Core.moduleStats(MODS(),MODS().parts[PARTS[i].id].kind,read('part:'+i),partPct(i,read));}
-  function chipPower(f,slot,read=value){const c=combatData.chips[read(`cfg:chip:${f}:${slot}`)-1];if(!c)return null;const i=Math.min(read(`plugin:${f}:${slot}`),c.lv.length-1),row=c.lv[i]||[0,0],flat=Object.keys(c.fx||{}).find(id=>!(combatData.effectNames[id]||[])[1]);return Core.pluginPower(extras.vehicle.pluginPower,c.quality,row[0],row[1],flat?c.fx[flat][Math.min(i,c.fx[flat].length-1)]:0);}
+  // Power of plugin c at upgrade step i (an index into c.lv), as the game shows it.
+  function chipPowerAt(c,i){const row=c.lv[i]||[0,0],flat=Object.keys(c.fx||{}).find(id=>!(combatData.effectNames[id]||[])[1]);return Core.pluginPower(extras.vehicle.pluginPower,c.quality,row[0],row[1],flat?c.fx[flat][Math.min(i,c.fx[flat].length-1)]:0);}
+  function chipPower(f,slot,read=value){const c=combatData.chips[read(`cfg:chip:${f}:${slot}`)-1];if(!c)return null;return chipPowerAt(c,Math.min(read(`plugin:${f}:${slot}`),c.lv.length-1));}
   function vehicleParts(read=value){
     const level=data.vehicle_levels.levels[read('v:level')]?.power||0;let mods=0,modules=0,plugins=0,exact=true;
     for(const n of modNodes())mods+=read('m:'+n.node)*n.powerPerLevel;
@@ -907,7 +910,7 @@
       return `<article class="p-plugin p-plugin-${slot+1} ${f?'f-'+f[0]:'none'}"><div class="p-plugin-icon">${vic(PLUGIN_ICON[slot+1])}${f?`<span class="p-fac-dot" title="${f[1]}"></span>`:''}</div><div class="p-plugin-body"><label>${esc(combatData.chipSlots[slot+1])}<select data-level="cfg:chip:${q}:${slot}" data-side="${mode==='plan'?'target':'current'}"><option value="0">None</option>${combatData.chips.map((c,i)=>({c,i})).filter(({c})=>c.slot===slot+1).map(({c,i})=>`<option value="${i+1}" ${value(`cfg:chip:${q}:${slot}`)===i+1?'selected':''}>${esc(chipLabel(c.name))}</option>`).join('')}</select></label>${chip?`<strong class="p-plugin-power">Power ${fmt(pw.power)}${pw.exact?'':'+'}</strong>${chip.lv.length>1?pluginStarUp(pe,chip):'<small>No Star-Up for this plugin</small>'}${fx?`<table class="p-now-next"><tbody>${fx}</tbody></table>`:''}${step?`<small class="p-step-cost">Next step: ${esc(costText(step))}</small>`:''}`:'<small>Empty slot</small>'}</div></article>`;};
     return `<div class="p-formations" role="group" aria-label="Formation">${[0,1,2,3].map(f=>{const s=setOf(f);return `<button class="p-formation ${FACTIONS[s.type]?'f-'+FACTIONS[s.type][0]:''}" data-formation="${f}" aria-pressed="${f===q}"><span class="p-hex">${ROMAN[f]}</span>${stars(s.level)}<small>Squad ${f+1}</small></button>`;}).join('')}</div>
       <div class="p-form-head ${fac?'f-'+fac[0]:''}"><div class="p-fac-badge">${vic('chip')}</div><div><strong>${set.active?`Plugin Resonance ${stars(set.level)}`:'No Plugin Resonance'}</strong><small>${set.active?`Level ${set.level} (lowest star) · adds ATK +${fmt(nowB[0])} and DEF +${fmt(nowB[1])} to every hero${nextB?`. Next star: +${fmt(nextB[0])}`:''}`:'Four orange (Ultra) plugins in this squad, of any faction, turn it on. Its level is the lowest star among them.'} Every squad's resonance adds up: all squads give +${fmt(allB)} ATK and DEF now.</small></div></div>
-      <div class="p-form-power"><span>Plugin power in Formation ${ROMAN[q]}</span><strong>${fmt(formPower)}</strong></div>
+      <div class="p-form-power"><span>Plugin power in Formation ${ROMAN[q]}</span><strong>${fmt(formPower)}</strong></div>${Imp?`<div class="p-shot-cta"><p>Fill this formation in from screenshots of each plugin's Tactical Plugin Stats popup.</p><button class="btn" data-action="shot-open" data-kind="plugins">Read screenshots</button></div>`:''}
       <div class="p-plugin-board"><span class="p-board-mark" aria-hidden="true">${ROMAN[q]}</span>${[0,1,3,2].map(card).join('')}</div>
       <p class="p-note">Plugin power matches the game at every star and Star-Up step. Set the stars, then tap the Star-Up Progress dots the way the game shows them. Formation ${ROMAN[q]} is Squad ${q+1}. These are the same plugins as on the Squads page, so changes show in squad power and plan totals. Every squad's Plugin Resonance adds to the vehicle ATK and DEF.</p>`;
   }
@@ -936,6 +939,145 @@
     for(const [k,el] of scrollBoxes(scope)){const b=place.boxes.get(k);if(b&&(same||k.startsWith('.p-tabs#'))){el.scrollLeft=b[0];el.scrollTop=b[1];}}
     if(page&&(window.scrollY!==place.y||window.scrollX!==place.x)){try{window.scrollTo({left:place.x,top:place.y,behavior:'instant'});}catch(_){}}
     if(place.focus){const el=scope.querySelector(place.focus);if(el&&!el.disabled)el.focus({preventScroll:true});}
+  }
+  /* Optional screenshot import (planner-import.js). The player picks screenshots of the game's Building
+     List or of Tactical Plugin Stats popups. They are read on this device (Tesseract OCR, vendored, loaded
+     only here), and every value is shown for review: anything that didn't read cleanly starts unticked or
+     is left out with the reason, so nothing is guessed. Saving takes a restore point first, so Undo works. */
+  const Imp=window.POWPlannerImport;
+  let shot=null,ocr=null,digitT=null;
+  function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(Error('load'));document.head.append(s);});}
+  async function ocrWorker(){
+    if(ocr)return ocr;
+    const base=new URL('vendor/tesseract/',location.href).href;
+    if(!window.Tesseract)await loadScript(base+'tesseract.min.js?v=5.1.1');
+    ocr=await window.Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base+'tesseract-core-lstm.wasm.js',langPath:base.replace(/\/$/,''),gzip:true,workerBlobURL:false});
+    return ocr;
+  }
+  async function ocrText(img,psm){
+    const w=await ocrWorker(),c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+    c.getContext('2d').putImageData(new ImageData(img.data,img.width,img.height),0,0);
+    await w.setParameters({tessedit_pageseg_mode:psm});
+    return (await w.recognize(c)).data.text||'';
+  }
+  async function fileImage(file){
+    let src;
+    try{src=await createImageBitmap(file);}catch(_){src=await new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(u);ok(im);};im.onerror=()=>{URL.revokeObjectURL(u);no(Error('image'));};im.src=u;});}
+    const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0);src.close?.();
+    const d=x.getImageData(0,0,c.width,c.height);return {width:d.width,height:d.height,data:d.data};
+  }
+  function shotStatus(text){if(shot)shot.status=text;const el=root.querySelector('[data-shot-status]');if(el)el.textContent=text;}
+  async function readBuildingShots(files){
+    if(!digitT){const r=await fetch('data/planner/import-digits.json?v=20261215-i1');if(!r.ok)throw Error('data');digitT=Imp.loadTemplates(await r.json());}
+    const names=Imp.buildingNames(data.buildings),shots=[],bad=[];
+    for(const [n,file] of files.entries()){
+      shotStatus(`Reading screenshot ${n+1} of ${files.length}…`);
+      let img;try{img=await fileImage(file);}catch(_){bad.push(n+1);continue;}
+      const grid=Imp.findGrid(img);if(!grid.slots.length){bad.push(n+1);continue;}
+      const slots=[];
+      for(const sl of grid.slots){
+        const ts=Imp.slotTiles(img,grid,sl);if(!ts){slots.push(null);continue;}
+        const row=[];
+        for(const t of ts){
+          const lv=Imp.readLevel(img,t,digitT);
+          // A digit the templates weren't sure of counts only when the OCR reads the same number.
+          if(lv.level&&!lv.sure){const m=(await ocrText(Imp.levelImage(img,t),'7')).match(/(\d{1,2})\D*$/);if(m&&+m[1]===lv.level)lv.sure=true;}
+          const nm=Imp.matchName((await ocrText(Imp.nameImage(img,t),'6')).trim(),names);
+          row.push({col:t.col,shot:n+1,id:nm?.id||'',copy:nm?.copy,...lv});
+        }
+        slots.push(row);
+      }
+      shots.push({name:n+1,tab:Imp.whichTab(img,grid.slots[0].va),grid,gray:Imp.grayOf(img),slots});
+    }
+    const joined=Imp.joinShots(shots),tiles=[],flags=[...joined.flags];
+    for(const [tab,list] of Object.entries(joined.lists)){tiles.push(...list);flags.push(...Imp.orderFlags(list));}
+    const a=Imp.assign(tiles,data.buildings,Core.BUILDING_COPIES,current);flags.push(...a.flags);
+    const doubt=new Set(flags.filter(f=>f.type==='unsure'||f.type==='order').map(f=>f.tile));
+    const rows=Object.entries(a.values).filter(([k])=>byKey.has(k)).map(([key,to])=>({key,to,from:current(key),doubt:doubt.has(a.tiles[key])?(a.tiles[key].conflict?'Two screenshots disagree on this one.':'The level was hard to read.'):''}));
+    const seen=new Set(tiles.map(t=>t.id)),missing=data.buildings.filter(b=>!seen.has(b.id)).map(b=>title(b.id));
+    return {kind:'buildings',rows,flags:flags.filter(f=>f.type!=='unsure'&&f.type!=='order'),bad,missing,tabs:Object.keys(joined.lists).filter(Boolean),count:tiles.length,files:files.length};
+  }
+  async function readPluginShots(files,f){
+    const reads=[],bad=[];
+    for(const [n,file] of files.entries()){
+      shotStatus(`Reading screenshot ${n+1} of ${files.length}…`);
+      let img;try{img=await fileImage(file);}catch(_){bad.push(n+1);continue;}
+      const m=Imp.popupMasks(img),lines=t=>t.split('\n').map(x=>x.trim()).filter(Boolean);
+      const r=Imp.readPlugin({white:lines(await ocrText(m.white,'11')),green:lines(await ocrText(m.green,'11'))},combatData.chips,(c,s,g,i)=>chipPowerAt(c,i).power);
+      reads.push({...r,shot:n+1});
+    }
+    const a=Imp.assignPlugins(f,reads),rows=[];
+    for(let slot=0;slot<4;slot++){
+      const ck=`cfg:chip:${f}:${slot}`,pk=`plugin:${f}:${slot}`;if(!(ck in a.values))continue;
+      const r=reads.find(x=>!x.flag&&x.slot===slot);
+      rows.push({key:ck,key2:pk,to:a.values[ck],to2:a.values[pk],from:current(ck),from2:current(pk),read:r,doubt:false});
+    }
+    return {kind:'plugins',formation:f,rows,reads,flags:a.flags,bad,files:files.length};
+  }
+  async function runShotImport(files){
+    shot={...shot,busy:true,result:null,error:''};drawer(shotView(),'shot-import');
+    try{shot.result=shot.kind==='plugins'?await readPluginShots(files,shot.formation):await readBuildingShots(files);}
+    catch(_){shot.error='The screenshot reader could not start. Check your connection and try again: it downloads about 7 MB the first time.';}
+    finally{shot.busy=false;if(ocr){ocr.terminate().catch(()=>{});ocr=null;}}
+    if(root.querySelector(':scope>dialog.p-drawer[data-item="shot-import"]'))drawer(shotView(),'shot-import');
+  }
+  const pluginName=i=>chipLabel(combatData.chips[i-1]?.name||'None');
+  const plugStep=(c,i)=>{const row=c?.lv[i]||[0,0];return `${row[0]}★ ${row[1]}/8`;};
+  function shotFlagText(fl,r){
+    const where=t=>`screenshot ${t.shot}`,name=t=>t.id?title(t.id):'A building';
+    switch(fl.type){
+      case 'name':return `A building on ${where(fl.tile)} couldn't be named, so it was left out.`;
+      case 'level':return `${name(fl.tile)} on ${where(fl.tile)} shows no level (it may be upgrading), so it was left out.`;
+      case 'range':return `${name(fl.tile)} on ${where(fl.tile)} read as a level that can't exist, so it was left out.`;
+      case 'copies':return `Found ${fl.found} ${title(fl.id)} but you can only have ${fl.count}, so none were changed. Two screenshots may not have lined up.`;
+      case 'gap':return `Some ${fl.tab==='military'?'Military':'Shelter'} screenshots don't share a row with the others, so a page may be missing. Scroll a little less between screenshots.`;
+      case 'align':return `Screenshot ${fl.shot} matched more than one place in the list. Check the buildings on it.`;
+      case 'disagree':return `Screenshots ${fl.with} and ${fl.shot} show the same row differently, maybe because one is older. Those buildings start unticked.`;
+      case 'tab':return `Screenshot ${fl.shot}: couldn't tell whether it shows Shelter or Military. Its rows were still read.`;
+      case 'slot':return `Two screenshots show a ${combatData.chipSlots[fl.slot+1]} for this formation, so neither was used.`;
+      default:return '';
+    }
+  }
+  function shotView(){
+    const s=shot,head=s.kind==='plugins'?'Plugins from screenshots':'Buildings from screenshots';
+    if(s.busy)return `<h2>${head}</h2><p data-shot-status aria-live="polite">${esc(s.status||'Starting the reader…')}</p><p class="p-note">Everything is read on this device. The first time, the reader downloads about 7 MB.</p>`;
+    if(s.error)return `<h2>${head}</h2><p class="p-note warn">${esc(s.error)}</p><button class="btn" data-action="shot-again">Try again</button>`;
+    if(!s.result){
+      const pick=`<label class="btn primary p-shot-pick">Choose screenshots<input type="file" accept="image/*" multiple data-shot-files hidden></label>`;
+      if(s.kind==='plugins')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open the vehicle's Tactical Plugin screen and pick a formation.</li><li>Tap each of its 4 plugins and take a screenshot of the Tactical Plugin Stats popup.</li><li>Choose the same formation here, then pick those 4 screenshots.</li></ol>
+        <label class="p-shot-form">Formation <select data-shot-formation>${[0,1,2,3].map(f=>`<option value="${f}" ${f===s.formation?'selected':''}>Formation ${ROMAN[f]}</option>`).join('')}</select></label>${pick}
+        <p class="p-note">The popup doesn't show which formation it belongs to, so the choice here decides it. A plugin is only taken when its name and power match one exact star and grade.</p>`;
+      return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open Building List.</li><li>On Shelter, screenshot the first page, scroll, and screenshot again until you reach the end. Each page should show part of the last one.</li><li>Do the same on Military.</li><li>Pick all of them here, in any order.</li></ol>${pick}
+        <p class="p-note">Screenshots are read on this device and never uploaded. You'll see every change before anything is saved.</p>`;
+    }
+    const r=s.result,warn=r.flags.map(fl=>shotFlagText(fl,r)).filter(Boolean);
+    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
+    const list=warn.length?`<ul class="p-shot-flags">${warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:'';
+    const changed=r.rows.filter(x=>x.to!==x.from||(x.key2&&x.to2!==x.from2));
+    let body;
+    if(r.kind==='plugins'){
+      const pops=r.reads.map(x=>x.flag?`<li class="warn">Screenshot ${x.shot}: ${esc({name:'no plugin name read. Use the Tactical Plugin Stats popup, not the Star Up one.',power:'the power read doesn\'t match any star and grade of that plugin, so it was left out.',stats:'the stat lines don\'t match the power read, so it was left out.'}[x.flag])}</li>`:`<li>Screenshot ${x.shot}: ${esc(pluginName(x.chip+1))}, ${plugStep(combatData.chips[x.chip],x.level)}, power ${fmt(x.power)}${x.checked?', stats match':''}</li>`).join('');
+      body=`<p>Formation ${ROMAN[r.formation]}: read ${r.rows.length} of 4 plugins.</p><ul class="p-shot-reads">${pops}</ul>${list}
+        ${changed.length?`<table class="p-shot-table"><thead><tr><th></th><th>Slot</th><th>Now</th><th>From screenshots</th></tr></thead><tbody>${changed.map(x=>{const c0=combatData.chips[x.from-1],c1=combatData.chips[x.to-1];return `<tr><td><input type="checkbox" data-shot-row="${esc(x.key)}" checked aria-label="Save ${esc(combatData.chipSlots[Number(x.key.split(':')[3])+1])}"></td><td>${esc(combatData.chipSlots[Number(x.key.split(':')[3])+1])}</td><td>${c0?esc(pluginName(x.from))+' '+plugStep(c0,x.from2):'None'}</td><td>${esc(pluginName(x.to))} ${plugStep(c1,x.to2)}</td></tr>`;}).join('')}</tbody></table>`:'<p>Everything read already matches the planner.</p>'}`;
+    }else{
+      body=`<p>Read ${r.count} buildings from ${r.files} screenshot${r.files>1?'s':''}${r.tabs.length?` (${r.tabs.map(t=>t==='military'?'Military':'Shelter').join(' and ')})`:''}. ${r.rows.length-changed.length} already match the planner.</p>${list}
+        ${changed.length?`<table class="p-shot-table"><thead><tr><th></th><th>Building</th><th>Now</th><th>Read</th></tr></thead><tbody>${changed.map(x=>`<tr class="${x.doubt?'doubt':''}"><td><input type="checkbox" data-shot-row="${esc(x.key)}" ${x.doubt?'':'checked'} aria-label="Save ${esc(byKey.get(x.key).name)}"></td><td>${esc(byKey.get(x.key).name)}${x.doubt?`<small>${esc(x.doubt)} Check it in the game before ticking.</small>`:''}</td><td>${x.from}</td><td>${x.to}</td></tr>`).join('')}</tbody></table>`:'<p>Every building read already matches the planner.</p>'}
+        ${r.missing.length?`<p class="p-note">Not on these screenshots, so left as they are: ${esc(r.missing.join(', '))}.</p>`:''}`;
+    }
+    const me=people&&store.player&&people.find(p=>p.uid===store.player.uid),game=me?.profile?.powerBreakdown;
+    const part=r.kind==='plugins'?'vehicle':'building',over=k=>{const x=changed.find(x=>x.key===k||x.key2===k);return x?(x.key===k?x.to:x.to2):current(k);};
+    const before=plannerPower()[part],after=plannerPower(over)[part],gv=game?Number(game[part])||0:0;
+    const power=`<p class="p-shot-power">${part==='vehicle'?'Vehicle':'Building'} power in the planner: ${fmt(before)}${after!==before?` → <strong>${fmt(after)}</strong> with every change ticked`:''}.${gv?` Your game profile from ${esc(readDay(me.profile.collectedAt))} says ${fmt(gv)}.`:''}${part==='building'&&gv&&after<gv?' Season buildings aren\'t on the Building List; add them under Seasons.':''}</p>`;
+    return `<h2>${head}</h2>${body}${power}<div class="p-shot-actions">${changed.length?`<button class="btn primary" data-action="shot-apply">Save ticked changes</button>`:''}<button class="btn" data-action="shot-again">Pick other screenshots</button></div>`;
+  }
+  function applyShots(){
+    const r=shot?.result;if(!r)return;
+    const keys=new Set([...root.querySelectorAll('[data-shot-row]:checked')].map(x=>x.dataset.shotRow));
+    const rows=r.rows.filter(x=>keys.has(x.key));if(!rows.length){closeDrawer();return;}
+    checkpoint();
+    for(const x of rows){store.current[x.key]=x.to;if(x.key2)store.current[x.key2]=x.to2;}
+    if(save())message=r.kind==='plugins'?`Saved ${rows.length} plugin${rows.length>1?'s':''} for Formation ${ROMAN[r.formation]} from your screenshots. Undo puts back what you had.`:`Saved ${rows.length} building level${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`;
+    shot=null;closeDrawer();render();
   }
   function closeDrawer() {root.querySelector('.p-drawer')?.close();}
   function drawer(html,item='') {
@@ -1321,6 +1463,9 @@
     if (action === 'profile-hq') { const me = people && store.player && people.find(p => p.uid === store.player.uid), e = byKey.get('b:headquarters'); if (me && me.hq && e) { checkpoint(); store.current['b:headquarters'] = Math.min(e.max, me.hq); save(); message = `HQ ${me.hq} saved from the ${readDay(me.at)} read.`; render(); } return; }
     if (action === 'hide-appstrip') { try { localStorage.setItem(STRIP_KEY, String(Date.now())); } catch (_) {} render(); return; }
     if (action === 'import') { root.querySelector('[data-import]').click(); return; }
+    if (action === 'shot-open') { shot={kind:b.dataset.kind==='plugins'?'plugins':'buildings',formation:formation||0,result:null,busy:false,error:''}; drawer(shotView(),'shot-import'); return; }
+    if (action === 'shot-again') { if(shot){shot.result=null;shot.error='';drawer(shotView(),'shot-import');} return; }
+    if (action === 'shot-apply') return applyShots();
     if (action === 'requirements') return includeRequirements();
     if (action === 'undo' && undo) { const old=clone(store); store=undo; undo=old; save(); message='Previous edit restored. Undo again to redo.'; render(); return; }
     if (action === 'new') {
@@ -1341,6 +1486,8 @@
   }
   async function onChange(event) {
     const input=event.target;
+    if(input.matches('[data-shot-files]')){const files=[...input.files];if(files.length&&shot&&!shot.busy)runShotImport(files);return;}
+    if(input.matches('[data-shot-formation]')){if(shot)shot.formation=Number(input.value);return;}
     if(input.dataset.rank){
       const field=input.dataset.rank;
       if(field==='squad'){selectedSquad=Number(input.value);render();}
