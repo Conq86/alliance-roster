@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "server": 713,
- "collectedAt": "2026-12-12T13:02:18Z",
+ "collectedAt": "2026-12-15T01:16:32Z",
  "source": {
   "request": "world.get.alliance.city.info",
   "args": [
@@ -16,15 +16,6 @@
    "allianceId": "6e999ab705b6409b81d480b0b27c7718",
    "state": 1,
    "allianceName": "iCe",
-   "server": 713
-  },
-  {
-   "cityId": 2,
-   "tag": "Cbd",
-   "allianceId": "d5bbe0789b4c4c3b955000b6a03259b9",
-   "name": "GreatSaviour",
-   "state": 1,
-   "allianceName": "Masihor",
    "server": 713
   },
   {
@@ -55,10 +46,19 @@
    "server": 713
   },
   {
+   "cityId": 6,
+   "tag": "Mct",
+   "allianceId": "f603cd90b02a4e779da246fe0b30708c",
+   "name": "Friendship",
+   "state": 1,
+   "allianceName": "Mücahitler",
+   "server": 713
+  },
+  {
    "cityId": 7,
    "tag": "Mct",
    "allianceId": "f603cd90b02a4e779da246fe0b30708c",
-   "name": "Mct",
+   "name": "MücahitIer",
    "state": 1,
    "allianceName": "Mücahitler",
    "server": 713
@@ -79,15 +79,6 @@
    "name": "PHOENIX ",
    "state": 1,
    "allianceName": "YOUNGS",
-   "server": 713
-  },
-  {
-   "cityId": 10,
-   "tag": "Cbd",
-   "allianceId": "d5bbe0789b4c4c3b955000b6a03259b9",
-   "name": "King of Jews",
-   "state": 1,
-   "allianceName": "Masihor",
    "server": 713
   },
   {

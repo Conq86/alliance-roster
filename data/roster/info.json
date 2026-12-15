@@ -7,7 +7,7 @@
   "id": "6e999ab705b6409b81d480b0b27c7718",
   "server": 713
  },
- "collectedAt": "2026-12-12T13:00:58Z",
+ "collectedAt": "2026-12-15T01:15:35Z",
  "source": {
   "request": "get.al.info",
   "args": [
@@ -17,15 +17,15 @@
  "info": {
   "tag": "P0W",
   "name": "iCe",
-  "power": 22995322173,
-  "members": 98,
+  "power": 23126251976,
+  "members": 97,
   "maxMembers": 100,
   "leader": {
    "uid": "1167476734000713",
    "name": "RuthlessX"
   },
   "giftLevel": 25,
-  "giftExp": 54587710,
+  "giftExp": 65573096,
   "giftMaxExp": 1107200000,
   "powerRequirement": 199999999,
   "hqRequirement": 29,
@@ -51,13 +51,13 @@
     "name": "power",
     "ok": true,
     "blocking": true,
-    "detail": "power 22995322173"
+    "detail": "power 23126251976"
    },
    {
     "name": "members",
     "ok": true,
     "blocking": true,
-    "detail": "98 of 100 members"
+    "detail": "97 of 100 members"
    },
    {
     "name": "tag",

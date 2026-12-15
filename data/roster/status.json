@@ -1,8 +1,8 @@
 {
- "lastAttemptAt": "2026-12-14T12:47:09Z",
- "result": "failed",
- "reason": "could not attach to Survival.exe: unable to find process with name 'Survival.exe'",
- "lastGoodCollectedAt": "2026-12-12T13:00:38Z",
+ "lastAttemptAt": "2026-12-15T01:16:32Z",
+ "result": "ok",
+ "reason": null,
+ "lastGoodCollectedAt": "2026-12-15T01:14:51Z",
  "completeness": "verified",
- "members": 98
+ "members": 97
 }
