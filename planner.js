@@ -950,10 +950,10 @@
     return low.length?`<p class="p-warn">Check enhancement levels for ${low.join(', ')}. Promotion requires level ${minimum}. Equipment Power uses the levels shown here.</p>`:'';
   }
   function heroAccountNote(raw,stats){
-    const camp=combatData.camps[raw.camp]?.split(' (')[0]||'faction',building=title(combatData.buildings[raw.camp]?.id||'');
+    const building=title(combatData.buildings[raw.camp]?.id||'');
     const missing=[['vehicle','Vehicle','Vehicle'],['structure','buildings',building||'Faction building'],['techs','research','Research']].filter(([k])=>!(stats.lines[k]>0));
     return `${missing.length?`<div class="p-card p-missing"><h4>Not entered yet: ${missing.map(m=>esc(m[2])).join(', ')}</h4><small>The game adds these to every hero's power and stats, so the planner shows less until they are filled in.</small><div class="p-tools">${missing.map(([,sec,label])=>`<button data-section="${sec}">Go to ${esc(label)}</button>`).join('')}</div></div>`:''}
-      <p class="p-note">Hero power counts the research, buildings and vehicle entered in this planner. Hero ATK, DEF and troop capacity also count decorations and your other ${esc(camp)} heroes: their 4-star skills, Hall of Honor and exclusive weapon breakthroughs. Activate those heroes here too so the numbers match the game.</p>`;
+      <p class="p-note">Enter Hall of Honor levels for all activated heroes. Their flat ATK and DEF bonuses apply across factions. Only this hero’s own Honor power appears above. Guard of Order decorations can raise troop capacity without changing Hero Power.</p>`;
   }
   function heroDetail(id) {
     const h=hero(id),lv=heroLevel(id);if(!h)return;
