@@ -610,7 +610,8 @@
       <p>These estimates use the full skill values in Last Z PC build 1.250.735, including partial pieces. The star description can show a smaller bonus. It is not added again.</p>
       ${e.raw.id==='military-center'?'<p>Officers raise the base unit cap. An orange Officer starts at +250 and reaches +1,250 at five stars. The five-star description shows +500.</p>':''}
       ${e.raw.id==='alliance-center'?'<p>Five-star help duration is +450s for orange and +288s for purple in the skill table. The star descriptions show +225s and +140s. Base help time is excluded.</p>':''}
-      <p>Replacement costs start at zero stars and exclude recruitment. Fragment estimates use community data.</p></details></section>`,'ref:'+key);
+      <p>Replacement costs start at zero stars and exclude recruitment. Fragment estimates use community data.</p>
+      <p><a href="guides/refugees.html" target="_blank" rel="noopener">Refugee field guide</a> · <a href="guides/refugee-steps.csv" download>Promotion data (CSV)</a></p></details></section>`,'ref:'+key);
   }
   function setRefugee(key,code){
     const slot=byKey.get(key);
