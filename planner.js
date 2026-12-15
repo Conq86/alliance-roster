@@ -775,6 +775,13 @@
   }
   /* Same words and order as the game's hero power (i) panel, so each line can be checked against it. */
   const POWER_LINES={level:'Level Power',star:'Star Power',skill:'Skill Power',equip:'Equipment Power',vehicle:'Mod Vehicle Bonus',structure:'Structure',techs:'Techs',hoh:'Hall of Honor',exclusive:'Exclusive Equipment',outfit:'Outfits'};
+  // The game counts the vehicle, the faction building, research and the player's other heroes in every hero's numbers.
+  function heroAccountNote(raw,stats){
+    const camp=combatData.camps[raw.camp]?.split(' (')[0]||'faction',building=title(combatData.buildings[raw.camp]?.id||'');
+    const missing=[['vehicle','Vehicle','Vehicle'],['structure','buildings',building||'Faction building'],['techs','research','Research']].filter(([k])=>!(stats.lines[k]>0));
+    return `${missing.length?`<div class="p-card p-missing"><h4>Not entered yet: ${missing.map(m=>esc(m[2])).join(', ')}</h4><small>The game adds these to every hero's power and stats, so the planner shows less until they are filled in.</small><div class="p-tools">${missing.map(([,sec,label])=>`<button data-section="${sec}">Go to ${esc(label)}</button>`).join('')}</div></div>`:''}
+      <p class="p-note">Hero power counts the research, buildings and vehicle entered in this planner. Hero ATK, DEF and troop capacity also count decorations and your other ${esc(camp)} heroes: their 4-star skills, Hall of Honor and exclusive weapon breakthroughs. Activate those heroes here too so the numbers match the game.</p>`;
+  }
   function heroDetail(id) {
     const h=hero(id),lv=heroLevel(id);if(!h)return;
     const raw=combatData.heroes.find(h=>h.key===id),rank=value(heroKey(id,'rank'))||1,a=combatState(),stats=lv?engine.hero(a.owned[id],a):null;
@@ -807,7 +814,7 @@
       <h3>Where the power comes from</h3>
       <p class="p-note">Same lines, in the same order, as the game's hero power panel (tap the i next to the power). If a line differs, check that part here.</p>
       <div class="p-power-lines">${lines.map(([k,v])=>`<div><span>${esc(POWER_LINES[k]||title(k))}</span><i style="width:${Math.max(2,Math.round(v/top*100))}%"></i><strong>${fmt(Math.round(v))}</strong></div>`).join('')}</div>
-      <p class="p-note">Hero power counts the research, buildings and vehicle you have entered in this planner. Anything not entered here will make the in-game number higher.</p>
+      ${heroAccountNote(raw,stats)}
       <button data-deactivate="${id}">${mode==='plan'?'Reset planned level':'Deactivate hero'}</button>`}`,'h:'+id);
   }
   function pickHero(slot) {
@@ -954,7 +961,7 @@
     const pick = event.target.closest('[data-profile-pick]');
     if (pick && root.contains(pick)) { const [k, u] = pick.dataset.profilePick.split('|'); pickProfile(k, u); return; }
     const b = event.target.closest('[data-section],[data-action]'); if (!b || !root.contains(b)) return;
-    if (b.dataset.section) { if(b.dataset.section==='research'&&section==='research')tree=null; section = b.dataset.section; if(section==='mods'){section='vehicle';vtab='modify';} query = ''; message=''; render();root.scrollIntoView({block:'start'}); return; }
+    if (b.dataset.section) { closeDrawer(); if(b.dataset.section==='research'&&section==='research')tree=null; section = b.dataset.section; if(section==='mods'){section='vehicle';vtab='modify';} query = ''; message=''; render();root.scrollIntoView({block:'start'}); return; }
     const action = b.dataset.action;
     if(action==='timers-save'){const inputs=[...root.querySelectorAll('[data-timer]')];for(const input of inputs)if(!input.reportValidity())return;checkpoint();for(const input of inputs)store.settings[input.dataset.timer]=Number(input.value);save();message='Timer and resource bonuses applied.';render();return;}
     if (action === 'totals') { section='plans';render(); return; }

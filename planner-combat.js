@@ -23,7 +23,26 @@
       const pluginBonus=(a.vehicle?.chips||[]).map(pluginSet).reduce((best,row)=>[Math.max(best[0],row[0]),Math.max(best[1],row[1])],[0,0]);vehicle[0]+=pluginBonus[0];vehicle[1]+=pluginBonus[1];
       return {fx,tech,vehicle,vehicleSkill,pluginBonus};
     }
-    function hero(h,a={},acc=account(a)){
+    // Faction %, flat faction effects and troop bonuses, applied the same way for the hero screen and for squads.
+    function withFactionBuffs(pre,core,camp,fx,acc){
+      const n=id=>num(fx,id),cp=d.squad.campPct[camp],ce=d.squad.campEffects[camp];
+      return [pre[0]+core[0]*(n(35067)+n(cp?.[0]))/100+n(ce?.[0])-num(acc.tech,ce?.[0]),
+        pre[1]+core[1]*(n(35068)+n(cp?.[1]))/100+n(ce?.[1])-num(acc.tech,ce?.[1]),
+        pre[2]*(1+(n(30461)+n(cp?.[2]))/100)+n(30460)+n(ce?.[2])];
+    }
+    // Account effects plus what owned heroes give every hero of their faction: 4-star skills, Hall of Honor, weapon breakthroughs.
+    function buffs(a={},acc=account(a)){
+      if(acc.owned)return acc.owned;
+      const fx={...acc.fx};
+      for(const h of Object.values(a.owned||{})){
+        const computed=hero(h,a,acc,false);if(computed)add(fx,Object.fromEntries(Object.entries(computed.ownedFx).filter(([id])=>!["30333","30334"].includes(id))));
+        const raw=d.heroes.find(x=>x.key===h.heroId),ho=d.intensify[raw?.ig];
+        if(ho?.ext){const rows=ho.ext[1].filter(r=>r[0]<=(h.intensify||0));if(rows.length)add(fx,{[ho.ext[0]]:rows.at(-1)[1]});}
+        if(raw?.ex.btPct?.[(h.ex?.bt||0)-1])add(fx,raw.ex.btPct[h.ex.bt-1]);
+      }
+      Object.defineProperty(acc,'owned',{value:fx,enumerable:false});return fx;
+    }
+    function hero(h,a={},acc=account(a),own=true){
       const raw=d.heroes.find(x=>x.key===h.heroId);if(!raw||!h.level)return null;
       const level=Math.max(1,Math.min(175,h.level)),rank=Math.max(1,Math.min(raw.maxRank,h.rank||1));
       const lv=d.levels[raw.rarity-1][level-1],rk=d.ranks[rank-1].v[raw.rarity-1];
@@ -50,9 +69,12 @@
       lines.vehicle=(acc.vehicle[0]+acc.vehicle[1])*25;
       const ho=d.intensify[raw.ig],honor=Math.min(h.intensify||0,ho?.max||0),hoStat=honor*(ho?.k||0);lines.hoh=get(d.intensifyPower[ho?.pw],honor);
       const core=base.map((v,i)=>v+rk[i]);
-      const atk=core[0]*(1+stat[2]/100)+stat[0]+outfit[0]+te[0]+bs[0]+acc.vehicle[0]+(ho?.stat==='atk'?hoStat:0),def=core[1]*(1+stat[3]/100)+stat[1]+outfit[1]+te[1]+bs[1]+acc.vehicle[1]+(ho?.stat==='def'?hoStat:0),troops=core[2]*(1+stat[5]/100)+stat[4]+bs[2]+num(acc.tech,30441);
+      const atk=core[0]*(1+stat[2]/100)+stat[0]+outfit[0]+te[0]+bs[0]+acc.vehicle[0]+(ho?.stat==='atk'?hoStat:0),def=core[1]*(1+stat[3]/100)+stat[1]+outfit[1]+te[1]+bs[1]+acc.vehicle[1]+(ho?.stat==='def'?hoStat:0),troops=core[2]*(1+stat[5]/100)+stat[4]+bs[2]+num(acc.fx,30441);
       lines.total=Object.values(lines).reduce((s,n)=>s+n,0);
-      return {id:raw.key,camp:raw.camp,atk:atk+acc.pluginBonus[0],def:def+acc.pluginBonus[1],troops,power:Math.floor(lines.total),lines,fx,ownedFx,damage:damage+(get(raw.ex.spd,(h.ex?.star||0)-1)||0),core,honor,ho,raw};
+      // acc.vehicle already holds the plugin set bonus, so atk/def above count it once.
+      // The game's hero screen also counts faction buffs from the account and from owned heroes.
+      const pre=[atk,def,troops],game=withFactionBuffs(pre,core,raw.camp,own===false?acc.fx:buffs(a,acc),acc);
+      return {id:raw.key,camp:raw.camp,atk:game[0],def:game[1],troops:game[2],pre,power:Math.floor(lines.total),lines,fx,ownedFx,damage:damage+(get(raw.ex.spd,(h.ex?.star||0)-1)||0),core,honor,ho,raw};
     }
     function squad(members,a={},index=1,line=1,tier=1,field=true){
       const acc=account(a,field),hs=members.map(h=>hero(h,a,acc)).filter(Boolean);if(!hs.length)return {power:0,troops:0,camp:0,factors:{}};
@@ -62,22 +84,14 @@
       if(plugins){for(const item of plugins.items||[]){const chip=d.chips.find(c=>c.id===item.id);if(chip){const i=chip.lv.findIndex(r=>r[0]===item.rank&&r[1]===item.grade);if(i>=0)add(fx,effects(chip.fx,i+1));}}}
 
 
-      // Honor and breakthrough bonuses apply to all owned heroes of that faction.
-      for(const h of Object.values(a.owned||{})){
-        const computed=hero(h,a,acc);if(computed)add(fx,Object.fromEntries(Object.entries(computed.ownedFx).filter(([id])=>!["30333","30334"].includes(id))));
-        const raw=d.heroes.find(x=>x.key===h.heroId),ho=d.intensify[raw?.ig];
-        if(ho?.ext){const rows=ho.ext[1].filter(r=>r[0]<=(h.intensify||0));if(rows.length)add(fx,{[ho.ext[0]]:rows.at(-1)[1]});}
-        if(raw?.ex.btPct?.[(h.ex?.bt||0)-1])add(fx,raw.ex.btPct[h.ex.bt-1]);
-      }
+      // Honor, 4-star skills and breakthrough bonuses apply to all owned heroes of that faction.
+      const owned=buffs(a,acc);for(const [k,v] of Object.entries(owned))fx[k]=(fx[k]||0)+v-num(acc.fx,k);
       const n=id=>num(fx,id),counts={};hs.forEach(h=>counts[h.camp]=(counts[h.camp]||0)+1);
       const selected=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0],campId=Number(selected[0]),count=selected[1];
       let camp=(count>=3?({3:Object.values(counts).includes(2)?7:5,4:10,5:15}[count]||0):0)+n(d.squad.campBonusByCount[campId]?.[count])+n(d.squad.campBonusCamp[campId]);
       let atk=n(30333),def=n(30334),troops=0,damage=0;
       for(const h of hs){
-        const cp=d.squad.campPct[h.camp],ce=d.squad.campEffects[h.camp];
-        atk+=h.atk-acc.pluginBonus[0]+h.core[0]*(n(35067)+n(cp?.[0]))/100+n(ce?.[0])-num(acc.tech,ce?.[0]);
-        def+=h.def-acc.pluginBonus[1]+h.core[1]*(n(35068)+n(cp?.[1]))/100+n(ce?.[1])-num(acc.tech,ce?.[1]);
-        troops+=h.troops*(1+(n(30461)+n(cp?.[2]))/100)+n(30460)+n(ce?.[2]);damage+=h.damage;
+        const g=withFactionBuffs(h.pre,h.core,h.camp,fx,acc);atk+=g[0];def+=g[1];troops+=g[2];damage+=h.damage;
       }
       const bonds=hs.map(h=>d.squad.bonds[h.raw.id]).filter(Boolean),bondSize=bonds.reduce((s,b)=>s+n(b[2]),0),bondDamage=bonds.reduce((s,b)=>s+n(b[3]),0);
       troops=Math.floor((troops+n(40001)+n(d.squad.sizeByIndex[index]))*(1+(n(40002)+bondSize+(count===5?n(d.squad.fiveCampSize[campId]):0))/100));
@@ -93,7 +107,7 @@
       const raw=Math.sqrt(Math.max(0,(1+camp/100)*(dmg/100)*troops*skill*(arm[2]*ap/100)*(arm[3]*dp/100)*Math.sqrt(troops)*(arm[4]*hp/100)));
       return {power:Math.floor(raw),raw,troops,camp,factors};
     }
-    return {account,hero,squad,effects};
+    return {account,hero,squad,effects,buffs};
   }
   if(typeof module!=='undefined'&&module.exports)module.exports={create};else scope.POWCombat={create};
 })(typeof window!=='undefined'?window:globalThis);
