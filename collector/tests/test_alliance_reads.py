@@ -207,7 +207,10 @@ def test_cli_saves_tech_for_a_member(tmp_path, monkeypatch):
     g = two_alliance_game()
     g.handlers["science.data.refresh"] = lambda a: [("science.data.refresh", TECH_REPLY)]
     g.own_alliance, g.tech_table_rows = AID, TABLE
+    # A spare account inside P0W is only accepted when pinned by its player ID (game.observer_uid).
+    g.own_uid = "4242000713"
     from .test_alliances import run_cli
-    assert run_cli(tmp_path, monkeypatch, g, ("collect", "--no-profiles", "--alliance", "p0w")) == 0
+    assert run_cli(tmp_path, monkeypatch, g, ("collect", "--no-profiles", "--alliance", "p0w"),
+                   game_cfg={"observer_uid": "4242000713"}) == 0
     doc = read_json(tmp_path / "data" / "alliance-tech-p0w.json")
     assert doc["validation"]["ok"] and len(doc["nodes"]) == 3 and doc["alliance"]["tag"] == "P0W"

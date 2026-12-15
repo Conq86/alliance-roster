@@ -1,7 +1,9 @@
-# run-daily.ps1: one scheduled roster run. Pulls the newest site repo, starts Last Z if needed
-# (game.launch in collector\config.local.json), collects every alliance in collector\config.json,
-# checks each one, and pushes data\ to main. An alliance whose run fails its checks only updates
-# its own status.json; its published roster stays, and the other alliances are still saved.
+# run-daily.ps1: one try of the scheduled roster run. The task calls it hourly through the day.
+# Pulls the newest site repo, asks `pow_collector due` whether today's read is still needed (this
+# sends nothing to the game), and if so collects every alliance in collector\config.json, starting
+# Last Z first when it isn't open (game.launch in collector\config.local.json). Every failure,
+# whatever the stage, is written to each alliance's status.json and pushed, so the site and the
+# cloud health check (.github/workflows/roster-health.yml) see it.
 param(
   [string]$Python = "C:\POW713\venv\Scripts\python.exe"
 )
@@ -13,6 +15,7 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $transcript = Join-Path $logDir ("task-" + (Get-Date -Format "yyyy-MM-dd") + ".txt")
 Start-Transcript -Path $transcript -Append | Out-Null
 try {
+  Write-Output ("--- try at {0} ---" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"))
   Set-Location $repo
   # Update the code before Python starts. The collector pulls again itself, but by then its own
   # code is already loaded, so without this a change merged since the last run would only take
@@ -23,12 +26,16 @@ try {
       & git -C $repo pull --rebase --autostash origin main
       if ($LASTEXITCODE -ne 0) { Write-Output "git pull exit $LASTEXITCODE; running with the code already here" }
     } else {
-      Write-Output "checkout is on '$branch', not main; not pulling"
+      Write-Output "checkout is on '$branch', not main; not pulling (the run will record this as a failure)"
     }
   } catch {
     Write-Output "git pull failed: $_; running with the code already here"
   }
   $env:PYTHONPATH = $collector
+  & $Python -m pow_collector due
+  $due = $LASTEXITCODE
+  if ($due -eq 10) { exit 0 }
+  if ($due -ne 0) { Write-Output "due check exit $due; trying the run anyway" }
   & $Python -m pow_collector collect --publish --launch
   $code = $LASTEXITCODE
   Write-Output "pow_collector finished with exit code $code"

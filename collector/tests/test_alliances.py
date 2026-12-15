@@ -191,7 +191,7 @@ def test_committed_site_index_matches_the_config():
     assert committed["alliances"][0]["main"] and not committed["alliances"][1]["main"]
 
 
-def run_cli(tmp_path, monkeypatch, g, argv=("collect",)):
+def run_cli(tmp_path, monkeypatch, g, argv=("collect",), game_cfg=None):
     monkeypatch.setattr(config_mod, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(cli, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(cli, "connect", lambda cfg, timeout: g)
@@ -204,6 +204,7 @@ def run_cli(tmp_path, monkeypatch, g, argv=("collect",)):
     g.close = lambda: None
     c = load_config(local=False)
     c["rankings"] = []
+    c["game"].update(game_cfg or {})
     args = cli.build_parser().parse_args(list(argv))
     return cli.cmd_collect(c, args)
 

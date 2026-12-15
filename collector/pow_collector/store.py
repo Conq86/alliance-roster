@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import config as _config
-from .timeutil import iso, utc_now
+from .timeutil import iso, parse_iso, utc_now
 
 
 def write_json(path: Path, obj: Any) -> None:
@@ -157,8 +157,19 @@ class Store:
         write_json(membership, membership_log(docs))
         return [growth, membership]
 
-    def save_failed(self, reason: str) -> List[Path]:
+    def save_failed(self, reason: str, repeat_after_hours: float = 6.0) -> List[Path]:
+        """Record a failed attempt. The scheduled task retries every hour until a run succeeds, so the
+        same failure is only rewritten (and published) once every repeat_after_hours; a new reason
+        or a failure after a good run is always written straight away."""
         previous = self.previous() or {}
+        old = read_json(self.status) or {}
+        if old.get("result") == "failed" and old.get("reason") == reason and old.get("lastAttemptAt"):
+            try:
+                age_h = (utc_now() - parse_iso(old["lastAttemptAt"])).total_seconds() / 3600
+            except ValueError:
+                age_h = repeat_after_hours
+            if age_h < repeat_after_hours:
+                return []
         write_json(self.status, {
             "lastAttemptAt": iso(utc_now()),
             "result": "failed",

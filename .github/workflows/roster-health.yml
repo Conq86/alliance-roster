@@ -1,0 +1,25 @@
+# Roster health check: fails, and so emails the repo owner, when the published roster is out of
+# date for any reason the PC itself can't report (PC off or asleep, signed out, task missing, git
+# broken) as well as when the PC's runs keep failing (game closed and couldn't be started, wrong
+# account logged in). Reads only the files in this repo; never touches the game.
+# Limits: collector/config.json "health" (last good read within 30 h, last try within 26 h).
+name: Roster health check
+on:
+  schedule:
+    - cron: '23 3,15 * * *'   # about 9:23 AM and 9:23 PM in Edmonton
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the roster is current
+        env:
+          PYTHONPATH: collector
+        run: python -m pow_collector health
