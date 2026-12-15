@@ -134,7 +134,7 @@
   const plan = () => store.plans.find(p => p.id === store.selected) || store.plans[0];
   const target = key => key.startsWith('cfg:') ? (plan().targets[key] ?? current(key)) : key.startsWith('plugin:')&&target('cfg:chip:'+key.slice(7))!==current('cfg:chip:'+key.slice(7)) ? (plan().targets[key]||0) : Math.max(current(key), plan().targets[key] || 0);
   const duration = Core.formatDuration;
-  const SETTINGS = {researchSpeed:[0,10000],constructionSpeed:[0,10000],seasonSpeed:[0,10000],freeResearch:[0,10000],freeConstruction:[0,10000],badgeDiscount:[0,100],researchDiscount:[0,100],constructionDiscount:[0,100],researchQueues:[1,3],constructionQueues:[1,4],vehicleRank:[0,7],vehicleSuper:[0,52]};
+  const SETTINGS = {refTimers:[0,1],researchSpeed:[0,10000],constructionSpeed:[0,10000],seasonSpeed:[0,10000],freeResearch:[0,10000],freeConstruction:[0,10000],badgeDiscount:[0,100],researchDiscount:[0,100],constructionDiscount:[0,100],researchQueues:[1,3],constructionQueues:[1,4],vehicleRank:[0,7],vehicleSuper:[0,52]};
   const setting = key => store?.settings?.[key] ?? ({researchQueues: current('b:lab-no-2') ? 2 : 1, constructionQueues: 1}[key] ?? 0);
   const timerKind = e => e.kind === 'research' ? 'research' : (e.kind === 'buildings' || (e.kind === 'seasons' && e.group === 'season')) ? 'construction' : null;
   const miaSkill = () => current(heroKey('mia')) ? current(heroKey('mia', 'skill' + ((extras.vehicle.upgrade.expert?.skill ?? 2) + 1))) : 0;
@@ -176,7 +176,7 @@
     return `<div class="p-totals-ribbon">${cells}${planCard()}</div>`;
   }
   function timerSettings(){const field=([key,label,hint])=>{const [min,max]=SETTINGS[key];return `<label>${label}<input type="number" inputmode="decimal" data-timer="${key}" min="${min}" max="${max}" step="${key.endsWith('Queues')?1:'any'}" value="${setting(key)}">${hint?`<small>${hint}</small>`:''}</label>`;};
-    return `<details class="p-timer-settings" data-keep="timers"><summary>Speed, free timers, queues & cost reductions</summary><p>Enter your combined bonuses from the game. Bonuses apply to every level separately, the same way the game does it.</p><h4>Research</h4><div class="p-detail-grid">${[['researchSpeed','Research speed %'],['freeResearch','Free research minutes'],['researchQueues','Research queues','2 once Lab No.2 is built'],['badgeDiscount','Badge cost reduction %'],['researchDiscount','Research resource reduction %']].map(field).join('')}</div><h4>Construction</h4><div class="p-detail-grid">${[['constructionSpeed','Construction speed %'],['seasonSpeed','Extra season building speed %'],['freeConstruction','Free construction minutes'],['constructionQueues','Construction queues'],['constructionDiscount','Construction resource reduction %']].map(field).join('')}</div><button class="btn primary" data-action="timers-save">Apply settings</button></details>`;}
+    return `<details class="p-timer-settings" data-keep="timers"><summary>Speed, free timers, queues & cost reductions</summary><p>Enter your combined bonuses from the game. Bonuses apply to every level separately, the same way the game does it.</p><label>Refugee bonuses <select data-timer="refTimers"><option value="0">Included in my game totals</option><option value="1" ${setting('refTimers')?'selected':''}>Add Villa and Bookstore to my entries</option></select></label><h4>Research</h4><div class="p-detail-grid">${[['researchSpeed','Research speed %'],['freeResearch','Free research minutes'],['researchQueues','Research queues','2 once Lab No.2 is built'],['badgeDiscount','Badge cost reduction %'],['researchDiscount','Research resource reduction %']].map(field).join('')}</div><h4>Construction</h4><div class="p-detail-grid">${[['constructionSpeed','Construction speed %'],['seasonSpeed','Extra season building speed %'],['freeConstruction','Free construction minutes'],['constructionQueues','Construction queues'],['constructionDiscount','Construction resource reduction %']].map(field).join('')}</div><button class="btn primary" data-action="timers-save">Apply settings</button></details>`;}
 
   // Alliance Tech: the game's Combat tab order (Rider, Shooter, Assaulter in each row) and POW's shared levels.
   function allianceOrder(){
@@ -230,6 +230,11 @@
     for(const it of combatData.decor)entries.push({key:`d:${combatData.keys.decor[it.id]}`,kind:'account',group:'decor',name:it.name,max:it.max,raw:it});
     for(const [tree,t] of Object.entries(extras.mastery))for(const tier of t.tiers)for(const n of tier.nodes)entries.push({key:`mastery:${n.id}`,kind:'seasons',group:tree,name:n.name,max:n.maxPoints,raw:n,tier:tier.level});
     for(const p of PARTS)resources['part-'+p.id]=`Lv.1 ${p.name} modules`;resources['plugin-exp']='Tactical Plugin EXP';resources['common-plugin-material']='Common plugin materials';resources['advanced-plugin-material']='Advanced plugin materials';for(const c of combatData.chips)resources['plugin-copy-'+c.id]=c.name+' copies';
+    for(const e of refBuildings()){
+      const role=extras.refugees.roles[e.raw.id];
+      for(let i=0;i<4;i++)entries.push({key:refKey(e.key,i),kind:'settings',name:e.name+' '+role.job+' '+(i+1),max:54,raw:{},refBuilding:e.key});
+    }
+    for(const g of ['C','A','S'])resources['ref-'+g]=grades[g]+' refugee fragments';
     byKey = new Map(entries.map(e => [e.key, e]));
   }
   // Strict for nothing but the file's shape. With a report, an entry this version can't use is left out
@@ -382,14 +387,30 @@
   function emptyCost() { return {amounts: {}, missing: new Set(), time: 0, baseTime:0, power: 0, timeBy: {research: 0, construction: 0}, jobs: {research: [], construction: []}}; }
   function add(cost, key, value) {
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) cost.missing.add(key);
-    else if (key === 'time') {cost.baseTime+=value;const research=cost.timerKind==='research', speed=setting(research?'researchSpeed':'constructionSpeed')+(cost.timerKind==='seasons'?setting('seasonSpeed'):0);const t=Core.adjustTime(value,speed,setting(research?'freeResearch':'freeConstruction'));cost.time+=t;const kind=research?'research':'construction';cost.timeBy[kind]+=t;}
+    else if (key === 'time') {
+      cost.baseTime+=value;
+      const research=cost.timerKind==='research',kind=research?'research':'construction';
+      const [boost,seconds]=cost.refTimer||[0,0];
+      const speed=setting(kind+'Speed')+boost+(cost.timerKind==='seasons'?setting('seasonSpeed'):0);
+      const minutes=setting(research?'freeResearch':'freeConstruction')+seconds/60;
+      const t=Core.adjustTime(value,speed,minutes);
+      cost.time+=t;cost.timeBy[kind]+=t;
+    }
     else cost.amounts[key] = (cost.amounts[key] || 0) + (cost.cuts?.[key] ? Core.reduce(value, cost.cuts[key]) : value);
   }
   function costs(e, from, to) {
     const c = emptyCost(), n = e.raw;c.timerKind=e.kind;
+    if(setting('refTimers')&&timerKind(e)&&to>from){
+      const id=e.kind==='research'?'bookstore':'villa';
+      c.refTimer=refTotals(extras.refugees.roles[id],crew('b:'+id,target));
+    }
     const cut=e.kind==='research'?setting('researchDiscount'):e.kind==='buildings'?setting('constructionDiscount'):0;
     c.cuts={badges:setting('badgeDiscount'),...(cut?{wood:cut,food:cut,steel:cut,electricity:cut,zent:cut}:{})};
     if(e.kind==='plugins'&&target(`cfg:chip:${e.squad}:${e.slot}`)!==current(`cfg:chip:${e.squad}:${e.slot}`))from=0;
+    if(e.refBuilding){
+      for(const [g,n] of Object.entries(refFees(from,to)))add(c,'ref-'+g,n);
+      return c;
+    }
     if(e.kind==='settings'&&e.key.startsWith('cfg:chip:')&&to!==from){const chip=combatData.chips[to-1];if(chip)add(c,'plugin-copy-'+chip.id,1);return c;}
     if (to <= from) return c;
     if (e.kind === 'research') {
@@ -524,10 +545,90 @@
     let edges='';for(const e of list)for(const id of e.raw.parents){const a=position.get(`r:${tree}:${id}`),b=position.get(e.key);if(a&&b)edges+=`<path d="M${a.x+70},${a.y+136} V${a.y+154} H${b.x+70} V${b.y}"/>`;}
     return `<div class="p-tools"><button data-action="trees">← All research</button><h2>${esc(t.name)}</h2><button data-action="table" aria-pressed="${tableView}">${tableView?'Tree view':'Table view'}</button></div><div class="p-gates p-note"><span>Unlock needs</span>${gateCheck(t).map(gateText).join('')||'<span>Nothing</span>'}<span class="planner-muted">Tap a research for levels, costs and effects.</span></div>${tableView?`<div class="p-table"><table><thead><tr><th>Research</th><th>${mode==='progress'?'Progress':'Plan'}</th><th>Remaining badges</th></tr></thead><tbody>${filtered().map(e=>`<tr><th><button data-detail="${e.key}">${esc(e.name)}</button></th><td>${stepper(e)}</td><td>${fmt(costs(e,value(e.key),e.max).amounts.badges||0)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="p-tools"><button data-zoom="-0.15" aria-label="Zoom out">−</button><span>${Math.round(zoom*100)}%</span><button data-zoom="0.15" aria-label="Zoom in">+</button><button data-action="fit">Fit width</button></div><div class="p-stage" tabindex="0" aria-label="Scrollable research tree"><div style="width:${width*zoom}px;height:${height*zoom}px;margin:auto"><div class="p-graph" data-width="${width}" style="width:${width}px;height:${height}px;transform:scale(${zoom});transform-origin:top left"><svg width="${width}" height="${height}" aria-hidden="true">${edges}</svg>${list.map(e=>{const p=position.get(e.key),lv=value(e.key);return `<button class="p-node ${lv===e.max?'complete':''} ${target(e.key)>current(e.key)?'planned':''}" data-detail="${e.key}" style="left:${p.x}px;top:${p.y}px" ${query&&!e.name.toLowerCase().includes(query.toLowerCase())?'data-dim="true"':''}>${picture(entryArt(e))}<strong>${esc(e.name)}</strong><span>${lv} / ${e.max}${lv===e.max?' ✓':''}</span><small>${fmt(costs(e,lv,e.max).amounts.badges||0)} badges</small></button>`;}).join('')}</div></div></div>`}<div class="p-tools"><button data-action="tree-clear">Clear tree</button><button data-action="tree-complete">Complete tree</button></div>`;
   }
+  // A slot is a single plan choice. C/B are fixed, A/S each have 0–25 promotion pieces.
+  const grades={C:'Green',B:'Blue',A:'Purple',S:'Orange'};
+  const gradeStart={C:1,B:2,A:3,S:29};
+  function placement(code){
+    const grade=code>=29?'S':code>=3?'A':code===2?'B':code===1?'C':'';
+    return {grade,step:grade?code-gradeStart[grade]:0};
+  }
+  const refKey=(building,i)=>'cfg:ref:'+building+':'+i;
+  const refBuildings=()=>entries.filter(e=>e.kind==='buildings'&&extras.refugees.roles[e.raw.id]);
+  const crew=(key,read=value)=>Array.from({length:4},(_,i)=>read(refKey(key,i)));
+  function refFees(from,to){
+    const a=placement(from),b=placement(to),fees={};
+    for(let i=a.grade===b.grade?a.step:0;i<b.step;i++){
+      const [own,green]=extras.refugees.costs[Math.floor(i/5)];
+      fees[b.grade]=(fees[b.grade]||0)+own;
+      fees.C=(fees.C||0)+green;
+    }
+    return fees;
+  }
+  function refTotals(role,codes){
+    return role.lines.map((_,i)=>codes.reduce((sum,code)=>{
+      const {grade,step}=placement(code),table=role.grades[grade]?.[i];
+      return sum+(table?.[step]??table?.[0]??0);
+    },0));
+  }
+  function refStat(role,totals){
+    return role.lines.map(([name,unit],i)=>esc(name)+' +'+totals[i].toLocaleString('en',{maximumFractionDigits:2})+(unit==='n'?'':unit)).join(' · ');
+  }
+  function refLabel(code){
+    const {grade,step}=placement(code);
+    return grade?grades[grade]+(gradeStart[grade]>=3?' '+Math.floor(step/5)+'★'+(step%5?' '+step%5+'/5':''):''):'Empty';
+  }
+  function refSlot(e,role,code,i,picking){
+    const key=refKey(e.key,i),{grade,step}=placement(code),start=gradeStart[grade],name='Slot '+(i+1);
+    const planned=mode==='plan'&&code!==current(key);
+    const delta=planned?`<small class="p-plan-tag">${refLabel(current(key))} → ${refLabel(code)}</small>`:'';
+    if(picking===key){
+      const choices=Object.keys(role.grades).reverse().map(g=>`<button data-ref-choice="${key}" data-grade="${g}" aria-pressed="${grade===g}">
+        <b>${g}</b><span>${grades[g]} ${esc(role.job)}<small>${refStat(role,refTotals(role,[gradeStart[g]]))}</small></span></button>`).join('');
+      return `<article class="p-ref-pick"><header><strong>${name}</strong><button data-ref-open="${e.key}">Cancel</button></header>${choices}</article>`;
+    }
+    if(!code)return `<button class="p-ref-add" data-ref-pick="${key}"><small>${name}</small><b aria-hidden="true">+</b>Add ${esc(role.job)}${delta}</button>`;
+    const price=to=>Object.entries(refFees(code,to)).map(([g,n])=>fmt(n)+' '+grades[g].toLowerCase()).join(' + ');
+    const stars=start>=3?`<div><small>${Math.floor(step/5)} of 5 stars · ${step===25?'Max':step%5+' of 5 pieces'}</small>
+      ${pieceRow(key,step,5,{offset:start,name:'refugee star'})}${pieceStep(key,'refugee')}</div>
+      ${step<25?`<small>Next piece · ${price(code+1)} fragments<br>Next star · ${price(start+5*(Math.floor(step/5)+1))} fragments</small>`:''}`:'<small>This grade cannot star up.</small>';
+    return `<article data-grade="${grade}"><header><strong>${name} · ${grades[grade]}</strong><button data-ref-pick="${key}">Change</button></header>
+      <strong>${esc(role.job)}</strong><small>${refStat(role,refTotals(role,[code]))}</small>${stars}${delta}
+      <button class="p-text-button" data-ref-choice="${key}" data-grade="">Remove</button></article>`;
+  }
+  function refugeeEditor(key,picking=''){
+    const e=byKey.get(key),role=extras.refugees.roles[e.raw.id],codes=crew(key);
+    const planned=mode==='plan'&&codes.some((c,i)=>c!==current(refKey(key,i)));
+    const fees={};
+    if(planned)codes.forEach((c,i)=>{for(const [g,n] of Object.entries(refFees(current(refKey(key,i)),c)))fees[g]=(fees[g]||0)+n;});
+    const cost=Object.entries(fees).map(([g,n])=>fmt(n)+' '+grades[g].toLowerCase()).join(' + ');
+    drawer(`<section class="p-ref"><div class="p-detail-head">${picture(entryArt(e))}<div><h2>${esc(e.name)}</h2><strong>Refugees · ${codes.filter(Boolean).length}/4</strong></div></div>
+      <div class="p-ref-total">${planned?`<small>Current · ${refStat(role,refTotals(role,crew(key,current)))}</small>`:''}
+      <strong>${mode==='plan'?'Planned':'Current'} · ${refStat(role,refTotals(role,codes))}</strong>
+      ${cost?`<span>Plan cost · ${cost} fragments</span>`:''}</div>
+      <div class="p-ref-slots">${codes.map((c,i)=>refSlot(e,role,c,i,picking)).join('')}</div>
+      <details class="p-note"><summary>How the bonuses are counted</summary>
+      <p>These estimates use the full skill values in Last Z PC build 1.250.735, including partial pieces. The star description can show a smaller bonus. It is not added again.</p>
+      ${e.raw.id==='military-center'?'<p>Officers raise the base unit cap. An orange Officer starts at +250 and reaches +1,250 at five stars. The five-star description shows +500.</p>':''}
+      ${e.raw.id==='alliance-center'?'<p>Five-star help duration is +450s for orange and +288s for purple in the skill table. The star descriptions show +225s and +140s. Base help time is excluded.</p>':''}
+      <p>Replacement costs start at zero stars and exclude recruitment. Fragment estimates use community data.</p>
+      <p><a href="guides/refugees.html" target="_blank" rel="noopener">Refugee field guide</a> · <a href="guides/refugee-steps.csv" download>Promotion data (CSV)</a></p></details></section>`,'ref:'+key);
+  }
+  function setRefugee(key,code){
+    const slot=byKey.get(key);
+    if(!slot?.refBuilding||!Number.isInteger(code)||code<0||code>slot.max)return;
+    changeLevel(key,code);
+    refugeeEditor(slot.refBuilding);
+  }
+  function refLink(e){
+    const role=extras.refugees.roles[e.raw.id];
+    if(!role)return '';
+    const n=crew(e.key).filter(Boolean).length;
+    return `<button class="p-ref-open" data-ref-open="${e.key}">Refugees · ${n}/4</button>`;
+  }
   function buildings() {
     const groups={'Headquarters':['headquarters'],'Faction buildings':['toxic-garden','dawn-tower','order-hall'],'Formations':['formation'],'Troop camps':['shooter-camp','assaulter-camp','rider-camp'],'Laboratories':['laboratory','lab-no-2'],'Military':['rally-square','hospital','emergency-center','radar','restaurant','reservist-camp']};
     const assigned=new Set(Object.values(groups).flat());groups.Shelter=data.buildings.map(b=>b.id).filter(id=>!assigned.has(id));
-    return Object.entries(groups).map(([name,ids])=>{const list=filtered().filter(e=>ids.includes(e.raw.id)).sort((a,b)=>ids.indexOf(a.raw.id)-ids.indexOf(b.raw.id)||(a.copy||1)-(b.copy||1));return !list.length?'':`<h2 class="p-group-title">${name}</h2><div class="p-building-grid">${list.map(e=>`<article class="p-building">${picture(entryArt(e))}<div><h3>${esc(e.name)}</h3>${stepper(e)}<button class="p-text-button" data-detail="${e.key}">Details</button>${target(e.key)>current(e.key)?`<small class="p-plan-tag">${current(e.key)} → ${target(e.key)}</small>`:''}</div></article>`).join('')}</div>`;}).join('');
+    return Object.entries(groups).map(([name,ids])=>{const list=filtered().filter(e=>ids.includes(e.raw.id)).sort((a,b)=>ids.indexOf(a.raw.id)-ids.indexOf(b.raw.id)||(a.copy||1)-(b.copy||1));return !list.length?'':`<h2 class="p-group-title">${name}</h2><div class="p-building-grid">${list.map(e=>`<article class="p-building">${picture(entryArt(e))}<div><h3>${esc(e.name)}</h3>${stepper(e)}<button class="p-text-button" data-detail="${e.key}">Details</button>${refLink(e)}${target(e.key)>current(e.key)?`<small class="p-plan-tag">${current(e.key)} → ${target(e.key)}</small>`:''}</div></article>`).join('')}</div>`;}).join('');
   }
   function heroTile(h,picker,power=0,eager=false) {
     const lv=heroLevel(h.id),hs=Core.heroStars(value(heroKey(h.id,'rank'))||1),stars=hs.awakened?`${hs.redStars} red ★`:`${hs.stars}★`;
@@ -786,8 +887,9 @@
     return `<div class="p-plug-ctl"><div class="p-plug-stars${top>5?' ten':''}" role="group" aria-label="Stars, ${st} of ${top}">${starBtns}</div><div class="p-plug-progress"><span>${st>=top?'Max stars':`Star-Up Progress <b>${pr}/8</b>`}</span></div>${track}<div class="p-piece-step"><button data-p-step="${esc(key)}" data-delta="-1" ${lv<=min?'disabled':''} aria-label="Back one Star-Up step">− step</button><button data-p-step="${esc(key)}" data-delta="1" ${lv>=cap?'disabled':''} aria-label="Forward one Star-Up step">+ step</button></div></div>`;
   }
   function pieceStep(key,label){
-    const e=byKey.get(key),lv=value(key),min=mode==='plan'?current(key):0,cap=capFor(e);
-    return `<div class="p-piece-step"><button data-p-step="${esc(key)}" data-delta="-1" ${lv<=Math.max(min,key.endsWith(':rank')?1:0)?'disabled':''} aria-label="Remove one ${esc(label)} piece">− piece</button><button data-p-step="${esc(key)}" data-delta="1" ${lv>=cap?'disabled':''} aria-label="Add one ${esc(label)} piece">+ piece</button>${maxButton(e,lv)}</div>${maxNote(e)}`;
+    const e=byKey.get(key),lv=value(key),base=e.refBuilding?gradeStart[placement(lv).grade]:0;
+    const min=base||(mode==='plan'?current(key):0),cap=base?base+25:capFor(e);
+    return `<div class="p-piece-step"><button data-p-step="${esc(key)}" data-delta="-1" ${lv<=Math.max(min,key.endsWith(':rank')?1:0)?'disabled':''} aria-label="Remove one ${esc(label)} piece">− piece</button><button data-p-step="${esc(key)}" data-delta="1" ${lv>=cap?'disabled':''} aria-label="Add one ${esc(label)} piece">+ piece</button>${base?`<button class="p-max" data-set="${key}" data-value="${cap}" ${lv===cap?'disabled':''}>Max</button>`:maxButton(e,lv)}</div>${maxNote(e)}`;
   }
   const STAT_NAMES=['Hero ATK','Hero DEF','Hero ATK %','Hero DEF %','Troop capacity','Troop capacity %'];
   const statText=(n,i)=>i===2||i===3||i===5?`+${n.toFixed(1)}%`:`+${fmt(Math.round(n))}`;
@@ -1004,6 +1106,16 @@
     });
   }
   async function onClick(event) {
+    const ref=event.target.closest('[data-ref-open],[data-ref-pick],[data-ref-choice]');
+    if(ref){
+      const {refOpen,refPick,refChoice,grade}=ref.dataset;
+      if(refOpen)return refugeeEditor(refOpen);
+      if(refPick)return refugeeEditor(byKey.get(refPick).refBuilding,refPick);
+      const original=current(refChoice);
+      if(placement(value(refChoice)).grade===grade)return refugeeEditor(byKey.get(refChoice).refBuilding);
+      const restore=mode==='plan'&&placement(original).grade===grade;
+      return setRefugee(refChoice,restore?original:gradeStart[grade]||0);
+    }
     const special=event.target.closest('[data-mode],[data-tree],[data-detail],[data-p-step],[data-p-max],[data-set],[data-zoom],[data-hero],[data-close],[data-activate],[data-deactivate],[data-battle],[data-squad],[data-slot],[data-pick],[data-remove],[data-vtab],[data-vmod],[data-vpart],[data-formation]');
     if(special && root.contains(special)) {
       const d=special.dataset;
@@ -1016,7 +1128,9 @@
       if(d.deactivate){changeLevel(heroKey(d.deactivate),0);heroDetail(d.deactivate);return;}
       if(d.pStep||d.set||d.pMax) {
         const key=d.pStep||d.set||d.pMax,wasDrawer=!!special.closest('.p-drawer');
-        changeLevel(key,d.pMax?Math.max(value(key),maxFor(byKey.get(key)).to):d.pStep?value(key)+Number(d.delta):Number(d.value));
+        const next=d.pMax?Math.max(value(key),maxFor(byKey.get(key)).to):d.pStep?value(key)+Number(d.delta):Number(d.value);
+        if(byKey.get(key)?.refBuilding)return setRefugee(key,next);
+        changeLevel(key,next);
         if(wasDrawer){if(key.startsWith('h:'))heroDetail(key.split(':')[1]);else detail(key);}return;
       }
       if(d.vtab){vtab=d.vtab;render();return;}
@@ -1127,7 +1241,7 @@
       root=el; const ticket=++mountId; document.title='POW Planner | POW 713';
       root.classList.add('pow-planner');root.innerHTML='<p role="status">Loading your planner…</p>';
       try {
-        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261212-13`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();})).concat(allianceTech())).finally(()=>{loading=null;});[data,heroData,art,combatData,extras,allianceTechFile]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
+        if(!data){if(!loading)loading=Promise.all(['reference','heroes','art','combat','extras'].map(name=>fetch(`data/planner/${name}.json?v=20261215-ref1`).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();})).concat(allianceTech())).finally(()=>{loading=null;});[data,heroData,art,combatData,extras,allianceTechFile]=await loading;engine=POWCombat.create(combatData);for(const [id,it] of Object.entries(combatData.items))resources[itemKey(id)]=it.name;for(const rows of Object.values(combatData.buildingSteps))for(const row of rows)for(const [id] of row.cost)resources[itemKey(id)]||=title(itemKey(id));catalogue();}
         if(ticket!==mountId || !el.isConnected)return;
         if(store&&outOfDate()){store=null;undo=null;}load();render();el.addEventListener('click',onClick);el.addEventListener('change',onChange);
         el.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details[data-keep]'))openState.set(d.dataset.keep,d.open);},true);
