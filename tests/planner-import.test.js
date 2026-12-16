@@ -554,3 +554,71 @@ test('squad lineups come from badges, and only once all 5 heroes are named', () 
   const b = mix([{arm: 'x', line: 1, tier: 9}, {arm: 'y', line: 2, tier: 9}]);
   assert.deepStrictEqual([b.type, b.tier], [null, null]);
 });
+
+/* Vehicle screens. The reads below are OCR text in the shape the game's screens give (stray symbols
+   included); the numbers come from the game tables, not from a player. */
+const vehicleOpts = (() => {
+  const special = ref.vehicle_modifications.nodes.filter(n => n.currency !== 'blueprint');
+  const parts = ['tactical-radar', 'solar-cell', 'hubcap', 'nitro-booster', 'hybrid-armor', 'mounted-cannon']
+    .map(id => ({id, name: id.replace(/(^|-)(\w)/g, (m, d, c) => (d ? ' ' : '') + c.toUpperCase()), ...extras.vehicle.modules.parts[id]}));
+  return {forms: ['Cheetah Armored Vehicle', 'Hercules', 'Destroyer', 'Destroyer-EX'], levels: combat.vehicle.levels, maxLevel: ref.vehicle_levels.maxLevel,
+    ranks: extras.vehicle.upgrade.ranks.map(r => r.name), parts, mods: extras.vehicle.modules, pool: extras.vehicle.upgrade.parts.pool, moduleStats: Core.moduleStats,
+    nodes: special.map((n, i) => ({...n, ...(combat.vehicle.mods[i] || {}), name: n.name, node: n.node, max: n.maxLevel})).filter(n => n.v),
+    phaseRewards: Core.phaseRewards, effectNames: combat.effectNames, all: ref.vehicle_modifications.nodes};
+})();
+
+test('vehicle Upgrade screen: level checked by its ATK/DEF pair, rank read in full', () => {
+  const o = vehicleOpts, [a, d] = o.levels[120], [a2, d2] = o.levels[121];
+  const main = ['Hercules', 'W 4,512,300', `€ ${a} ${a2}`, `NV, © ${d} ${d2}`, '[IVT85pmmmm'];
+  assert.strictEqual(I.vehicleShotKind(main), 'upgrade');
+  const r = I.readVehicleUpgrade(main, ['N= 7', '27%', 'Master', 'Modifier'], 'Lv.120', o);
+  assert.deepStrictEqual([r.level, r.form, r.power, r.rank, r.flags], [120, 'Hercules', 4512300, o.ranks.indexOf('Master Modifier'), []]);
+  // "Master Modifier" is the tail of "Grandmaster Modifier": each name reads as itself.
+  assert.strictEqual(I.readVehicleUpgrade(main, ['Grandmaster', 'Modifier'], 'Lv.120', o).rank, o.ranks.indexOf('Grandmaster Modifier'));
+  // A badge that disagrees with the pair is flagged; with no badge the pair alone names the level when only one fits.
+  assert.deepStrictEqual(I.readVehicleUpgrade(main, ['Master Modifier'], '', o).level, 120);
+  const bad = I.readVehicleUpgrade(main, ['Master Modifier'], 'Lv.125', o);
+  assert.deepStrictEqual([bad.level, bad.flags.map(f => f.type)], [null, ['vehicle-level']]);
+});
+
+test('vehicle Modify screen: node found from its phase count, hero stat and phase rewards', () => {
+  const o = vehicleOpts, n = o.nodes.find(x => x.node === 20031);
+  const main = ['Apocalypse Messenger', 'Transform the Armored Tank [Hercules] into the', 'Missile Vehicle [Destroyer] to unlock skill',
+    `All Heroes' DEF ${n.v[6][1]} =» ${n.v[7][1]}`, 'Vv Phase 3:Troop HP 0.4%', 'Vv Phase 5:Troop HP 0.4%', '8 Phase 8:Troop HP 0.4%', '8 Phase 10:Troop HP 4%'];
+  assert.strictEqual(I.vehicleShotKind(main), 'modify');
+  const r = I.readModify(main, {filled: 7, total: 10}, o);
+  assert.deepStrictEqual([r.node, r.done, r.flags], [20031, 7, []]);
+  // The bar and the hero line disagreeing finds no node.
+  assert.deepStrictEqual(I.readModify(main, {filled: 5, total: 10}, o).flags.map(f => f.type), ['modify-none']);
+  // Every node before it is full, the ones after are 0.
+  const m = I.mergeVehicleReads([r], {...o, nodes: o.all});
+  const before = o.all.filter(x => x.order < n.order), after = o.all.filter(x => x.order > n.order);
+  assert.ok(before.every(x => m.values['m:' + x.node] === x.maxLevel) && after.every(x => m.values['m:' + x.node] === 0));
+  assert.strictEqual(m.values['m:20031'], 7);
+  // A full node may be one tapped back to, so the later nodes are left alone and flagged.
+  const full = I.mergeVehicleReads([{...r, done: n.max}], {...o, nodes: o.all});
+  assert.ok(after.every(x => !('m:' + x.node in full.values)));
+  assert.deepStrictEqual(full.flags.map(f => f.type), ['modify-later']);
+});
+
+test('vehicle Modify bar: segments counted from pixels', () => {
+  const W = 400, H = 400, data = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) data.set([20, 20, 30, 255], i * 4);
+  for (let s = 0; s < 10; s++) for (let y = 280; y < 290; y++) for (let x = 20 + s * 36; x < 20 + s * 36 + 33; x++) data.set(s < 7 ? [240, 150, 40, 255] : [130, 130, 130, 255], (y * W + x) * 4);
+  assert.deepStrictEqual(I.modBar({width: W, height: H, data}), {filled: 7, total: 10});
+});
+
+test('vehicle module popup: named by its slot stat, level and EXP only when the model gives the power shown', () => {
+  const o = vehicleOpts, need = o.pool[7], have = Math.floor(need * 0.4), m = Core.moduleStats(o.mods, 'def', 8, Math.floor(have / need * 100));
+  const fmt = x => x.toLocaleString('en-US');
+  const main = ['; 3 . k ~ nn 9 § Ww i ONS “Stats', `1@ actical Radar, ll ${fmt(m.power)}`, '18h 00%', `Troop DEF in Siege Attacks ${m.slot}%`, `Troop DEF ${m.main}%`, `Troop HP ${m.third}%`, `EXP ${fmt(have)}/${fmt(need)}`];
+  assert.strictEqual(I.vehicleShotKind(main), 'module');
+  const r = I.readModule(main, o);
+  assert.deepStrictEqual([r.id, r.level, r.exp, r.power, r.flags], ['tactical-radar', 8, have, m.power, []]);
+  // A power the model can't give is flagged, never fitted.
+  const off = main.map(l => l.replace(fmt(m.power), fmt(m.power + 600)));
+  assert.deepStrictEqual(I.readModule(off, o).flags.map(f => f.type), ['module-fit']);
+  const merged = I.mergeVehicleReads([r], {...o, nodes: o.all});
+  const i = o.parts.findIndex(p => p.id === 'tactical-radar');
+  assert.deepStrictEqual([merged.values['part:' + i], merged.values['cfg:partexp:' + i]], [8, have]);
+});

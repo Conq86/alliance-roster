@@ -808,7 +808,8 @@
      Tactical Plugins in all four formations. exact is false where a module's third stat sits
      between known values (see planner-core.js). */
   const MODS=()=>extras.vehicle.modules;
-  function partPct(i,read=value){const k='part:'+i,lv=read(k);return lv&&lv===current(k)?Core.partState(extras.vehicle.upgrade.parts,lv,current('cfg:partexp:'+i)).pct:0;}
+  // EXP only counts at the level it was earned at. A read that carries its own now (read.now) is checked against that.
+  function partPct(i,read=value){const k='part:'+i,lv=read(k),now=read.now||current;return lv&&lv===now(k)?Core.partState(extras.vehicle.upgrade.parts,lv,now('cfg:partexp:'+i)).pct:0;}
   function partStats(i,read=value){return Core.moduleStats(MODS(),MODS().parts[PARTS[i].id].kind,read('part:'+i),partPct(i,read));}
   // Power of plugin c at upgrade step i (an index into c.lv), as the game shows it.
   function chipPowerAt(c,i){const row=c.lv[i]||[0,0],flat=Object.keys(c.fx||{}).find(id=>!(combatData.effectNames[id]||[])[1]);return Core.pluginPower(extras.vehicle.pluginPower,c.quality,row[0],row[1],flat?c.fx[flat][Math.min(i,c.fx[flat].length-1)]:0);}
@@ -832,7 +833,8 @@
   }
   function vehicleView(){
     const body=vtab==='modify'?modifyView():vtab==='parts'?partsView():vtab==='plugins'?pluginsView():upgradeView();
-    return `<div class="p-veh">${vehHead()}${body}<p class="p-note p-veh-foot">Vehicle power adds up the vehicle level, modifications, all six exterior modules and the Tactical Plugins in all four formations. A ~ means one module sits between values we can confirm, so the real number is a little higher.</p></div>`;
+    const link=Imp&&mode==='progress'&&vtab!=='plugins'?`<div class="p-group-row p-shot-row"><button class="p-text-button p-shot-open" data-action="shot-open" data-kind="vehicle">Read screenshots</button></div>`:'';
+    return `<div class="p-veh">${vehHead()}${link}${body}<p class="p-note p-veh-foot">Vehicle power adds up the vehicle level, modifications, all six exterior modules and the Tactical Plugins in all four formations. A ~ means a module sits at a point in its EXP bar we haven't checked against the game yet, so the number may be a little off.</p></div>`;
   }
   function upgradeView(){
     const up=extras.vehicle.upgrade,rank=setting('vehicleRank'),r=up.ranks[rank]||up.ranks[0],mia=Core.miaBonus(up.expert,miaSkill()),superRank=up.ranks.findIndex(x=>x.super),sup=up.ranks[superRank]?.super;
@@ -889,16 +891,16 @@
     const mk=MODS().parts[p.id],ms=partStats(i),nx=lv<s.max?Core.moduleStats(MODS(),mk.kind,lv+1,0):null,atk=mk.kind==='atk';
     const pc=n=>`+${Number(n).toLocaleString('en',{maximumFractionDigits:2})}%`,third=atk?'Troop DMG':'Troop HP';
     const rows=[[mk.slot,ms.slot,nx?.slot],[atk?'Troop ATK':'Troop DEF',ms.main,nx?.main],[third,ms.third,nx?.third]].map(([n,a,b])=>a||b?[n,pc(a),nx?pc(b):'',b>a]:null);
-    const short=ms.thirdExact?0:Math.round((nx.third-ms.third)*(atk?MODS().powerPer.atk:MODS().powerPer.def));
+    const short=ms.thirdExact||!nx?0:Math.round((nx.third-ms.third)*(atk?MODS().powerPer.atk:MODS().powerPer.def)/5);
     return `<div class="p-parts-stage"><div class="p-parts-col">${[0,2,4].map(slot).join('')}</div><div class="p-parts-tank">${tankArt()}</div><div class="p-parts-col">${[1,3,5].map(slot).join('')}</div></div>
       <article class="p-part-detail"><header><div class="p-mod-icon">${vic(p.icon)}</div><div><h3>${esc(p.name)}</h3><small>Lv.${lv} of ${s.max}</small></div><div class="p-gear-power"><small>Power</small><strong>${fmt(ms.power)}</strong></div>${stepper(e)}</header>
         ${s.barOpen?`<div class="p-milestones"><div class="p-ms-marks">${[25,50,75,100].map(m=>`<span class="${s.pct>=m?'on':''}" style="left:${m}%">${m}%</span>`).join('')}</div><div class="p-ms-bar"><i style="width:${s.pct}%"></i><b>${s.pct}%</b></div></div>
         <div class="p-part-exp"><span>EXP</span>${mode==='progress'?`<input type="number" inputmode="numeric" min="0" max="${s.need-1}" step="1" value="${s.exp}" data-level="${expKey}" data-side="current" aria-label="${esc(p.name)} EXP in this level">`:`<strong>${fmt(s.exp)}</strong>`}<span>/ ${fmt(s.need)}</span></div>`:lv>=s.max?'<p class="p-mod-desc">This module is at the top level.</p>':`<p class="p-mod-desc">The EXP bar opens at Lv.8. Until then, three modules of one level merge into one of the next level.</p>`}
         <div class="p-mod-cost">${toNext?`<div><small>To Lv.${lv+1}</small><strong>${fmt(toNext.exp)} EXP · ${fmt(toNext.parts)} Lv.1 module${toNext.parts===1?'':'s'}</strong></div>`:''}${lv<s.max?`<div><small>To Lv.${s.max}</small><strong>${fmt(toMax.exp)} EXP · ${fmt(toMax.parts)} Lv.1 modules</strong></div>`:''}${planned?`<div><small>Your plan: Lv.${current(key)} → ${target(key)}</small><strong>${esc(costText(planned))}</strong></div>`:''}</div>
         <div class="p-gear-row"><h5>Stats</h5>${nx?`<span>Now → Lv.${lv+1}</span>`:''}</div>${statTable(rows,!!nx)||'<small>No stats until Lv.1.</small>'}
-        ${short?`<p class="p-unconfirmed">${vic('lock')} The game also raises ${third} partway through the bar. We show the Lv.${lv} start value until we can confirm the steps, so power here may read up to ${fmt(short)} low.</p>`:''}
+        ${short?`<p class="p-unconfirmed">${vic('lock')} The ${third} step at this point in the bar isn't checked against the game yet (only Lv.8 up to the 50% mark is), so power here may be off by up to ${fmt(short)}.</p>`:''}
       </article>
-      <p class="p-note">Checked against the game: Tactical Radar Lv.8 at 66% shows 33.2% and 26.6%, the same as here. Power and the third stat match at the start of each level. Inside the bar the first two stats grow with the bar percent; the game also raises the third stat (1.9% HP and 316,200 power at that 66%), and we don't know those steps yet. A Lv.2 module is worth 3 Lv.1 modules and each level after that triples, so costs are counted in Lv.1 modules of the same slot. Matches the game: Lv.8 needs 21,870 EXP for Lv.9.</p>`;
+      <p class="p-note">Checked against the game on all six modules at Lv.8: power and all three stats match the popup exactly. Inside the bar the first two stats grow with the bar percent, and the third stat steps up at each 25% mark. A Lv.2 module is worth 3 Lv.1 modules and each level after that triples, so costs are counted in Lv.1 modules of the same slot. Matches the game: Lv.8 needs 21,870 EXP for Lv.9.</p>`;
   }
   function pluginsView(){
     const q=formation,chipOf=slot=>combatData.chips[value(`cfg:chip:${q}:${slot}`)-1],rowOf=(chip,slot)=>chip?.lv[Math.min(value(`plugin:${q}:${slot}`),chip.lv.length-1)]||[0,0];
@@ -1167,9 +1169,46 @@
     }
     return {kind:'squads',squads:m.squads,rows,flags:m.flags,bad,files:files.length};
   }
+  // Vehicle Upgrade screen, the Modify screen it opens on, and the Exterior Module popups.
+  function vehicleReadOptions(){
+    const special=modNodes().filter(isSpecial);
+    return {forms:FORMS,levels:combatData.vehicle.levels,maxLevel:data.vehicle_levels.maxLevel,ranks:extras.vehicle.upgrade.ranks.map(r=>r.name),
+      parts:PARTS.map(p=>({...p,...MODS().parts[p.id]})),mods:MODS(),pool:extras.vehicle.upgrade.parts.pool,moduleStats:Core.moduleStats,
+      nodes:special.map((n,i)=>({...n,...(combatData.vehicle.mods[i]||{}),name:n.name,node:n.node,max:n.maxLevel})).filter(n=>n.v),
+      phaseRewards:Core.phaseRewards,effectNames:combatData.effectNames};
+  }
+  async function readVehicleShots(files){
+    const o=vehicleReadOptions(),reads=[],bad=[],flags=[];
+    for(const [n,file] of files.entries()){
+      shotStatus(`Reading screenshot ${n+1} of ${files.length}…`);
+      let img;try{img=await fileImage(file);}catch(_){bad.push(n+1);continue;}
+      const im=Imp.vehicleImages(img),main=(await ocrLines(im.main,'6')).map(l=>l.t),kind=Imp.vehicleShotKind(main);
+      let r;
+      if(kind==='upgrade')r=Imp.readVehicleUpgrade(main,(await ocrLines(im.rank,'6')).map(l=>l.t),await ocrText(im.level,'7'),o);
+      else if(kind==='modify')r=Imp.readModify(main,Imp.modBar(img),o);
+      else if(kind==='module')r=Imp.readModule(main,o);
+      else{bad.push(n+1);continue;}
+      reads.push({...r,shot:n+1});flags.push(...r.flags.map(f=>({...f,shot:n+1})));
+    }
+    const m=Imp.mergeVehicleReads(reads,{...o,nodes:modNodes()});flags.push(...m.flags);
+    const set={...m.values},over=k=>k in set?set[k]:current(k);over.now=over;
+    const rows=[],changed=keys=>Object.fromEntries(keys.filter(k=>set[k]!==current(k)).map(k=>[k,set[k]]));
+    const lv=changed(['v:level']);if(Object.keys(lv).length)rows.push({key:'vehicle:level',set:lv,label:`Vehicle level ${current('v:level')} → ${lv['v:level']}`});
+    if(m.settings.vehicleRank!=null&&m.settings.vehicleRank!==setting('vehicleRank'))rows.push({key:'vehicle:rank',set:{},settings:{vehicleRank:m.settings.vehicleRank},label:`Modifier rank ${extras.vehicle.upgrade.ranks[setting('vehicleRank')]?.name} → ${extras.vehicle.upgrade.ranks[m.settings.vehicleRank].name}`});
+    const mk=changed(Object.keys(set).filter(k=>k.startsWith('m:')));
+    if(Object.keys(mk).length){const at=reads.find(r=>r.kind==='modify'&&r.node!=null),node=modNodes().find(x=>x.node===at?.node);rows.push({key:'vehicle:mods',set:mk,label:`Modifications: ${Object.keys(mk).length} to change${node?`, up to ${node.order}. ${node.name} at ${set['m:'+node.node]} of ${node.maxLevel}`:''}`});}
+    const modules=PARTS.map((p,i)=>{
+      const r=reads.find(x=>x.kind==='module'&&x.id===p.id&&x.level!=null),s=changed(['part:'+i,'cfg:partexp:'+i]);
+      const after=partStats(i,over).power,before=partStats(i).power;
+      if(Object.keys(s).length)rows.push({key:'vehicle:part:'+i,set:s,label:`${p.name}: Lv.${current('part:'+i)}, ${fmt(current('cfg:partexp:'+i))} EXP → Lv.${set['part:'+i]}, ${fmt(set['cfg:partexp:'+i])} EXP`});
+      return r?{name:p.name,game:r.power,after,before}:null;
+    }).filter(Boolean);
+    const now=vehicleParts(),then=vehicleParts(over);
+    return {kind:'vehicle',rows,flags,bad,files:files.length,power:m.power,modules,now,then,read:reads.length};
+  }
   async function runShotImport(files){
     shot={...shot,busy:true,result:null,error:''};drawer(shotView(),'shot-import');
-    try{shot.result=shot.kind==='plugins'?await readPluginShots(files,shot.formation):shot.kind==='squads'?await readSquadShots(files):shot.kind==='heroes'?await readHeroShots(files):shot.kind==='research'?await readResearchShots(files):await readBuildingShots(files);}
+    try{shot.result=shot.kind==='plugins'?await readPluginShots(files,shot.formation):shot.kind==='squads'?await readSquadShots(files):shot.kind==='vehicle'?await readVehicleShots(files):shot.kind==='heroes'?await readHeroShots(files):shot.kind==='research'?await readResearchShots(files):await readBuildingShots(files);}
     catch(_){shot.error='The screenshot reader could not start. Check your connection and try again: it downloads about 7 MB the first time.';}
     finally{shot.busy=false;if(ocr){ocr.terminate().catch(()=>{});ocr=null;}}
     if(root.querySelector(':scope>dialog.p-drawer[data-item="shot-import"]'))drawer(shotView(),'shot-import');
@@ -1234,11 +1273,23 @@
       case 'squad-tick':return `Screenshot ${fl.shot}: a ticked hero shows another squad's number, so check that screenshot.`;
       case 'squad-hero-differ':return `${hero(fl.hero)?.name||title(fl.hero)} shows in different squads on different screenshots, maybe because one is older, so those squads' heroes were left as they are.`;
       case 'slot':return `Two screenshots show a ${combatData.chipSlots[fl.slot+1]} for this formation, so neither was used.`;
+      case 'vehicle-level':return `Screenshot ${fl.shot}: the vehicle level didn't read, or its ATK and DEF don't fit the level shown, so the level was left as it is.`;
+      case 'vehicle-rank':return `Screenshot ${fl.shot}: the modifier rank under the badge didn't read clearly, so it was left as it is.`;
+      case 'modify-none':return `Screenshot ${fl.shot}: the phase bar, hero stat and rewards don't fit any modification together, so modifications were left as they are.`;
+      case 'modify-many':return `Screenshot ${fl.shot}: what shows fits more than one modification, so modifications were left as they are.`;
+      case 'modify-later':return `The Modify screenshot shows a finished modification, so it may not be the one you're working on now. Earlier ones were set; later ones were left as they are. Screenshot the one Modify opens on to set the rest.`;
+      case 'modify-differ':return `Two Modify screenshots show the same modification at different phases, maybe because one is older, so modifications were left as they are.`;
+      case 'vehicle-differ':return `Two Upgrade screenshots disagree on the ${fl.key==='rank'?'modifier rank':'vehicle level'}, so it was left as it is.`;
+      case 'vehicle-form':return `The Upgrade screen shows ${fl.form}, but the modifications read make it ${fl.made||'the starting form'}. Check the Modify screenshot.`;
+      case 'module-name':return `Screenshot ${fl.shot}: the module's name and its stats point to different modules, so it was left out.`;
+      case 'module-many':return `Screenshot ${fl.shot}: the module's power and stats fit more than one level, so it was left as it is.`;
+      case 'module-fit':return `Screenshot ${fl.shot}: the module's power and stats don't fit any level and EXP, so it was left as it is. A number may have misread; try it again.`;
+      case 'module-differ':return `Two screenshots show the same module differently, maybe because one is older, so it was left as it is.`;
       default:return '';
     }
   }
   function shotView(){
-    const s=shot,head=s.kind==='plugins'?'Plugins from screenshots':s.kind==='squads'?'Squads from screenshots':s.kind==='heroes'?'Heroes from screenshots':s.kind==='research'?'Research from screenshots':'Buildings from screenshots';
+    const s=shot,head=s.kind==='plugins'?'Plugins from screenshots':s.kind==='squads'?'Squads from screenshots':s.kind==='vehicle'?'Vehicle from screenshots':s.kind==='heroes'?'Heroes from screenshots':s.kind==='research'?'Research from screenshots':'Buildings from screenshots';
     if(s.busy)return `<h2>${head}</h2><p data-shot-status aria-live="polite">${esc(s.status||'Starting the reader…')}</p><p class="p-note">Everything is read on this device. The first time, the reader downloads about 7 MB.</p>`;
     if(s.error)return `<h2>${head}</h2><p class="p-note warn">${esc(s.error)}</p><button class="btn" data-action="shot-again">Try again</button>`;
     if(!s.result){
@@ -1250,13 +1301,15 @@
         <p class="p-note">A level is only taken when its row and its number fit the tree exactly. The tree's percent in the game is checked against the planner.</p>`;
       if(s.kind==='squads')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open a squad's Edit Troops screen. On the Heroes tab, screenshot the hero list.</li><li>Do the same for each squad. Ticked heroes are hard to read, so each squad is read from another squad's screenshot.</li><li>A squad's heroes aren't always listed together. If one has fewer than 5 showing, scroll the list down on another squad's screen and screenshot the rest too.</li><li>Switch to the Soldier tab and screenshot it for each squad. That sets troop type and tier.</li><li>Pick all of them here, in any order.</li></ol>${pick}
         <p class="p-note">Heroes are matched by portrait, and a squad's lineup is only taken when every hero in it matched clearly. Squad power in the game is checked against the planner.</p>`;
+      if(s.kind==='vehicle')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open the vehicle and screenshot the Upgrade screen.</li><li>Open Modify and screenshot the modification it opens on, the one you're working on now.</li><li>Open Exterior Module, tap each module and screenshot the popup that opens.</li><li>Pick all of them here, in any order.</li></ol>${pick}
+        <p class="p-note">A value is only taken when it fits the game exactly: the level by its ATK and DEF, a modification by its phase bar and rewards, a module by its power and stats. Plugins are read on the Tactical Plugin tab.</p>`;
       if(s.kind==='heroes')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open a hero and screenshot the hero screen.</li><li>Tap the hero's power and screenshot the popup that opens.</li><li>Do the same for any other heroes, then pick all the screenshots here, in any order.</li></ol>${pick}
         <p class="p-note">The popup's power lines are exact, so a value is only taken when one setting gives that line. Anything that fits more than one way is listed and left as it is.</p>`;
       return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open Building List.</li><li>On Shelter, screenshot the first page, scroll, and screenshot again until you reach the end. Each page should show part of the last one.</li><li>Do the same on Military.</li><li>Pick all of them here, in any order.</li></ol>${pick}
         <p class="p-note">Screenshots are read on this device and never uploaded. You'll see every change before anything is saved.</p>`;
     }
     const r=s.result,warn=r.flags.map(fl=>shotFlagText(fl,r)).filter(Boolean);
-    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':r.kind==='squads'?'an Edit Troops screen':r.kind==='heroes'?'a hero screen (no hero name read at the top)':r.kind==='research'?'Techs or a research tree':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
+    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':r.kind==='squads'?'an Edit Troops screen':r.kind==='vehicle'?'a vehicle Upgrade, Modify or Exterior Module screen':r.kind==='heroes'?'a hero screen (no hero name read at the top)':r.kind==='research'?'Techs or a research tree':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
     const list=warn.length?`<ul class="p-shot-flags">${warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:'';
     const changed=r.rows.filter(x=>x.set||x.to!==x.from||(x.key2&&x.to2!==x.from2));
     let body;
@@ -1279,6 +1332,13 @@
         return `<li>${row?`<input type="checkbox" data-shot-row="${esc(row.key)}" checked aria-label="Save Squad ${q.n}"> `:''}<strong>Squad ${q.n}</strong>${lineup?`: ${esc(lineup)}`:''}${troops?`. ${esc(troops)}`:''}.${check}${cap} <small>${row?`To change: ${changes}.`:'Already matches the planner.'}</small>${notes.length?`<ul class="p-shot-flags">${notes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</li>`;
       }).join('');
       body=`<p>Read ${r.squads.length} squad${r.squads.length===1?'':'s'} from ${r.files} screenshot${r.files>1?'s':''}.</p>${list}<ul class="p-shot-reads">${items}</ul>`;
+    }else if(r.kind==='vehicle'){
+      const match=(a,b)=>a===b?`<strong>${fmt(b)}, a match</strong>`:fmt(b);
+      const mods=r.modules.map(x=>`<li>${esc(x.name)}: power in the game ${fmt(x.game)}, planner ${match(x.game,x.after)}${x.after!==x.before?` after saving (${fmt(x.before)} now)`:''}.</li>`).join('');
+      const check=r.power!=null?`<p class="p-shot-power">Vehicle power in the game ${fmt(r.power)}, planner ${r.then.exact?'':'~'}${match(r.power,r.then.total)}${r.then.total!==r.now.total?` after saving (${fmt(r.now.total)} now)`:''}.${r.then.total!==r.power?` Plugins aren't on these screenshots and add ${fmt(r.then.plugins)} here, so check them on the Tactical Plugin tab.`:''}</p>`:'';
+      body=`<p>Read ${r.read} vehicle screen${r.read===1?'':'s'} from ${r.files} screenshot${r.files>1?'s':''}.</p>${list}
+        ${r.rows.length?`<ul class="p-shot-reads">${r.rows.map(x=>`<li><input type="checkbox" data-shot-row="${esc(x.key)}" checked aria-label="Save ${esc(x.label)}"> ${esc(x.label)}</li>`).join('')}</ul>`:'<p>Everything read already matches the planner.</p>'}
+        ${mods?`<ul class="p-shot-reads">${mods}</ul>`:''}${check}`;
     }else if(r.kind==='heroes'){
       const items=r.heroes.map(h=>{
         const name=hero(h.id)?.name||title(h.id),row=r.rows.find(x=>x.hero===h),notes=h.flags.map(f=>heroFlagText(f,name)).filter(Boolean);
@@ -1314,8 +1374,8 @@
     if(r.kind==='squads'){
       const field=store.squads.field;
       for(const x of rows){const q=field[Number(x.key.split(':')[1])-1];if(x.set.slots){for(const o of field)if(o!==q)o.slots=o.slots.map(id=>x.set.slots.includes(id)?null:id);q.slots=x.set.slots.slice();}if(x.set.type)q.type=x.set.type;if(x.set.tier)q.tier=x.set.tier;}
-    }else for(const x of rows){if(x.set){Object.assign(store.current,x.set);continue;}store.current[x.key]=x.to;if(x.key2)store.current[x.key2]=x.to2;}
-    if(save())message=r.kind==='squads'?`Saved ${rows.length} squad${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='research'?`Saved ${rows.length} research tree${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='heroes'?`Saved ${rows.length} hero${rows.length>1?'es':''} from your screenshots. Undo puts back what you had.`:r.kind==='plugins'?`Saved ${rows.length} plugin${rows.length>1?'s':''} for Formation ${ROMAN[r.formation]} from your screenshots. Undo puts back what you had.`:`Saved ${rows.length} building level${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`;
+    }else for(const x of rows){if(x.set){Object.assign(store.current,x.set);if(x.settings)Object.assign(store.settings,x.settings);continue;}store.current[x.key]=x.to;if(x.key2)store.current[x.key2]=x.to2;}
+    if(save())message=r.kind==='vehicle'?`Saved ${rows.length} vehicle change${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='squads'?`Saved ${rows.length} squad${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='research'?`Saved ${rows.length} research tree${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='heroes'?`Saved ${rows.length} hero${rows.length>1?'es':''} from your screenshots. Undo puts back what you had.`:r.kind==='plugins'?`Saved ${rows.length} plugin${rows.length>1?'s':''} for Formation ${ROMAN[r.formation]} from your screenshots. Undo puts back what you had.`:`Saved ${rows.length} building level${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`;
     shot=null;closeDrawer();render();
   }
   function closeDrawer() {root.querySelector('.p-drawer')?.close();}
@@ -1702,7 +1762,7 @@
     if (action === 'profile-hq') { const me = people && store.player && people.find(p => p.uid === store.player.uid), e = byKey.get('b:headquarters'); if (me && me.hq && e) { checkpoint(); store.current['b:headquarters'] = Math.min(e.max, me.hq); save(); message = `HQ ${me.hq} saved from the ${readDay(me.at)} read.`; render(); } return; }
     if (action === 'hide-appstrip') { try { localStorage.setItem(STRIP_KEY, String(Date.now())); } catch (_) {} render(); return; }
     if (action === 'import') { root.querySelector('[data-import]').click(); return; }
-    if (action === 'shot-open') { shot={kind:['plugins','heroes','research','squads'].includes(b.dataset.kind)?b.dataset.kind:'buildings',formation:formation||0,result:null,busy:false,error:''}; drawer(shotView(),'shot-import'); return; }
+    if (action === 'shot-open') { shot={kind:['plugins','heroes','research','squads','vehicle'].includes(b.dataset.kind)?b.dataset.kind:'buildings',formation:formation||0,result:null,busy:false,error:''}; drawer(shotView(),'shot-import'); return; }
     if (action === 'shot-again') { if(shot){shot.result=null;shot.error='';drawer(shotView(),'shot-import');} return; }
     if (action === 'shot-apply') return applyShots();
     if (action === 'requirements') return includeRequirements();

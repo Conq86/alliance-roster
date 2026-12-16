@@ -284,8 +284,19 @@ test('exterior module stats and power match the game and the Wild Hoggs table', 
   var s = C.moduleStats(mods, 'def', 8, 66);
   assert.strictEqual(s.slot, 33.2);
   assert.strictEqual(s.main, 26.6);
-  assert.strictEqual(s.thirdExact, false);
-  assert.strictEqual(33.2 * 3000 + 26.6 * 6000 + 1.9 * 30000, 316200);
+  assert.strictEqual(s.third, 1.9);
+  assert.strictEqual(s.power, 316200);
+  assert.strictEqual(s.thirdExact, true);
+  // Game, Dec 16: all six of Shawn's Lv.8 modules, power as each popup shows it.
+  [['def', 68, 33.6, 26.8, 1.9, 318600], ['def', 39, 27.8, 23.9, 1.7, 277800], ['def', 44, 28.8, 24.4, 1.7, 283800],
+    ['atk', 51, 30.2, 25.1, 4.75, 298200], ['atk', 61, 32.2, 26.1, 4.75, 310200], ['atk', 12, 22.4, 21.2, 3.75, 239400]].forEach(function (g) {
+    var m = C.moduleStats(mods, g[0], 8, g[1]);
+    assert.deepStrictEqual([m.slot, m.main, m.third, m.power, m.thirdExact], [g[2], g[3], g[4], g[5], true]);
+  });
+  // Past the 50% mark, or off Lv.8, the third-stat step is the same rule but not yet checked in the game.
+  assert.strictEqual(C.moduleStats(mods, 'def', 8, 80).third, 2.1);
+  assert.strictEqual(C.moduleStats(mods, 'def', 8, 80).thirdExact, false);
+  assert.strictEqual(C.moduleStats(mods, 'atk', 9, 30).thirdExact, false);
   // Bar does nothing below Lv.8 or at the top level.
   assert.strictEqual(C.moduleStats(mods, 'def', 7, 50).slot, 15);
   assert.strictEqual(C.moduleStats(mods, 'def', 15, 50).power, 1950000);

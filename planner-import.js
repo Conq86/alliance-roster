@@ -1246,7 +1246,178 @@
     return {squads: Object.values(out).sort((a, b) => a.n - b.n), flags: [...new Map(flags.map(f => [JSON.stringify(f), f])).values()]};
   }
 
-  return {squadTab, squadBadges, squadTiles, badgeDigit, squadFace, faceBottom, iconGray, faceScore, matchFace, isTicked, badgeImages, squadHeaderImages, squadDigit, squadPower, squadTroops, lightCards, cardImage, cardNumberImage, capacityLines, troopRow, troopCount, mergeSquadReads,
+  // A grey copy of part of a screenshot, light text made dark (the vehicle screens are light on dark).
+  function invertImage(img, x0, y0, w, h, scale = 2) {
+    x0 = Math.round(x0); y0 = Math.round(y0); w = Math.round(w); h = Math.round(h);
+    const W = w * scale, H = h * scale, out = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const sx = x0 + Math.floor(x / scale), sy = y0 + Math.floor(y / scale), o = (y * W + x) * 4;
+      let v = 255;
+      if (sx >= 0 && sy >= 0 && sx < img.width && sy < img.height) { const i = (sy * img.width + sx) * 4; v = 255 - (img.data[i] + img.data[i + 1] + img.data[i + 2]) / 3; }
+      out[o] = out[o + 1] = out[o + 2] = v; out[o + 3] = 255;
+    }
+    return {width: W, height: H, data: out};
+  }
+  // The parts of a vehicle screen that are read: the panel in the lower middle (every screen), the modifier
+  // rank under the badge top left, and the level badge (Upgrade screen).
+  function vehicleImages(img) {
+    const W = img.width, H = img.height;
+    return {main: invertImage(img, 0, H * 0.56, W, H * 0.30), rank: invertImage(img, 0, H * 0.17, W * 0.3, H * 0.11),
+      level: inkImage(img, W * 0.02, H * 0.785, W * 0.22, H * 0.04, (r, g, b) => Math.min(r, g, b) > 200, 2)};
+  }
+
+  /* ---- Vehicle: the Upgrade screen, the Modify screen and the Exterior Module popups ----
+     Each reader takes the text lines OCR found on its screen (planner.js does the OCR) and returns only what
+     it can pin down; everything else is a flag. */
+  const digitsOf = t => String(t || '').replace(/[^\d]/g, '');
+  const bigNumber = t => { const m = String(t || '').match(/\d{1,3}(?:[,.]\d{3})+/g); return m ? +digitsOf(m[m.length - 1]) : null; };
+  function vehicleShotKind(texts) {
+    const t = texts.join('\n');
+    if (/EXP\s*[\d,.]+\s*\/\s*[\d,.]+/i.test(t)) return 'module';
+    if (/Phase\s*\d+\s*:/i.test(t)) return 'modify';
+    if (/\d{3,6}\D{1,6}\d{3,6}/.test(t) && bigNumber(t)) return 'upgrade';
+    return null;
+  }
+  /* Upgrade screen: the form's name, vehicle power, the ATK and DEF now and next (they belong to one level
+     only, so they check the level badge), and the modifier rank under the badge top left. */
+  function readVehicleUpgrade(main, rank, levelText, o) {
+    const flags = [], out = {kind: 'upgrade', level: null, power: null, form: null, rank: null, flags};
+    for (const l of main) { const f = matchName(l, o.forms.map(n => ({id: n, name: n}))); if (f) { out.form = f.id; break; } }
+    out.power = bigNumber(main.find(l => /\d{1,3}(?:[,.]\d{3}){2,}/.test(l)));
+    // A grouped number like 11,731,047 is the power, never a now -> next pair.
+    const pairs = main.map(l => String(l).replace(/\d{1,3}(?:[,.]\d{3})+/g, ' ').match(/(\d{3,6})\D{1,6}(\d{3,6})/)).filter(Boolean).map(m => [+m[1], +m[2]]);
+    const lv = (String(levelText || '').match(/Lv\.?\s*(\d{1,3})/i) || [])[1];
+    const fits = n => pairs.length >= 2 && o.levels[n] && o.levels[n + 1] && o.levels[n][0] === pairs[0][0] && o.levels[n][1] === pairs[1][0] && o.levels[n + 1][0] === pairs[0][1] && o.levels[n + 1][1] === pairs[1][1];
+    if (lv && +lv <= o.maxLevel) {
+      out.level = +lv;
+      if (pairs.length >= 2 && !fits(+lv)) { flags.push({type: 'vehicle-level'}); out.level = null; }
+    } else if (pairs.length >= 2) {
+      const all = Object.keys(o.levels).map(Number).filter(fits);
+      if (all.length === 1) out.level = all[0]; else flags.push({type: 'vehicle-level'});
+    } else flags.push({type: 'vehicle-level'});
+    // The rank sits under a percentage and the badge, which OCR also returns; only the word lines are its name.
+    // "Master Modifier" is the tail of "Grandmaster Modifier", so a name read in full wins outright.
+    const rt = rank.filter(l => /^[A-Za-z][A-Za-z ]+$/.test(String(l).trim())).join(' '), rk = norm(rt).replace(/ /g, '');
+    const exact = o.ranks.findIndex(n => norm(n).replace(/ /g, '') === rk);
+    const r = exact >= 0 ? {id: String(exact)} : matchName(rt, o.ranks.map((n, i) => ({id: String(i), name: n})));
+    if (r) out.rank = +r.id; else flags.push({type: 'vehicle-rank'});
+    return out;
+  }
+  /* The Modify screen's progress bar: one segment per phase, orange when done and grey when not. */
+  function modBar(img) {
+    const W = img.width, H = img.height, px = (x, y) => { const i = (y * W + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+    const kind = ([r, g, b]) => r > 200 && g > 100 && g < 190 && b < 90 ? 'o' : Math.max(r, g, b) - Math.min(r, g, b) < 25 && r > 90 ? 'g' : '.';
+    for (let y = Math.round(H * 0.6); y < Math.round(H * 0.85); y += 2) {
+      const runs = [];
+      let x = 0;
+      while (x < W) {
+        const k = kind(px(x, y)); let e = x;
+        while (e < W && kind(px(e, y)) === k) e++;
+        if (k !== '.' && e - x >= W * 0.04) runs.push({k, x0: x, x1: e});
+        x = e;
+      }
+      if (runs.length < 3) continue;
+      const w = runs.map(r => r.x1 - r.x0).sort((a, b) => a - b), mid = w[w.length >> 1];
+      if (runs.some(r => Math.abs(r.x1 - r.x0 - mid) > mid * 0.15) || runs.some((r, i) => i && r.x0 - runs[i - 1].x1 > W * 0.012)) continue;
+      const k = runs.map(r => r.k).join('');
+      if (!/^o*g*$/.test(k) || (runs[runs.length - 1].x1 - runs[0].x0) < W * 0.6) continue;
+      return {filled: k.split('o').length - 1, total: runs.length};
+    }
+    return null;
+  }
+  /* Modify screen. The node is found from what the screen shows: its phase count (bar segments), the hero
+     ATK or DEF now and next (which also gives the phases done), and the troop bonuses listed by phase.
+     When several nodes fit, the title, the form named in [brackets] or the vehicle form from the Upgrade
+     screen decides; otherwise it's flagged. Nodes unlock one after another, so every earlier node is done. */
+  function readModify(lines, bar, o) {
+    const flags = [], out = {kind: 'modify', node: null, done: null, flags};
+    const text = lines.join('\n'), title = lines.find(l => /[A-Za-z]{3}/.test(l)) || '';
+    const hero = text.match(/\b(ATK|DEF)\b\D{0,6}?(\d+)\D{1,6}(\d+)/i);
+    const phases = [...text.matchAll(/Phase\s*(\d+)\s*:\s*([A-Za-z' ]+?)\s*(\d+(?:\.\d+)?)\s*%/gi)].map(m => ({phase: +m[1], name: m[2].trim().toLowerCase(), gain: +m[3]}));
+    const brackets = [...text.matchAll(/\[([^\]]+)\]/g)].map(m => m[1].trim());
+    const effId = name => Object.keys(o.effectNames).find(id => o.effectNames[id][0].toLowerCase() === name);
+    let fits = o.nodes.map(n => {
+      if (bar && n.max !== bar.total) return null;
+      let done = bar ? bar.filled : null;
+      if (hero) {
+        const i = hero[1].toUpperCase() === 'ATK' ? 0 : 1, a = +hero[2], b = +hero[3];
+        const ds = []; for (let d = 0; d < n.max; d++) if ((d ? n.v[d - 1][i] : 0) === a && n.v[d][i] === b) ds.push(d);
+        if (done == null) { if (ds.length !== 1) return null; done = ds[0]; } else if (!ds.includes(done)) return null;
+      }
+      if (done == null) return null;
+      const rewards = o.phaseRewards(n.st, done);
+      for (const p of phases) if (!rewards.some(r => r.phase === p.phase && Math.abs(r.gain - p.gain) < 1e-6 && r.id === effId(p.name))) return null;
+      return {n, done};
+    }).filter(Boolean);
+    if (!hero && !phases.length) fits = [];
+    const pick = test => { const f = fits.filter(test); if (f.length === 1) fits = f; };
+    if (fits.length > 1) pick(f => matchName(title, [{id: 'x', name: f.n.name}]));
+    if (fits.length > 1 && brackets.length) pick(f => f.n.name === brackets[brackets.length - 1]);
+    if (fits.length > 1 && o.after != null) pick(f => f.n.order > o.after.from && f.n.order <= o.after.to);
+    if (fits.length === 1) { out.node = fits[0].n.node; out.done = fits[0].done; }
+    else flags.push({type: fits.length ? 'modify-many' : 'modify-none'});
+    return out;
+  }
+  /* Exterior Module popup: the module's name and power, its three stats, Lv and the EXP bar. The slot stat
+     (ATK or DEF, in the field or in siege attacks or defense) names the module on its own as well. The level
+     and EXP are taken only when the model gives exactly the power and stats shown. */
+  const slotPlace = t => /field/i.test(t) ? 'field' : /siege\s*att/i.test(t) ? 'attack' : /siege\s*def/i.test(t) ? 'defense' : null;
+  function readModule(lines, o) {
+    const flags = [], out = {kind: 'module', id: null, level: null, exp: null, power: null, flags};
+    const titleLine = lines.find(l => /\d{1,3}(?:[,.]\d{3})+\s*$/.test(l) && /[A-Za-z]{3}/.test(l) && !/EXP/i.test(l));
+    out.power = titleLine ? bigNumber(titleLine) : null;
+    const byName = titleLine ? matchName(titleLine.replace(/[\d,.]+\s*$/, '').replace(/^[^A-Za-z]*\W\s*/, ''), o.parts) : null;
+    const stats = lines.map(l => String(l).match(/^(.*?(?:Troop|ATK|DEF|HP|DMG).*?)\s(\d+(?:\.\d+)?)\s*%\s*$/i)).filter(Boolean).map(m => ({label: m[1], value: +m[2]}));
+    const slot = stats.find(st => slotPlace(st.label));
+    const bySlot = slot ? o.parts.find(p => p.kind === (/ATK/i.test(slot.label) ? 'atk' : 'def') && slotPlace(p.slot) === slotPlace(slot.label)) : null;
+    if (byName && bySlot && byName.id !== bySlot.id) flags.push({type: 'module-name'});
+    else out.id = (bySlot || byName || {}).id || null;
+    if (!out.id) { flags.push({type: 'module-name'}); return out; }
+    const kind = o.parts.find(p => p.id === out.id).kind;
+    const e = lines.join(' ').match(/EXP\s*([\d,.]+)\s*\/\s*([\d,.]+)/i), have = e ? +digitsOf(e[1]) : null, need = e ? +digitsOf(e[2]) : null;
+    const vals = stats.map(st => st.value), fits = [];
+    for (let lv = 1; lv <= o.mods.levels.length; lv++) {
+      if (need != null && o.pool[lv - 1] !== need) continue;
+      const pct = need ? Math.floor(have / need * 100) : 0, m = o.moduleStats(o.mods, kind, lv, pct);
+      if (out.power != null && m.power !== out.power) continue;
+      if (vals.length === 3 && (vals[0] !== m.slot || vals[1] !== m.main || vals[2] !== m.third)) continue;
+      if (out.power == null && vals.length < 3) continue;
+      fits.push(lv);
+    }
+    if (fits.length === 1) { out.level = fits[0]; out.exp = need ? have : 0; }
+    else flags.push({type: fits.length ? 'module-many' : 'module-fit'});
+    return out;
+  }
+  /* Joins the vehicle reads into planner values. o.nodes is every Modify node in game order. */
+  function mergeVehicleReads(reads, o) {
+    const values = {}, flags = [], settings = {}, seen = {};
+    const put = (k, v, type) => { if (k in seen && seen[k] !== v) { flags.push({type, key: k}); delete values[k]; seen[k] = NaN; return; } if (Number.isNaN(seen[k])) return; seen[k] = v; values[k] = v; };
+    const ups = reads.filter(r => r.kind === 'upgrade'), mods = reads.filter(r => r.kind === 'modify' && r.node != null);
+    for (const r of ups) { if (r.level != null) put('v:level', r.level, 'vehicle-differ'); if (r.rank != null) { if ('vehicleRank' in settings && settings.vehicleRank !== r.rank) flags.push({type: 'vehicle-differ', key: 'rank'}); settings.vehicleRank = r.rank; } }
+    if (mods.length) {
+      const cur = mods.reduce((a, r) => { const n = o.nodes.find(x => x.node === r.node); return !a || n.order > a.n.order || (n.order === a.n.order && r.done > a.done) ? {n, done: r.done} : a; }, null);
+      if (mods.some(r => r.node === cur.n.node && r.done !== cur.done)) flags.push({type: 'modify-differ'});
+      // The game opens Modify on the node being worked on. A full node may be an earlier one the player
+      // tapped back to, so the nodes after it are left as they are and flagged, not set to 0.
+      const full = cur.done >= cur.n.maxLevel && o.nodes.some(n => n.order > cur.n.order);
+      if (full) flags.push({type: 'modify-later', node: cur.n.node});
+      for (const n of o.nodes) if (!full || n.order <= cur.n.order) values['m:' + n.node] = n.order < cur.n.order ? n.maxLevel : n.order === cur.n.order ? cur.done : 0;
+      const form = ups.find(r => r.form)?.form;
+      if (form) {
+        let made = '';
+        for (const n of o.nodes) if (o.forms.includes(n.name) && values['m:' + n.node] >= n.maxLevel) made = n.name;
+        if (made !== form) flags.push({type: 'vehicle-form', form, made});
+      }
+    }
+    for (const r of reads.filter(x => x.kind === 'module' && x.level != null)) {
+      const i = o.parts.findIndex(p => p.id === r.id);
+      put('part:' + i, r.level, 'module-differ'); put('cfg:partexp:' + i, r.exp, 'module-differ');
+    }
+    const power = ups.map(r => r.power).filter(x => x != null);
+    return {values, settings, flags, power: power.length ? Math.max(...power) : null, modules: reads.filter(x => x.kind === 'module' && x.id).map(r => ({id: r.id, power: r.power, level: r.level}))};
+  }
+
+  return {invertImage, vehicleImages, vehicleShotKind, readVehicleUpgrade, modBar, readModify, readModule, mergeVehicleReads, squadTab, squadBadges, squadTiles, badgeDigit, squadFace, faceBottom, iconGray, faceScore, matchFace, isTicked, badgeImages, squadHeaderImages, squadDigit, squadPower, squadTroops, lightCards, cardImage, cardNumberImage, capacityLines, troopRow, troopCount, mergeSquadReads,
     inkImage, labelGlyphs, confirmLabel, colorWords, RESEARCH_INK, strictInk, wordImage, researchLabel, treeTitleImage, placeTreeShot, overviewNameImages, treeNameCost, assignTrees, gearPlusImage, plusDigit, mergeHeroReads, heroNameImage, heroPowerLines, heroGear, gearHexes, readHeroShot, solveHero, whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
     buildingNames, matchName, findGrid, slotTiles, grayOf, slotDiff, alignShots, joinShots, assign, orderFlags, pluginParts, matchPlugin, pluginLevels, readPlugin, assignPlugins, isStarUp, skillSlots, powerReads, statValue, readStarUp, GW, GH};
 });
