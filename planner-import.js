@@ -1266,6 +1266,179 @@
       level: inkImage(img, W * 0.02, H * 0.785, W * 0.22, H * 0.04, (r, g, b) => Math.min(r, g, b) > 200, 2)};
   }
 
+  /* ---- Refugees: the Refugee List and a refugee's own popup ----
+     Cards sit in four columns on the list's light grey panel. A card's grade shows in the colour of the strip
+     under its name, a blue house badge top right means the refugee works in a building, and its stars sit in
+     a row above the name: gold, grey, or a half-gold star while pieces are part way to the next one. */
+  const REF_GRADE = {S: (r, g, b) => r > 235 && g > 185 && g < 228 && b < 175, A: (r, g, b) => b > 238 && r > 200 && g < 200,
+    B: (r, g, b) => b > 238 && g > 205 && r < 210, C: (r, g, b) => g > 228 && r < 205 && b < 215};
+  function refugeeCards(img) {
+    const W = img.width, H = img.height, px = (x, y) => { const i = (y * W + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+    const panel = ([r, g, b]) => Math.abs(r - 219) < 9 && Math.abs(g - 216) < 9 && Math.abs(b - 209) < 11;
+    const cw = Math.round(0.214 * W), out = [];
+    for (const [col, f] of [0.043, 0.275, 0.507, 0.74].entries()) {
+      const x = Math.round((f + 0.02) * W);
+      let top = -1, run = 0;
+      for (let y = Math.round(0.07 * H); y < H * 0.85; y++) {
+        const bg = panel(px(x, y));
+        if (top < 0) { if (!bg) { top = y; run = 0; } continue; }
+        if (!bg) { run = 0; continue; }
+        if (++run > 6) {
+          const bot = y - run;
+          // A card cut off by the top or bottom of the list is left for the screenshot that shows it whole.
+          if (bot - top > 1.4 * cw && bot - top < 1.6 * cw) out.push({col, x0: Math.round(f * W), y0: top, y1: bot, w: cw});
+          top = -1;
+        }
+      }
+    }
+    return out.sort((a, b) => a.y0 - b.y0 > 20 ? 1 : b.y0 - a.y0 > 20 ? -1 : a.col - b.col);
+  }
+  function refugeeCard(img, c) {
+    const W = img.width, px = (x, y) => { const i = (Math.round(y) * W + Math.round(x)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+    const box = (x0, y0, x1, y1, test) => { let n = 0; for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) if (test(...px(x, y))) n++; return n; };
+    // The strip is read at both ends, since a "Text Rating" stamp can cover one of them.
+    let grade = null;
+    for (const [a, b] of [[0.02, 0.12], [0.86, 0.96]]) {
+      const votes = Object.entries(REF_GRADE).map(([g, t]) => [g, box(c.x0 + a * c.w, c.y0 + 1.33 * c.w, c.x0 + b * c.w, c.y0 + 1.45 * c.w, t)]).sort((x, y) => y[1] - x[1]);
+      if (votes[0][1] > 20 && votes[0][1] > 3 * votes[1][1]) { if (grade && grade !== votes[0][0]) { grade = null; break; } grade = votes[0][0]; }
+    }
+    // The badge's ring is a dark navy that no card frame uses (a blue card's frame is lighter).
+    // On the samples a badge gives 89 to 106 such points and a card without one 27 at most.
+    const badge = box(c.x0 + 0.78 * c.w, c.y0, c.x0 + c.w, c.y0 + 0.2 * c.w, (r, g, b) => r < 80 && b > 90 && b < 140 && b - r > 40) > 60;
+    // Star gold is brighter than the orange card behind it; grey stars are near neutral.
+    const gold = (r, g, b) => r > 225 && g > 140 && (b < 46 || (g > 195 && b < 110)), grey = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) < 25 && r > 105 && r < 175;
+    let marks = '';
+    for (let i = 0; i < 5; i++) {
+      // A star part way filled is grey with a little gold (on Eric's card, only its top point), so any gold in a
+      // grey star counts as part way.
+      const cx = c.x0 + (0.168 + 0.177 * i) * c.w, r = 0.08 * c.w, y0 = c.y0 + 0.88 * c.w, y1 = c.y0 + 1.03 * c.w;
+      const a = box(cx - r, y0, cx + r, y1, gold), b = box(cx - r, y0, cx + r, y1, grey), f = a / Math.max(1, a + b);
+      marks += a + b < 12 ? '?' : f > 0.6 ? 'g' : a <= 1 ? 'o' : a >= 3 && f < 0.5 ? 'h' : '?';
+    }
+    // Gold fills from the left: whole stars, then at most one half star, then grey.
+    const m = marks.match(/^(g*)(h?)(o*)$/);
+    const stars = m ? {full: m[1].length, half: !!m[2]} : null;
+    return {grade, badge, stars, marks};
+  }
+  // True when the list's first row sits at the top of the panel and empty panel follows its last row, so
+  // nothing is scrolled out of sight.
+  function refugeeListWhole(img, cards) {
+    if (!cards.length) return false;
+    const top = Math.min(...cards.map(c => c.y0)), bottom = Math.max(...cards.map(c => c.y1)), W = img.width;
+    if (top > 0.115 * img.height) return false;
+    // A card cut off by the bottom of the list means more below.
+    for (const f of [0.063, 0.295, 0.527, 0.76]) for (let y = Math.round(bottom + 0.03 * W); y < 0.79 * img.height; y += 3) {
+      const i = (y * W + Math.round(f * W)) * 4;
+      if (Math.abs(img.data[i] - 219) > 10 || Math.abs(img.data[i + 1] - 216) > 10 || Math.abs(img.data[i + 2] - 209) > 12) return false;
+    }
+    return true;
+  }
+  // The Refugee List's light grey panel shows at its left edge; a popup darkens it.
+  function isRefugeeList(img) {
+    const i = (Math.round(img.height * 0.5) * img.width + Math.round(img.width * 0.015)) * 4;
+    return Math.abs(img.data[i] - 219) < 10 && Math.abs(img.data[i + 1] - 216) < 10 && Math.abs(img.data[i + 2] - 209) < 12;
+  }
+  // The name (white, outlined) and job (dark, on the grade strip) of a card.
+  function refugeeCardImages(img, c) {
+    return {name: inkImage(img, c.x0 + 0.02 * c.w, c.y0 + 1.09 * c.w, 0.96 * c.w, 0.18 * c.w, (r, g, b) => Math.min(r, g, b) > 215, 3),
+      job: inkImage(img, c.x0 + 0.02 * c.w, c.y0 + 1.31 * c.w, 0.96 * c.w, 0.15 * c.w, (r, g, b) => r + g + b < 420, 3)};
+  }
+  // A card's job. The "Text Rating" stamp can cover the end of one, so a first word that reads cleanly and
+  // starts exactly one job's name is enough. jobs: [{id, name}].
+  function refugeeJob(text, jobs) {
+    const hit = matchName(String(text || '').trim(), jobs);
+    if (hit) return hit.id;
+    const first = norm(text).split(' ')[0];
+    if (first.length < 5) return null;
+    const starts = jobs.filter(j => norm(j.name).split(' ')[0] === first);
+    return starts.length === 1 ? starts[0].id : null;
+  }
+  /* A refugee's popup (tap a card): name, job, the building and its level, and the bonus now -> next, which
+     belongs to one star and piece step only. The header's colour is the grade. */
+  function refugeePopupImages(img) {
+    const u = img.width / 1054, at = (x, y, w, h, ink) => inkImage(img, x * u, y * u, w * u, h * u, ink, 2);
+    return {name: at(70, 1120, 260, 70, (r, g, b) => r > 215 && g > 140 && b < 150), job: at(70, 1185, 200, 40, (r, g, b) => Math.min(r, g, b) > 200),
+      stat: at(680, 1262, 320, 52, (r, g, b) => Math.min(r, g, b) > 238), label: invertImage(img, 90 * u, 1258 * u, 500 * u, 56 * u),
+      building: at(760, 1005, 240, 100, (r, g, b) => Math.min(r, g, b) > 200)};
+  }
+  function refugeePopupGrade(img) {
+    const u = img.width / 1054, i = (Math.round(1200 * u) * img.width + Math.round(75 * u)) * 4, [r, g, b] = [img.data[i], img.data[i + 1], img.data[i + 2]];
+    return r > 150 && r > g + 60 && g > b + 30 ? 'S' : b > g + 40 && r > g + 20 ? 'A' : b > r + 40 && b > g ? 'B' : g > r + 30 && g > b ? 'C' : null;
+  }
+  const refNum = t => { const m = String(t || '').replace(/,/g, '').match(/[\d.]+/); return m ? +m[0] : null; };
+  /* roles: extras.refugees.roles keyed by building id. Returns the job's building and the exact step. */
+  function readRefugeePopup(t, roles) {
+    const flags = [], out = {kind: 'popup', name: null, job: null, building: null, grade: t.grade || null, code: null, flags};
+    out.name = (String(t.name || '').match(/[A-Za-z][A-Za-z'-]+/) || [])[0] || null;
+    const jobs = Object.entries(roles).map(([id, r]) => ({id, name: r.job}));
+    const id = refugeeJob(t.job, jobs);
+    if (!id) { flags.push({type: 'ref-job'}); return out; }
+    const job = {id}; out.building = id; out.job = roles[id].job;
+    const lv = String(t.building || '').match(/Lv\.?\s*(\d{1,2})/i); if (lv) out.level = +lv[1];
+    const nums = String(t.stat || '').replace(/,/g, '').match(/\d+(?:\.\d+)?/g) || [], now = nums.length ? +nums[0] : null, next = nums.length > 1 ? +nums[1] : null;
+    const role = roles[job.id], start = {C: 1, B: 2, A: 3, S: 29}, fits = [];
+    for (const [g, tables] of Object.entries(role.grades)) {
+      if (out.grade && g !== out.grade) continue;
+      // Each bonus line has its own table; a line with one value doesn't move with stars, so says nothing.
+      for (const tb of tables) if (tb && tb.length > 1)
+        for (let s = 0; s < tb.length; s++) if (tb[s] === now && (next == null ? s === tb.length - 1 : tb[s + 1] === next) && !fits.includes(start[g] + s)) fits.push(start[g] + s);
+    }
+    if (fits.length === 1) out.code = fits[0]; else flags.push({type: fits.length ? 'ref-step-many' : 'ref-step'});
+    return out;
+  }
+  const refCode = (grade, stars) => ({C: 1, B: 2}[grade] || (grade === 'A' ? 3 : 29) + stars.full * 5);
+  /* Joins list cards and popups. Only refugees with a house badge work in a building. The list shows whole stars
+     and half stars, not pieces: a half star needs the refugee's popup for its exact step. A job is set only when
+     every one of its refugees is exact and the list is known to be whole: every slot in its buildings full, or
+     a list that starts and ends on one screenshot. o.copies[building] lists the planner keys of the copies built,
+     in order, and o.slotKey(copyKey, slot) names a slot. */
+  function mergeRefugeeReads(reads, roles, o) {
+    const flags = [], byJob = {}, jobOf = {};
+    for (const [id, r] of Object.entries(roles)) jobOf[norm(r.job).replace(/ /g, '')] = id;
+    const pops = reads.filter(r => r.kind === 'popup' && r.code != null);
+    for (const r of reads.filter(x => x.kind === 'list')) {
+      const here = {};
+      for (const c of r.cards) {
+        if (c.badge && !c.building) flags.push({type: 'ref-unread', shot: r.shot, name: c.name});
+        if (!c.badge || !c.building) continue;
+        const key = [c.building, c.name, c.grade].join('|');
+        (here[key] ||= []).push(c);
+      }
+      for (const [key, list] of Object.entries(here)) {
+        const b = list[0].building, j = byJob[b] ||= {seen: {}, ended: false, shots: []};
+        if (!j.shots.includes(r.shot)) j.shots.push(r.shot);
+        const prev = j.seen[key];
+        if (!prev || list.length > prev.length) j.seen[key] = list;
+      }
+      // A list that starts and ends on one screenshot shows every refugee of the jobs on it.
+      if (r.whole) for (const b of Object.keys(here).map(k => k.split('|')[0])) byJob[b].ended = true;
+    }
+    const values = {}, jobs = [];
+    for (const [b, j] of Object.entries(byJob)) {
+      const people = Object.values(j.seen).flat(), codes = [], unsure = [];
+      for (const c of people) {
+        const pop = pops.find(p => p.building === b && p.name && c.name && norm(p.name) === norm(c.name) && (!p.grade || p.grade === c.grade));
+        if (pop && (c.grade === 'S' || c.grade === 'A') && c.stars && Math.floor((pop.code - (c.grade === 'S' ? 29 : 3)) / 5) !== c.stars.full) { flags.push({type: 'ref-popup-differ', name: c.name}); unsure.push(c.name); continue; }
+        if (pop) codes.push(pop.code);
+        else if (c.grade === 'C' || c.grade === 'B') codes.push(refCode(c.grade));
+        else if (!c.stars) unsure.push(c.name);
+        else if (c.stars.half) { flags.push({type: 'ref-half', name: c.name, building: b}); unsure.push(c.name); }
+        else codes.push(refCode(c.grade, c.stars));
+      }
+      const keys = o.copies[b] || [], slots = 4 * keys.length, job = {building: b, job: roles[b].job, count: people.length, slots, codes, unsure, shots: j.shots};
+      jobs.push(job);
+      if (people.length > slots) { flags.push({type: 'ref-too-many', building: b, count: people.length, slots}); continue; }
+      if (unsure.length) continue;
+      job.whole = people.length === slots || j.ended;
+      // The game doesn't say which copy of a building a refugee works in, so the best go to the first copies.
+      codes.sort((a, b2) => b2 - a);
+      if (!job.whole) { flags.push({type: 'ref-part', building: b, count: people.length, slots}); continue; }
+      for (let i = 0; i < slots; i++) values[o.slotKey(keys[Math.floor(i / 4)], i % 4)] = codes[i] || 0;
+      job.set = true;
+    }
+    return {values, flags, jobs};
+  }
+
   /* ---- Vehicle: the Upgrade screen, the Modify screen and the Exterior Module popups ----
      Each reader takes the text lines OCR found on its screen (planner.js does the OCR) and returns only what
      it can pin down; everything else is a flag. */
@@ -1417,7 +1590,7 @@
     return {values, settings, flags, power: power.length ? Math.max(...power) : null, modules: reads.filter(x => x.kind === 'module' && x.id).map(r => ({id: r.id, power: r.power, level: r.level}))};
   }
 
-  return {invertImage, vehicleImages, vehicleShotKind, readVehicleUpgrade, modBar, readModify, readModule, mergeVehicleReads, squadTab, squadBadges, squadTiles, badgeDigit, squadFace, faceBottom, iconGray, faceScore, matchFace, isTicked, badgeImages, squadHeaderImages, squadDigit, squadPower, squadTroops, lightCards, cardImage, cardNumberImage, capacityLines, troopRow, troopCount, mergeSquadReads,
+  return {refugeeJob, refugeeListWhole, isRefugeeList, refugeeCards, refugeeCard, refugeeCardImages, refugeePopupImages, refugeePopupGrade, readRefugeePopup, mergeRefugeeReads, invertImage, vehicleImages, vehicleShotKind, readVehicleUpgrade, modBar, readModify, readModule, mergeVehicleReads, squadTab, squadBadges, squadTiles, badgeDigit, squadFace, faceBottom, iconGray, faceScore, matchFace, isTicked, badgeImages, squadHeaderImages, squadDigit, squadPower, squadTroops, lightCards, cardImage, cardNumberImage, capacityLines, troopRow, troopCount, mergeSquadReads,
     inkImage, labelGlyphs, confirmLabel, colorWords, RESEARCH_INK, strictInk, wordImage, researchLabel, treeTitleImage, placeTreeShot, overviewNameImages, treeNameCost, assignTrees, gearPlusImage, plusDigit, mergeHeroReads, heroNameImage, heroPowerLines, heroGear, gearHexes, readHeroShot, solveHero, whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
     buildingNames, matchName, findGrid, slotTiles, grayOf, slotDiff, alignShots, joinShots, assign, orderFlags, pluginParts, matchPlugin, pluginLevels, readPlugin, assignPlugins, isStarUp, skillSlots, powerReads, statValue, readStarUp, GW, GH};
 });

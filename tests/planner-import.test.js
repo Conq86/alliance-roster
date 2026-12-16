@@ -622,3 +622,73 @@ test('vehicle module popup: named by its slot stat, level and EXP only when the 
   const i = o.parts.findIndex(p => p.id === 'tactical-radar');
   assert.deepStrictEqual([merged.values['part:' + i], merged.values['cfg:partexp:' + i]], [8, have]);
 });
+
+/* ---- Refugees ---- */
+function refugeeList() {
+  const W = 1054, H = 2576, data = new Uint8ClampedArray(W * H * 4);
+  const fill = (x0, y0, w, h, [r, g, b]) => { for (let y = Math.round(y0); y < y0 + h; y++) for (let x = Math.round(x0); x < x0 + w; x++) { const i = (y * W + x) * 4; data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255; } };
+  fill(0, 0, W, H, [219, 216, 209]);
+  const cw = Math.round(0.214 * W), GOLD = [250, 200, 30], GREY = [140, 140, 140];
+  // stars: 'g' gold, 'o' grey, 'h' grey with a little gold
+  const card = (col, y0, strip, badge, stars) => {
+    const x0 = Math.round([0.043, 0.275, 0.507, 0.74][col] * W);
+    fill(x0, y0, cw, 1.5 * cw, [60, 60, 60]);
+    fill(x0, y0 + 1.33 * cw, cw, 0.12 * cw, strip);
+    if (badge) fill(x0 + 0.8 * cw, y0 + 0.02 * cw, 0.18 * cw, 0.16 * cw, [40, 40, 120]);
+    [...stars].forEach((s, i) => {
+      const cx = x0 + (0.168 + 0.177 * i) * cw, r = 0.07 * cw, y = y0 + 0.89 * cw, h = 0.13 * cw;
+      fill(cx - r, y, 2 * r, h, s === 'g' ? GOLD : GREY);
+      if (s === 'h') fill(cx - r, y, 2 * r, 0.03 * cw, GOLD);
+    });
+    return {x0, y0};
+  };
+  card(0, 260, [250, 205, 120], true, 'gggoo');
+  card(1, 260, [220, 150, 250], false, 'ooooo');
+  card(0, 260 + 1.6 * cw, [250, 205, 120], true, 'gghoo');
+  return {width: W, height: H, data};
+}
+
+test('refugee list: cards, grade strip, house badge and whole or half stars', () => {
+  const img = refugeeList(), cards = I.refugeeCards(img);
+  assert.strictEqual(I.isRefugeeList(img), true);
+  assert.deepStrictEqual(cards.map(c => c.col), [0, 1, 0]);
+  const read = cards.map(c => I.refugeeCard(img, c));
+  assert.deepStrictEqual(read.map(r => [r.grade, r.badge, r.stars]), [
+    ['S', true, {full: 3, half: false}], ['A', false, {full: 0, half: false}], ['S', true, {full: 2, half: true}]]);
+  assert.strictEqual(I.refugeeListWhole(img, cards), true);
+});
+
+test('refugee job: full name, or a clean first word that starts one job only', () => {
+  const jobs = Object.entries(extras.refugees.roles).map(([id, r]) => ({id, name: r.job}));
+  assert.strictEqual(I.refugeeJob('Stamina Trainer', jobs), 'training-ground');
+  assert.strictEqual(I.refugeeJob('Stamina WE ext R', jobs), 'training-ground');
+  assert.strictEqual(I.refugeeJob('Comm', jobs), null);
+});
+
+test('refugee popup: the bonus now -> next names one star and piece step', () => {
+  const roles = extras.refugees.roles, tb = roles['military-center'].grades.S[0];
+  const r = I.readRefugeePopup({name: 'Ada', job: 'Officer', stat: `${tb[15]} ${tb[16]}`, building: 'Lv.30 Military Center', grade: 'S'}, roles);
+  assert.deepStrictEqual([r.building, r.code, r.level, r.flags], ['military-center', 29 + 15, 30, []]);
+  // Diplomat's first line has one value; its second line carries the steps.
+  const d = roles['alliance-center'].grades.A[1];
+  assert.strictEqual(I.readRefugeePopup({name: 'Bo', job: 'Diplomat', stat: `${d[7]} ${d[8]}`, grade: 'A'}, roles).code, 3 + 7);
+  assert.deepStrictEqual(I.readRefugeePopup({name: 'Cy', job: 'Officer', stat: '1 2', grade: 'S'}, roles).flags.map(f => f.type), ['ref-step']);
+});
+
+test('refugee merge: whole jobs set best first, half stars and short lists are flagged, popups give the step', () => {
+  const roles = extras.refugees.roles, S = n => ({full: n, half: false});
+  const c = (building, name, grade, stars) => ({building, name, grade, badge: true, stars});
+  const reads = [
+    {kind: 'list', shot: 0, whole: false, cards: [
+      c('villa', 'A1', 'S', S(0)), c('villa', 'A2', 'A', S(1)), c('villa', 'A3', 'S', S(2)), c('villa', 'A4', 'B', null),
+      c('military-center', 'Ada', 'S', S(3)), c('military-center', 'Eve', 'S', {full: 2, half: true}),
+      c('residence', 'R1', 'S', S(0)), {name: 'Idle', grade: 'S', badge: false, stars: S(0)}]},
+    {kind: 'popup', building: 'military-center', name: 'Ada', grade: 'S', code: 44}];
+  const o = {copies: {villa: ['b:villa'], 'military-center': ['b:mc'], residence: ['b:res', 'b:res:2']}, slotKey: (k, i) => k + ':' + i};
+  const m = I.mergeRefugeeReads(reads, roles, o);
+  assert.deepStrictEqual(m.values, {'b:villa:0': 39, 'b:villa:1': 29, 'b:villa:2': 8, 'b:villa:3': 2});
+  assert.deepStrictEqual(m.flags.map(f => f.type).sort(), ['ref-half', 'ref-part']);
+  // Seen whole on one screenshot, a short list is the whole job.
+  const whole = I.mergeRefugeeReads([{...reads[0], whole: true}], roles, o);
+  assert.deepStrictEqual(Object.keys(whole.values).filter(k => k.startsWith('b:res')), ['b:res:0', 'b:res:1', 'b:res:2', 'b:res:3', 'b:res:2:0', 'b:res:2:1', 'b:res:2:2', 'b:res:2:3']);
+});

@@ -698,6 +698,7 @@
       <strong>${mode==='plan'?'Planned':'Current'} · ${refStat(role,refTotals(role,codes))}</strong>
       ${cost?`<span>Plan cost · ${cost} fragments</span>`:''}</div>
       <div class="p-ref-slots">${codes.map((c,i)=>refSlot(e,role,c,i,picking)).join('')}</div>
+      ${Imp&&mode==='progress'?`<div class="p-group-row p-shot-row"><button class="p-text-button p-shot-open" data-action="shot-open" data-kind="refugees">Read screenshots</button></div>`:''}
       <details class="p-note"><summary>How the bonuses are counted</summary>
       <p>These estimates use the full skill values in Last Z PC build 1.250.735, including partial pieces. The star description can show a smaller bonus. It is not added again.</p>
       ${e.raw.id==='military-center'?'<p>Officers raise the base unit cap. An orange Officer starts at +250 and reaches +1,250 at five stars. The five-star description shows +500.</p>':''}
@@ -1206,9 +1207,42 @@
     const now=vehicleParts(),then=vehicleParts(over);
     return {kind:'vehicle',rows,flags,bad,files:files.length,power:m.power,modules,now,then,read:reads.length};
   }
+  // Refugee List screens and a refugee's own popup. Only refugees with the house badge work in a building.
+  async function readRefugeeShots(files){
+    const roles=extras.refugees.roles,jobs=Object.entries(roles).map(([id,r])=>({id,name:r.job})),reads=[],bad=[];
+    for(const [n,file] of files.entries()){
+      shotStatus(`Reading screenshot ${n+1} of ${files.length}…`);
+      let img;try{img=await fileImage(file);}catch(_){bad.push(n+1);continue;}
+      if(Imp.isRefugeeList(img)){
+        const cards=Imp.refugeeCards(img),out=[];if(!cards.length){bad.push(n+1);continue;}
+        for(const [i,c] of cards.entries()){
+          const r=Imp.refugeeCard(img,c);
+          if(r.badge){shotStatus(`Reading screenshot ${n+1} of ${files.length}: refugee ${i+1} of ${cards.length}…`);const im=Imp.refugeeCardImages(img,c);r.name=((await ocrText(im.name,'7')).match(/[A-Za-z][A-Za-z'-]+/)||[])[0]||null;r.building=Imp.refugeeJob(await ocrText(im.job,'7'),jobs);}
+          out.push(r);
+        }
+        reads.push({kind:'list',shot:n+1,cards:out,whole:Imp.refugeeListWhole(img,cards)});
+      }else{
+        const im=Imp.refugeePopupImages(img);
+        const r=Imp.readRefugeePopup({name:await ocrText(im.name,'7'),job:await ocrText(im.job,'7'),stat:await ocrOnly(im.stat,'0123456789.+%,'),building:await ocrText(im.building,'6'),grade:Imp.refugeePopupGrade(img)},roles);
+        if(!r.building){bad.push(n+1);continue;}
+        reads.push({...r,shot:n+1});
+      }
+    }
+    const copies={};
+    for(const e of refBuildings()){if(current(e.key)>0)(copies[e.raw.id]||=[]).push(e.key);}
+    const m=Imp.mergeRefugeeReads(reads,roles,{copies,slotKey:refKey}),rows=[];
+    for(const j of m.jobs){
+      const keys=Object.keys(m.values).filter(k=>(copies[j.building]||[]).some(b=>k.startsWith(refKey(b,''))));
+      const set=Object.fromEntries(keys.filter(k=>m.values[k]!==current(k)).map(k=>[k,m.values[k]]));
+      const total=list=>refStat(roles[j.building],refTotals(roles[j.building],list));
+      Object.assign(j,{now:total((copies[j.building]||[]).flatMap(b=>crew(b,current))),then:j.set?total(keys.map(k=>m.values[k])):null,copiesN:(copies[j.building]||[]).length});
+      if(j.set&&Object.keys(set).length)rows.push({key:'ref:'+j.building,set,job:j});
+    }
+    return {kind:'refugees',jobs:m.jobs,rows,flags:m.flags.filter(f=>f.type!=='ref-part'&&f.type!=='ref-half'),bad,files:files.length,popups:reads.filter(r=>r.kind==='popup'),all:m.flags};
+  }
   async function runShotImport(files){
     shot={...shot,busy:true,result:null,error:''};drawer(shotView(),'shot-import');
-    try{shot.result=shot.kind==='plugins'?await readPluginShots(files,shot.formation):shot.kind==='squads'?await readSquadShots(files):shot.kind==='vehicle'?await readVehicleShots(files):shot.kind==='heroes'?await readHeroShots(files):shot.kind==='research'?await readResearchShots(files):await readBuildingShots(files);}
+    try{shot.result=shot.kind==='plugins'?await readPluginShots(files,shot.formation):shot.kind==='squads'?await readSquadShots(files):shot.kind==='vehicle'?await readVehicleShots(files):shot.kind==='refugees'?await readRefugeeShots(files):shot.kind==='heroes'?await readHeroShots(files):shot.kind==='research'?await readResearchShots(files):await readBuildingShots(files);}
     catch(_){shot.error='The screenshot reader could not start. Check your connection and try again: it downloads about 7 MB the first time.';}
     finally{shot.busy=false;if(ocr){ocr.terminate().catch(()=>{});ocr=null;}}
     if(root.querySelector(':scope>dialog.p-drawer[data-item="shot-import"]'))drawer(shotView(),'shot-import');
@@ -1273,6 +1307,11 @@
       case 'squad-tick':return `Screenshot ${fl.shot}: a ticked hero shows another squad's number, so check that screenshot.`;
       case 'squad-hero-differ':return `${hero(fl.hero)?.name||title(fl.hero)} shows in different squads on different screenshots, maybe because one is older, so those squads' heroes were left as they are.`;
       case 'slot':return `Two screenshots show a ${combatData.chipSlots[fl.slot+1]} for this formation, so neither was used.`;
+      case 'ref-unread':return `Screenshot ${fl.shot}: ${fl.name||'a working refugee'}'s job didn't read, so that refugee was left out.`;
+      case 'ref-too-many':return `Read ${fl.count} working ${title(fl.building)} refugees but the planner has room for ${fl.slots}. Check how many ${title(fl.building)} buildings you have under Buildings.`;
+      case 'ref-popup-differ':return `${fl.name}'s popup and list card show different stars, maybe because one is older, so that job was left as it is.`;
+      case 'ref-job':return `A refugee popup's job didn't read, so it was left out.`;
+      case 'ref-step':case 'ref-step-many':return `A refugee popup's bonus doesn't fit one star step, so it was left out. Try the screenshot again.`;
       case 'vehicle-level':return `Screenshot ${fl.shot}: the vehicle level didn't read, or its ATK and DEF don't fit the level shown, so the level was left as it is.`;
       case 'vehicle-rank':return `Screenshot ${fl.shot}: the modifier rank under the badge didn't read clearly, so it was left as it is.`;
       case 'modify-none':return `Screenshot ${fl.shot}: the phase bar, hero stat and rewards don't fit any modification together, so modifications were left as they are.`;
@@ -1289,7 +1328,7 @@
     }
   }
   function shotView(){
-    const s=shot,head=s.kind==='plugins'?'Plugins from screenshots':s.kind==='squads'?'Squads from screenshots':s.kind==='vehicle'?'Vehicle from screenshots':s.kind==='heroes'?'Heroes from screenshots':s.kind==='research'?'Research from screenshots':'Buildings from screenshots';
+    const s=shot,head=s.kind==='plugins'?'Plugins from screenshots':s.kind==='squads'?'Squads from screenshots':s.kind==='vehicle'?'Vehicle from screenshots':s.kind==='refugees'?'Refugees from screenshots':s.kind==='heroes'?'Heroes from screenshots':s.kind==='research'?'Research from screenshots':'Buildings from screenshots';
     if(s.busy)return `<h2>${head}</h2><p data-shot-status aria-live="polite">${esc(s.status||'Starting the reader…')}</p><p class="p-note">Everything is read on this device. The first time, the reader downloads about 7 MB.</p>`;
     if(s.error)return `<h2>${head}</h2><p class="p-note warn">${esc(s.error)}</p><button class="btn" data-action="shot-again">Try again</button>`;
     if(!s.result){
@@ -1301,6 +1340,8 @@
         <p class="p-note">A level is only taken when its row and its number fit the tree exactly. The tree's percent in the game is checked against the planner.</p>`;
       if(s.kind==='squads')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open a squad's Edit Troops screen. On the Heroes tab, screenshot the hero list.</li><li>Do the same for each squad. Ticked heroes are hard to read, so each squad is read from another squad's screenshot.</li><li>A squad's heroes aren't always listed together. If one has fewer than 5 showing, scroll the list down on another squad's screen and screenshot the rest too.</li><li>Switch to the Soldier tab and screenshot it for each squad. That sets troop type and tier.</li><li>Pick all of them here, in any order.</li></ol>${pick}
         <p class="p-note">Heroes are matched by portrait, and a squad's lineup is only taken when every hero in it matched clearly. Squad power in the game is checked against the planner.</p>`;
+      if(s.kind==='refugees')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open the Refugee List. Tap a building below the list to show its refugees only, and screenshot it. Scroll and screenshot again if they don't all fit.</li><li>Do the same for each building you want to set.</li><li>A refugee with a half star has pieces toward the next star. Tap them and screenshot the popup, which gives the exact step.</li><li>Pick all of them here, in any order.</li></ol>${pick}
+        <p class="p-note">Only refugees with the house badge are working. A building's refugees are only set when all of them are read exactly and the list is complete. The game doesn't show which copy of a building a refugee works in, so the best go into the first copies.</p>`;
       if(s.kind==='vehicle')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open the vehicle and screenshot the Upgrade screen.</li><li>Open Modify and screenshot the modification it opens on, the one you're working on now.</li><li>Open Exterior Module, tap each module and screenshot the popup that opens.</li><li>Pick all of them here, in any order.</li></ol>${pick}
         <p class="p-note">A value is only taken when it fits the game exactly: the level by its ATK and DEF, a modification by its phase bar and rewards, a module by its power and stats. Plugins are read on the Tactical Plugin tab.</p>`;
       if(s.kind==='heroes')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open a hero and screenshot the hero screen.</li><li>Tap the hero's power and screenshot the popup that opens.</li><li>Do the same for any other heroes, then pick all the screenshots here, in any order.</li></ol>${pick}
@@ -1309,7 +1350,7 @@
         <p class="p-note">Screenshots are read on this device and never uploaded. You'll see every change before anything is saved.</p>`;
     }
     const r=s.result,warn=r.flags.map(fl=>shotFlagText(fl,r)).filter(Boolean);
-    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':r.kind==='squads'?'an Edit Troops screen':r.kind==='vehicle'?'a vehicle Upgrade, Modify or Exterior Module screen':r.kind==='heroes'?'a hero screen (no hero name read at the top)':r.kind==='research'?'Techs or a research tree':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
+    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':r.kind==='squads'?'an Edit Troops screen':r.kind==='vehicle'?'a vehicle Upgrade, Modify or Exterior Module screen':r.kind==='refugees'?'the Refugee List or a refugee popup':r.kind==='heroes'?'a hero screen (no hero name read at the top)':r.kind==='research'?'Techs or a research tree':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
     const list=warn.length?`<ul class="p-shot-flags">${warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:'';
     const changed=r.rows.filter(x=>x.set||x.to!==x.from||(x.key2&&x.to2!==x.from2));
     let body;
@@ -1332,6 +1373,18 @@
         return `<li>${row?`<input type="checkbox" data-shot-row="${esc(row.key)}" checked aria-label="Save Squad ${q.n}"> `:''}<strong>Squad ${q.n}</strong>${lineup?`: ${esc(lineup)}`:''}${troops?`. ${esc(troops)}`:''}.${check}${cap} <small>${row?`To change: ${changes}.`:'Already matches the planner.'}</small>${notes.length?`<ul class="p-shot-flags">${notes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</li>`;
       }).join('');
       body=`<p>Read ${r.squads.length} squad${r.squads.length===1?'':'s'} from ${r.files} screenshot${r.files>1?'s':''}.</p>${list}<ul class="p-shot-reads">${items}</ul>`;
+    }else if(r.kind==='refugees'){
+      const items=r.jobs.map(j=>{
+        const row=r.rows.find(x=>x.job===j),notes=[];
+        const half=r.all.filter(f=>f.type==='ref-half'&&f.building===j.building).map(f=>f.name||'A refugee');
+        if(half.length)notes.push(`${half.join(', ')} ${half.length>1?'show':'shows'} a half star, so the pieces aren't known. Tap ${half.length>1?'each':'them'} in the game and screenshot the popup.`);
+        if(!half.length&&j.unsure.length)notes.push(`${j.unsure.join(', ')}: the stars didn't read clearly.`);
+        if(!j.set&&!j.unsure.length&&j.count<=j.slots)notes.push(`Read ${j.count} working, and your ${title(j.building)}${j.copiesN>1?` buildings hold`:' holds'} ${j.slots}. Show that building's list from top to bottom so none are missed.`);
+        const what=j.set?`${j.codes.length} working: ${[...j.codes].sort((a,b)=>b-a).map(refLabel).join(', ')}`:`${j.count} working read`;
+        return `<li>${row?`<input type="checkbox" data-shot-row="${esc(row.key)}" checked aria-label="Save ${esc(j.job)}"> `:''}<strong>${esc(j.job)}</strong> (${esc(title(j.building))}): ${esc(what)}.${j.set?` <small>${row?`${esc(j.now)} now → ${esc(j.then)}`:'Already matches the planner.'}</small>`:''}${notes.length?`<ul class="p-shot-flags">${notes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</li>`;
+      }).join('');
+      const pops=r.popups.filter(p=>p.code!=null).map(p=>`${p.name||'A refugee'} (${p.job}): ${refLabel(p.code)}`).join(', ');
+      body=`<p>Read ${r.jobs.reduce((n,j)=>n+j.count,0)} working refugee${r.jobs.reduce((n,j)=>n+j.count,0)===1?'':'s'} from ${r.files} screenshot${r.files>1?'s':''}.</p>${list}<ul class="p-shot-reads">${items}</ul>${pops?`<p class="p-note">From popups: ${esc(pops)}.</p>`:''}`;
     }else if(r.kind==='vehicle'){
       const match=(a,b)=>a===b?`<strong>${fmt(b)}, a match</strong>`:fmt(b);
       const mods=r.modules.map(x=>`<li>${esc(x.name)}: power in the game ${fmt(x.game)}, planner ${match(x.game,x.after)}${x.after!==x.before?` after saving (${fmt(x.before)} now)`:''}.</li>`).join('');
@@ -1375,7 +1428,7 @@
       const field=store.squads.field;
       for(const x of rows){const q=field[Number(x.key.split(':')[1])-1];if(x.set.slots){for(const o of field)if(o!==q)o.slots=o.slots.map(id=>x.set.slots.includes(id)?null:id);q.slots=x.set.slots.slice();}if(x.set.type)q.type=x.set.type;if(x.set.tier)q.tier=x.set.tier;}
     }else for(const x of rows){if(x.set){Object.assign(store.current,x.set);if(x.settings)Object.assign(store.settings,x.settings);continue;}store.current[x.key]=x.to;if(x.key2)store.current[x.key2]=x.to2;}
-    if(save())message=r.kind==='vehicle'?`Saved ${rows.length} vehicle change${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='squads'?`Saved ${rows.length} squad${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='research'?`Saved ${rows.length} research tree${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='heroes'?`Saved ${rows.length} hero${rows.length>1?'es':''} from your screenshots. Undo puts back what you had.`:r.kind==='plugins'?`Saved ${rows.length} plugin${rows.length>1?'s':''} for Formation ${ROMAN[r.formation]} from your screenshots. Undo puts back what you had.`:`Saved ${rows.length} building level${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`;
+    if(save())message=r.kind==='refugees'?`Saved refugees for ${rows.length} job${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='vehicle'?`Saved ${rows.length} vehicle change${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='squads'?`Saved ${rows.length} squad${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='research'?`Saved ${rows.length} research tree${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='heroes'?`Saved ${rows.length} hero${rows.length>1?'es':''} from your screenshots. Undo puts back what you had.`:r.kind==='plugins'?`Saved ${rows.length} plugin${rows.length>1?'s':''} for Formation ${ROMAN[r.formation]} from your screenshots. Undo puts back what you had.`:`Saved ${rows.length} building level${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`;
     shot=null;closeDrawer();render();
   }
   function closeDrawer() {root.querySelector('.p-drawer')?.close();}
@@ -1762,7 +1815,7 @@
     if (action === 'profile-hq') { const me = people && store.player && people.find(p => p.uid === store.player.uid), e = byKey.get('b:headquarters'); if (me && me.hq && e) { checkpoint(); store.current['b:headquarters'] = Math.min(e.max, me.hq); save(); message = `HQ ${me.hq} saved from the ${readDay(me.at)} read.`; render(); } return; }
     if (action === 'hide-appstrip') { try { localStorage.setItem(STRIP_KEY, String(Date.now())); } catch (_) {} render(); return; }
     if (action === 'import') { root.querySelector('[data-import]').click(); return; }
-    if (action === 'shot-open') { shot={kind:['plugins','heroes','research','squads','vehicle'].includes(b.dataset.kind)?b.dataset.kind:'buildings',formation:formation||0,result:null,busy:false,error:''}; drawer(shotView(),'shot-import'); return; }
+    if (action === 'shot-open') { shot={kind:['plugins','heroes','research','squads','vehicle','refugees'].includes(b.dataset.kind)?b.dataset.kind:'buildings',formation:formation||0,result:null,busy:false,error:''}; drawer(shotView(),'shot-import'); return; }
     if (action === 'shot-again') { if(shot){shot.result=null;shot.error='';drawer(shotView(),'shot-import');} return; }
     if (action === 'shot-apply') return applyShots();
     if (action === 'requirements') return includeRequirements();
