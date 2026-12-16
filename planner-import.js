@@ -977,6 +977,276 @@
     });
   }
 
-  return {labelGlyphs, confirmLabel, colorWords, RESEARCH_INK, strictInk, wordImage, researchLabel, treeTitleImage, placeTreeShot, overviewNameImages, treeNameCost, assignTrees, gearPlusImage, plusDigit, mergeHeroReads, heroNameImage, heroPowerLines, heroGear, gearHexes, readHeroShot, solveHero, whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
+  /* Edit Troops screen (field squads). The Heroes tab shows a grid of hero tiles: an orange badge holds the number
+     of the squad a hero is in, and a green tick marks the heroes of the squad on screen. The header shows that
+     squad's number, its power and its troops ("3,460 / 3,460"); tapping the troops opens a popup that splits the
+     troop capacity into lines. The Soldier tab lists the squad's troops, one row per kind, with the count.
+     Positions are in 1054-wide units, like the other screens. */
+  const TAB_INK = (r, g, b) => Math.abs(r - 247) < 14 && Math.abs(g - 194) < 16 && Math.abs(b - 102) < 24;
+  // The Heroes / Soldier switch at the bottom: the picked side is one long orange run.
+  function squadTab(img) {
+    const W = img.width, H = img.height, d = img.data;
+    for (let y = Math.floor(H * 0.55); y < H; y++) {
+      let run = 0, best = 0, end = 0;
+      for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (TAB_INK(d[i], d[i + 1], d[i + 2])) { if (++run > best) { best = run; end = x; } } else run = 0; }
+      if (best > 0.35 * W && best < 0.6 * W) return {tab: end - best / 2 < W / 2 ? 'heroes' : 'soldier', y};
+    }
+    return {tab: null, y: H};
+  }
+  const BADGE_INK = (r, g, b) => r > 225 && g > 160 && g < 215 && b > 50 && b < 140;
+  // Squad badges: solid orange blocks about 30 x 40 at a tile's top right. Columns sit 208 apart from x 145.
+  function squadBadges(img, bottom = img.height) {
+    const W = img.width, H = Math.min(img.height, Math.round(bottom)), u = W / 1054, d = img.data, bm = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) bm[i] = BADGE_INK(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) ? 1 : 0;
+    const S = new Int32Array((W + 1) * (H + 1));
+    for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += bm[y * W + x]; S[(y + 1) * (W + 1) + x + 1] = S[y * (W + 1) + x + 1] + row; } }
+    const R = Math.max(2, Math.round(8 * u)), core = new Uint8Array(W * H);
+    for (let y = R; y < H - R; y++) for (let x = R; x < W - R; x++) {
+      const s = S[(y + R + 1) * (W + 1) + x + R + 1] - S[(y - R) * (W + 1) + x + R + 1] - S[(y + R + 1) * (W + 1) + x - R] + S[(y - R) * (W + 1) + x - R];
+      if (s >= 0.85 * (2 * R + 1) ** 2) core[y * W + x] = 1;
+    }
+    const seen = new Uint8Array(W * H), out = [];
+    for (let i = 0; i < W * H; i++) {
+      if (!core[i] || seen[i]) continue;
+      const st = [i]; seen[i] = 1; let x0 = W, x1 = 0, y0 = H, y1 = 0;
+      while (st.length) {
+        const p = st.pop(), x = p % W, y = (p - x) / W;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (const q of [p - 1, p + 1, p - W, p + W]) if (q >= 0 && q < W * H && core[q] && !seen[q]) { seen[q] = 1; st.push(q); }
+      }
+      x0 -= R; x1 += R; y0 -= R; y1 += R;
+      const w = (x1 - x0) / u, h = (y1 - y0) / u;
+      if (w < 15 || w > 45 || h < 22 || h > 55) continue;
+      const col = (x0 / u - 145) / 208, c = Math.round(col) + 0;
+      if (c < 0 || c > 4 || Math.abs(col - c) * 208 > 12) continue;
+      out.push({x0, y0, col: c});
+    }
+    // Rows top to bottom; a row is the badges within half a tile of each other.
+    out.sort((a, b) => a.y0 - b.y0);
+    let row = -1, top = -Infinity;
+    for (const b of out) { if (b.y0 - top > 100 * u) { row++; top = b.y0; } b.row = row; }
+    return out.sort((a, b) => a.row - b.row || a.col - b.col);
+  }
+  // Every tile in the badged rows: a column with no badge holds a hero in no squad, unless it shows only the grid's grey.
+  const GRID_GREY = (r, g, b) => Math.abs(r - 197) < 14 && Math.abs(g - 192) < 14 && Math.abs(b - 186) < 14;
+  function squadTiles(img, bottom = img.height) {
+    const u = img.width / 1054, badges = squadBadges(img, bottom), out = [];
+    for (const row of [...new Set(badges.map(b => b.row))]) {
+      const mine = badges.filter(b => b.row === row), y0 = Math.round(mine.reduce((a, b) => a + b.y0, 0) / mine.length);
+      for (let c = 0; c < 5; c++) {
+        const b = mine.find(x => x.col === c);
+        if (b) { out.push({...b, badged: true}); continue; }
+        const x0 = Math.round((145 + 208 * c) * u), tx = x0 - 133 * u, ty = y0 - 9 * u;
+        let n = 0, grey = 0;
+        for (let y = 20; y < 110; y += 6) for (let x = 20; x < 180; x += 6) {
+          const px = Math.round(tx + x * u), py = Math.round(ty + y * u);
+          if (py >= bottom || py >= img.height) continue;
+          const i = (py * img.width + px) * 4; n++; if (GRID_GREY(img.data[i], img.data[i + 1], img.data[i + 2])) grey++;
+        }
+        if (n > 20 && grey < 0.3 * n) out.push({x0, y0, col: c, row, badged: false});
+      }
+    }
+    return out;
+  }
+  // A badge's number counts when at least two of its reads give it and none gives another.
+  function badgeDigit(texts) {
+    const ds = texts.map(t => String(t || '').replace(/\s/g, '')).filter(Boolean);
+    if (ds.length < 2 || ds.some(d => d !== ds[0])) return null;
+    return /^[1-4]$/.test(ds[0]) ? +ds[0] : null;
+  }
+  // A tile's face: grey samples every 3 units, leaving out the green tick drawn over a picked hero.
+  function squadFace(img, b) {
+    const u = img.width / 1054, x = b.x0 - 133 * u, y = b.y0 - 9 * u, d = img.data, W = img.width, H = img.height, pts = [];
+    for (let ty = 25; ty < 110; ty += 3) for (let tx = 45; tx < 150; tx += 3) {
+      const px = Math.round(x + tx * u), py = Math.round(y + ty * u);
+      if (px < 0 || py < 0 || px >= W || py >= H) return null;
+      const i = (py * W + px) * 4, r = d[i], g = d[i + 1], bb = d[i + 2];
+      if (g > 140 && g - r > 50 && g - bb > 50) continue;
+      pts.push({tx, ty, v: 0.299 * r + 0.587 * g + 0.114 * bb});
+    }
+    return pts;
+  }
+  // The bottom edge a tile's face needs, so a tile cut off by the tab bar is not matched.
+  const faceBottom = (img, b) => b.y0 + 101 * img.width / 1054;
+  // A hero's icon art as grey values, its see-through parts on mid grey.
+  function iconGray(icon) {
+    const {width: w, height: h, data: d} = icon, g = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) { const a = d[i * 4 + 3] / 255; g[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) * a + 128 * (1 - a); }
+    return {w, h, g};
+  }
+  function iconAt(ic, x, y) {
+    if (x < 0 || y < 0 || x > ic.w - 1 || y > ic.h - 1) return null;
+    const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(x0 + 1, ic.w - 1), y1 = Math.min(y0 + 1, ic.h - 1), fx = x - x0, fy = y - y0, g = ic.g, w = ic.w;
+    return (g[y0 * w + x0] * (1 - fx) + g[y0 * w + x1] * fx) * (1 - fy) + (g[y1 * w + x0] * (1 - fx) + g[y1 * w + x1] * fx) * fy;
+  }
+  // How well a face fits one icon (correlation, -1 to 1). The game draws the icon art about 1.7 to 1.9 times
+  // its 106-pixel size with its corner near the tile's, so that window is searched, then refined.
+  function faceScore(pts, ic) {
+    const k = ic.w / 106;
+    const at = (s, ox, oy) => {
+      let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+      for (const p of pts) { const v = iconAt(ic, (p.tx - ox) / s * k, (p.ty - oy) / s * k); if (v == null) continue; n++; sa += p.v; sb += v; saa += p.v * p.v; sbb += v * v; sab += p.v * v; }
+      if (n < pts.length * 0.8) return -1;
+      const cov = sab - sa * sb / n, va = saa - sa * sa / n, vb = sbb - sb * sb / n;
+      return cov / Math.sqrt(va * vb + 1e-6);
+    };
+    // The wide search uses every other sample; the fine one all of them.
+    const all = pts, half = pts.filter((_, i) => i % 2 === 0);
+    let best = {score: -1, s: 1.75, ox: 0, oy: 0};
+    pts = half;
+    for (let s = 1.6; s <= 1.951; s += 0.05) for (let ox = -8; ox <= 16; ox += 4) for (let oy = -6; oy <= 18; oy += 4) { const v = at(s, ox, oy); if (v > best.score) best = {score: v, s, ox, oy}; }
+    pts = all; best.score = at(best.s, best.ox, best.oy);
+    const c = best;
+    for (let s = c.s - 0.025; s <= c.s + 0.026; s += 0.025) for (let ox = c.ox - 2; ox <= c.ox + 2; ox++) for (let oy = c.oy - 2; oy <= c.oy + 2; oy++) { const v = at(s, ox, oy); if (v > best.score) best = {score: v, s, ox, oy}; }
+    return best.score;
+  }
+  // The hero on a tile is taken only when its icon fits clearly and clearly better than any other hero's.
+  const FACE_MIN = 0.72, FACE_GAP = 0.08;
+  function matchFace(pts, icons) {
+    if (!pts || pts.length < 300) return {id: null};
+    const r = Object.entries(icons).map(([id, ic]) => ({id, score: faceScore(pts, ic)})).sort((a, b) => b.score - a.score);
+    const [a, b] = r, gap = a.score - (b ? b.score : -1);
+    return {id: a.score >= FACE_MIN && gap >= FACE_GAP ? a.id : null, best: a.id, score: +a.score.toFixed(3), gap: +gap.toFixed(3)};
+  }
+  const isTicked = (img, b) => { const u = img.width / 1054, x0 = b.x0 - 133 * u, y0 = b.y0 - 9 * u, d = img.data; let n = 0;
+    for (let ty = 30; ty < 110; ty += 4) for (let tx = 50; tx < 150; tx += 4) { const px = Math.round(x0 + tx * u), py = Math.round(y0 + ty * u), i = (py * img.width + px) * 4; if (d[i + 1] > 140 && d[i + 1] - d[i] > 50 && d[i + 1] - d[i + 2] > 50) n++; }
+    return n > 40; };
+  const CREAM = (r, g, b) => r > 235 && g > 220 && b > 190, WHITE_200 = (r, g, b) => r > 200 && g > 200 && b > 200, WHITE_215 = (r, g, b) => r > 215 && g > 215 && b > 215;
+  // The squad number on a badge, light on orange, cut off two ways.
+  const LIGHT = (r, g, b) => r > 230 && g > 215 && b > 170;
+  const badgeImages = (img, b) => { const u = img.width / 1054; return [CREAM, LIGHT].map(ink => inkImage(img, b.x0, b.y0 - 6 * u, 62 * u, 56 * u, ink, 3)); };
+  // The header: the squad number by the flag, the power, and the troops "now / capacity".
+  function squadHeaderImages(img) {
+    const u = img.width / 1054;
+    return {squad: inkImage(img, 80 * u, 160 * u, 80 * u, 65 * u, WHITE_200), power: inkImage(img, 420 * u, 160 * u, 320 * u, 65 * u, WHITE_215), troops: inkImage(img, 380 * u, 1250 * u, 320 * u, 70 * u, WHITE_200)};
+  }
+  const squadDigit = t => { const m = String(t || '').replace(/\s/g, '').match(/^([1-4])$/); return m ? +m[1] : null; };
+  const squadPower = t => { const m = String(t || '').replace(/\s/g, '').match(/^(\d{1,3}(?:,\d{3})+)$/); return m ? +m[1].replace(/,/g, '') : null; };
+  function squadTroops(t) {
+    const m = String(t || '').replace(/\s/g, '').match(/^(\d{1,3}(?:,\d{3})*)\/(\d{1,3}(?:,\d{3})*)$/);
+    return m ? {now: +m[1].replace(/,/g, ''), cap: +m[2].replace(/,/g, '')} : null;
+  }
+  // Light cards: the troop capacity popup, and each row of the Soldier tab.
+  const CARD_INK = (r, g, b) => r > 205 && r < 238 && g > 200 && b > 190 && b < 228 && r - b < 22 && r >= b;
+  function lightCards(img, bottom = img.height) {
+    const W = img.width, H = Math.min(img.height, Math.round(bottom)), u = W / 1054, d = img.data, step = Math.max(1, Math.round(4 * u)), gw = Math.ceil(W / step), gh = Math.ceil(H / step), m = new Uint8Array(gw * gh);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const i = ((y * step) * W + x * step) * 4; m[y * gw + x] = CARD_INK(d[i], d[i + 1], d[i + 2]) ? 1 : 0; }
+    const seen = new Uint8Array(gw * gh), out = [];
+    for (let i = 0; i < gw * gh; i++) {
+      if (!m[i] || seen[i]) continue;
+      const st = [i]; seen[i] = 1; let x0 = gw, x1 = 0, y0 = gh, y1 = 0, n = 0;
+      while (st.length) { const p = st.pop(), x = p % gw, y = (p - x) / gw; n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; for (const q of [p - 1, p + 1, p - gw, p + gw]) if (q >= 0 && q < gw * gh && m[q] && !seen[q]) { seen[q] = 1; st.push(q); } }
+      const w = (x1 - x0 + 1) * step, h = (y1 - y0 + 1) * step;
+      if (w / u > 300 && h / u > 80 && n * step * step > 0.4 * w * h) out.push({x: x0 * step, y: y0 * step, w, h});
+    }
+    return out.sort((a, b) => a.y - b.y);
+  }
+  const cardImage = (img, c) => inkImage(img, c.x, c.y, c.w, c.h, (r, g, b) => r + g + b < 330, 2);
+  // The count at the right of a line of a card, read again on its own with digits only.
+  // The count is white with a dark edge on the light card; its fill is read. Commas are dropped (any mark less
+  // than half a digit's height), since OCR reads them as digits.
+  const cardNumberImage = (img, c, line) => { const s = 2, y0 = c.y + line.b[1] / s, y1 = c.y + line.b[3] / s, pad = (y1 - y0) * 0.3; return dropSmall(inkImage(img, c.x + c.w * 0.62, y0 - pad, c.w * 0.38, y1 - y0 + 2 * pad, (r, g, b) => Math.min(r, g, b) > 238 && Math.max(r, g, b) - Math.min(r, g, b) < 12, 2)); };
+  function dropSmall(im) {
+    const W = im.width, H = im.height, d = im.data, seen = new Uint8Array(W * H), parts = [];
+    for (let i = 0; i < W * H; i++) {
+      if (seen[i] || d[i * 4]) continue;
+      const st = [i], px = []; seen[i] = 1; let y0 = H, y1 = 0;
+      while (st.length) { const p = st.pop(), y = Math.floor(p / W); px.push(p); if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (const q of [p - 1, p + 1, p - W, p + W]) if (q >= 0 && q < W * H && !seen[q] && !d[q * 4] && Math.abs((q % W) - (p % W)) <= 1) { seen[q] = 1; st.push(q); } }
+      parts.push({px, h: y1 - y0 + 1});
+    }
+    const top = Math.max(0, ...parts.map(p => p.h));
+    for (const p of parts) if (p.h < top * 0.5) for (const q of p.px) d[q * 4] = d[q * 4 + 1] = d[q * 4 + 2] = 255;
+    return im;
+  }
+  // "Hero Level 1,900": a label and a number. The popup's first line is the total.
+  function capacityLines(lines) {
+    const parts = {}; let total = null, head = false;
+    for (const t of lines) {
+      const m = String(t).match(/^([A-Za-z][A-Za-z ]*?)\s*[:.]?\s*(\d{1,3}(?:,\d{3})*)\s*$/), label = norm(m ? m[1] : t);
+      if (/troop capacity/.test(label)) { head = true; if (m) total = +m[2].replace(/,/g, ''); continue; }
+      if (m && label) parts[label] = +m[2].replace(/,/g, '');
+    }
+    if (!head || !Object.keys(parts).length) return null;
+    return {total, parts, sum: Object.values(parts).reduce((a, b) => a + b, 0)};
+  }
+  // A Soldier tab row: the troop's name, matched to the game's troop list (which gives type and tier), and the count.
+  function troopRow(text, arms) {
+    const m = String(text || '').match(/^(.*?[A-Za-z])\W*\s+(\d[\d,.\s¥]*)$/) || [null, text, ''];
+    const hit = matchName(m[1], arms.map(a => ({id: a.id, name: a.name})));
+    if (!hit) return null;
+    const a = arms.find(x => x.id === hit.id);
+    return {arm: a.id, name: a.name, line: a.line, tier: a.tier};
+  }
+  // A row's count, read twice: in the line (its comma may read as another mark) and on its own as digits only.
+  // It counts only when both give the same digits.
+  function troopCount(line, digits) {
+    const a = (String(line || '').match(/(\d[\d,.\s¥']*)$/) || ['', ''])[1].replace(/\D/g, ''), b = String(digits || '').replace(/\s/g, '');
+    return a && a === b ? +a : null;
+  }
+  /* Joins the reads of one or more Edit Troops screenshots. Each read is {shot, tab, squad, power, troops,
+     tiles: [{badge, hero, ticked}] in reading order, capacity, rows: [{arm, line, tier, count}]}.
+     A squad's heroes are the tiles whose badge carries its number. The grid is sorted by squad, so a screenshot
+     shows a whole lineup when a later tile follows it (or it has 5); every face in it must have read.
+     Type and tier come from the Soldier tab; with rows of different troops, only what they share is set. */
+  function mergeSquadReads(reads) {
+    const out = {}, flags = [], badgeOf = {};
+    const sq = n => out[n] ||= {n, shots: [], power: null, lineup: null, seen: [], unread: false, rows: null, troops: null, capacity: null, flags: []};
+    for (const r of reads) {
+      if (r.squad) {
+        const s = sq(r.squad); s.shots.push(r.shot);
+        if (r.power != null) { if (s.power != null && s.power !== r.power) s.flags.push({type: 'squad-power-differ'}); s.power = r.power; }
+        if (r.troops) s.troops = r.troops;
+        if (r.capacity) s.capacity = r.capacity;
+        if (r.tab === 'soldier' && r.rows) {
+          if (s.rows !== null && s.rows.map(x => x.arm).join() !== r.rows.map(x => x.arm).join()) s.rowsDiffer = true;
+          s.rows = r.rows;
+        }
+      }
+      if (r.tab !== 'heroes') continue;
+      // A ticked tile is in the squad on screen, so its badge must carry that number.
+      if (r.squad && r.tiles.some(t => t.ticked && t.badge != null && t.badge !== r.squad)) flags.push({type: 'squad-tick', shot: r.shot});
+      // Badge 0 is a hero in no squad; those come last. A badge that didn't read leaves its neighbours in doubt.
+      const key = b => b === 0 ? 5 : b, known = r.tiles.filter(t => t.badge != null).map(t => key(t.badge));
+      if (known.some((b, i) => i && b < known[i - 1])) { flags.push({type: 'squad-order', shot: r.shot}); continue; }
+      for (const n of [1, 2, 3, 4]) {
+        let lo = -1, hi = r.tiles.length;
+        r.tiles.forEach((t, i) => { if (t.badge != null && key(t.badge) < n) lo = i; if (t.badge != null && key(t.badge) > n && hi === r.tiles.length) hi = i; });
+        const span = r.tiles.slice(lo + 1, hi), mine = span.filter(t => t.badge === n);
+        if (!span.length) continue;
+        const s = sq(n), heroes = mine.map(t => t.hero).filter(Boolean);
+        for (const h of heroes) {
+          if (h in badgeOf && badgeOf[h] !== n) flags.push({type: 'squad-hero-differ', hero: h});
+          badgeOf[h] = n;
+          if (!s.seen.includes(h)) s.seen.push(h);
+        }
+        if (mine.length < span.length || heroes.length < mine.length) { s.unread = true; continue; }
+        if (!(mine.length >= 5 || hi < r.tiles.length)) continue;
+        if (s.lineup && s.lineup.slice().sort().join() !== heroes.slice().sort().join()) s.flags.push({type: 'squad-lineup-differ'});
+        s.lineup = heroes;
+      }
+    }
+    const moved = new Set(flags.filter(f => f.type === 'squad-hero-differ').map(f => f.hero));
+    for (const s of Object.values(out)) {
+      if (s.lineup && s.lineup.some(h => moved.has(h))) s.flags.push({type: 'squad-lineup-differ'});
+      if (s.rowsDiffer) { s.flags.push({type: 'squad-rows-differ'}); s.rows = null; }
+      if (s.lineup && s.seen.some(h => !s.lineup.includes(h))) s.flags.push({type: 'squad-lineup-differ'});
+      if (s.lineup && (s.lineup.length > 5 || s.flags.some(f => f.type === 'squad-lineup-differ'))) s.lineup = null;
+      if (!s.lineup && s.seen.length + (s.unread ? 1 : 0)) s.flags.push({type: s.unread ? 'squad-face' : 'squad-partial'});
+      if (s.rows) {
+        const lines = new Set(s.rows.map(x => x.line)), tiers = new Set(s.rows.map(x => x.tier));
+        s.type = lines.size === 1 ? ['shooters', 'assaulters', 'riders'][[...lines][0] - 1] : null;
+        s.tier = lines.size === 1 && tiers.size === 1 ? [...tiers][0] : null;
+        if (s.rows.length > 1) s.flags.push({type: 'squad-mixed'});
+        const counted = s.rows.every(x => x.count != null) ? s.rows.reduce((a, x) => a + x.count, 0) : null;
+        s.counted = counted != null && s.troops ? counted === s.troops.now : null;
+      }
+      if (s.capacity && s.troops) s.capacityOk = s.capacity.sum === s.troops.cap;
+    }
+    return {squads: Object.values(out).sort((a, b) => a.n - b.n), flags: [...new Map(flags.map(f => [JSON.stringify(f), f])).values()]};
+  }
+
+  return {squadTab, squadBadges, squadTiles, badgeDigit, squadFace, faceBottom, iconGray, faceScore, matchFace, isTicked, badgeImages, squadHeaderImages, squadDigit, squadPower, squadTroops, lightCards, cardImage, cardNumberImage, capacityLines, troopRow, troopCount, mergeSquadReads,
+    inkImage, labelGlyphs, confirmLabel, colorWords, RESEARCH_INK, strictInk, wordImage, researchLabel, treeTitleImage, placeTreeShot, overviewNameImages, treeNameCost, assignTrees, gearPlusImage, plusDigit, mergeHeroReads, heroNameImage, heroPowerLines, heroGear, gearHexes, readHeroShot, solveHero, whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
     buildingNames, matchName, findGrid, slotTiles, grayOf, slotDiff, alignShots, joinShots, assign, orderFlags, pluginParts, matchPlugin, pluginLevels, readPlugin, assignPlugins, isStarUp, skillSlots, powerReads, statValue, readStarUp, GW, GH};
 });

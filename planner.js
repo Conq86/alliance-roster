@@ -743,7 +743,7 @@
     const result=engine.squad(q.slots.filter(Boolean).map(id=>a.owned[id]).filter(Boolean),a,number,line,q.tier,battleMode==='field');
     const base=combatState(current),oldQ=store.squads[battleMode][selectedSquad],before=engine.squad(oldQ.slots.filter(Boolean).map(id=>base.owned[id]).filter(Boolean),base,number,['shooters','assaulters','riders'].indexOf(oldQ.type)+1,oldQ.tier,battleMode==='field');
     const allPower=squads().reduce((sum,q,i)=>sum+engine.squad(q.slots.filter(Boolean).map(id=>a.owned[id]).filter(Boolean),a,battleMode==='field'?i+1:1,['shooters','assaulters','riders'].indexOf(q.type)+1,q.tier,battleMode==='field').power,0);
-    return `<div class="p-subtabs">${['field','arena','other'].map(m=>`<button data-battle="${m}" aria-pressed="${battleMode===m}">${title(m)}</button>`).join('')}</div><div class="p-subtabs">${squads().map((q,i)=>`<button data-squad="${i}" aria-pressed="${selectedSquad===i}">Squad ${i+1} · ${q.slots.filter(Boolean).length}/5</button>`).join('')}</div><article class="p-squad"><div class="p-combat-summary"><div><small>Squad power</small><strong>${fmt(result.power)}</strong>${mode==='plan'?`<span>${result.power>=before.power?'+':''}${fmt(result.power-before.power)} from progress</span>`:''}</div><div><small>Troop capacity</small><strong>${fmt(result.troops)}</strong></div><div><small>Faction bonus</small><strong>+${result.camp}%</strong></div><div><small>All ${battleMode} squads</small><strong>${fmt(allPower)}</strong></div></div><div class="p-tools"><h2>Squad ${selectedSquad+1}</h2><button data-action="squad-clear">Clear squad</button></div><div class="p-slots">${q.slots.map((id,i)=>`<div class="p-slot"><button data-slot="${i}" aria-label="Squad slot ${i+1}${id?': '+esc(hero(id).name):': add hero'}">${id?heroPic(id):'<span class="p-slot-plus">+</span>'}<strong>${id?esc(hero(id).name):'Add hero'}</strong><small>${id?'Lv.'+heroLevel(id):'Slot '+(i+1)}</small></button>${id?`<button class="p-text-button" data-hero="${id}">Edit</button><button class="p-text-button" data-remove="${i}" aria-label="Remove ${esc(hero(id).name)}">Remove</button>`:''}</div>`).join('')}</div><div class="p-stat"><span><strong>${fmt(members.reduce((s,h)=>s+troopSize(h.id),0))}</strong> base hero troop capacity</span><span>${Object.entries(counts).map(([id,n])=>`${title(id)} ${n}/5`).join(' · ')||'Choose heroes to build your squad'}</span></div><div class="p-tools"><label>Troop type<select data-squad-field="type">${['shooters','assaulters','riders'].map(type=>`<option value="${type}" ${q.type===type?'selected':''}>${title(type)}</option>`).join('')}</select></label><label>Troop tier<select data-squad-field="tier">${Array.from({length:10},(_,i)=>`<option value="${i+1}" ${q.tier===i+1?'selected':''}>Tier ${i+1}</option>`).join('')}</select></label></div>${selectedSquad===3?'<p class="p-note">Squad 4 requires the in-game Apoca Aid pass.</p>':''}<p class="p-note">Each hero can occupy one slot across the four ${battleMode} squads. Selecting an assigned hero moves them here. Level changes are shared with Heroes. Power includes the selected heroes, equipment, outfits, research, faction buildings and enabled account bonuses. Season bonuses apply in Field. This is a power comparison, not a battle win prediction.</p>${squadEquipment()}<details data-keep="breakdown"><summary>Calculation breakdown</summary>${Object.entries(result.factors).map(([k,v])=>`<div class="planner-total"><span>${({atk:"Troop ATK",def:"Troop DEF",hp:"Troop HP",dmg:"Damage",skill:"Skills",camp:"Faction"}[k])}</span><strong>${Number(v).toLocaleString("en",{maximumFractionDigits:2})}%</strong></div>`).join('')}</details></article>`;
+    return `<div class="p-subtabs">${['field','arena','other'].map(m=>`<button data-battle="${m}" aria-pressed="${battleMode===m}">${title(m)}</button>`).join('')}</div><div class="p-subtabs">${squads().map((q,i)=>`<button data-squad="${i}" aria-pressed="${selectedSquad===i}">Squad ${i+1} · ${q.slots.filter(Boolean).length}/5</button>`).join('')}</div><article class="p-squad"><div class="p-combat-summary"><div><small>Squad power</small><strong>${fmt(result.power)}</strong>${mode==='plan'?`<span>${result.power>=before.power?'+':''}${fmt(result.power-before.power)} from progress</span>`:''}</div><div><small>Troop capacity</small><strong>${fmt(result.troops)}</strong></div><div><small>Faction bonus</small><strong>+${result.camp}%</strong></div><div><small>All ${battleMode} squads</small><strong>${fmt(allPower)}</strong></div></div><div class="p-tools"><h2>Squad ${selectedSquad+1}</h2><button data-action="squad-clear">Clear squad</button>${Imp&&mode==='progress'&&battleMode==='field'?'<button class="p-text-button p-shot-open" data-action="shot-open" data-kind="squads">Read screenshots</button>':''}</div><div class="p-slots">${q.slots.map((id,i)=>`<div class="p-slot"><button data-slot="${i}" aria-label="Squad slot ${i+1}${id?': '+esc(hero(id).name):': add hero'}">${id?heroPic(id):'<span class="p-slot-plus">+</span>'}<strong>${id?esc(hero(id).name):'Add hero'}</strong><small>${id?'Lv.'+heroLevel(id):'Slot '+(i+1)}</small></button>${id?`<button class="p-text-button" data-hero="${id}">Edit</button><button class="p-text-button" data-remove="${i}" aria-label="Remove ${esc(hero(id).name)}">Remove</button>`:''}</div>`).join('')}</div><div class="p-stat"><span><strong>${fmt(members.reduce((s,h)=>s+troopSize(h.id),0))}</strong> base hero troop capacity</span><span>${Object.entries(counts).map(([id,n])=>`${title(id)} ${n}/5`).join(' · ')||'Choose heroes to build your squad'}</span></div><div class="p-tools"><label>Troop type<select data-squad-field="type">${['shooters','assaulters','riders'].map(type=>`<option value="${type}" ${q.type===type?'selected':''}>${title(type)}</option>`).join('')}</select></label><label>Troop tier<select data-squad-field="tier">${Array.from({length:10},(_,i)=>`<option value="${i+1}" ${q.tier===i+1?'selected':''}>Tier ${i+1}</option>`).join('')}</select></label></div>${selectedSquad===3?'<p class="p-note">Squad 4 requires the in-game Apoca Aid pass.</p>':''}<p class="p-note">Each hero can occupy one slot across the four ${battleMode} squads. Selecting an assigned hero moves them here. Level changes are shared with Heroes. Power includes the selected heroes, equipment, outfits, research, faction buildings and enabled account bonuses. Season bonuses apply in Field. This is a power comparison, not a battle win prediction.</p>${squadEquipment()}<details data-keep="breakdown"><summary>Calculation breakdown</summary>${Object.entries(result.factors).map(([k,v])=>`<div class="planner-total"><span>${({atk:"Troop ATK",def:"Troop DEF",hp:"Troop HP",dmg:"Damage",skill:"Skills",camp:"Faction"}[k])}</span><strong>${Number(v).toLocaleString("en",{maximumFractionDigits:2})}%</strong></div>`).join('')}</details></article>`;
   }
   function rows() {
     if(section==='research')return tree?researchTree():researchCatalogue();
@@ -1114,9 +1114,62 @@
     }
     return {kind:'research',rows,checks,flags,bad,files:files.length};
   }
+  // Edit Troops screens: the Heroes tab (hero badges, the troops popup) and the Soldier tab (troop type and tier).
+  // Heroes are matched by their portrait against the planner's own hero icons.
+  let faceIcons=null;
+  async function squadIcons(){
+    if(faceIcons)return faceIcons;
+    const out={};
+    await Promise.all(heroData.heroes.map(async h=>{const src=imagePath(`heroes/${h.id}/icon.avif`);if(!src)return;try{const r=await fetch(src);if(r.ok)out[h.id]=Imp.iconGray(await fileImage(await r.blob()));}catch(_){}}));
+    if(Object.keys(out).length<heroData.heroes.length/2)throw Error('icons');
+    return faceIcons=out;
+  }
+  const SQUAD_TYPES=['shooters','assaulters','riders'];
+  async function readSquadShots(files){
+    const icons=await squadIcons(),digits='0123456789',reads=[],bad=[];
+    const arms=Object.entries(combatData.squad.arms).map(([id,a])=>({id,tier:a[0],line:a[1],name:a[5]})).filter(a=>a.name);
+    for(const [n,file] of files.entries()){
+      shotStatus(`Reading screenshot ${n+1} of ${files.length}…`);
+      let img;try{img=await fileImage(file);}catch(_){bad.push(n+1);continue;}
+      const tab=Imp.squadTab(img);if(!tab.tab){bad.push(n+1);continue;}
+      const h=Imp.squadHeaderImages(img);
+      const r={shot:n+1,tab:tab.tab,squad:Imp.squadDigit(await ocrOnly(h.squad,digits,'10')),power:Imp.squadPower(await ocrOnly(h.power,digits+',')),troops:Imp.squadTroops(await ocrOnly(h.troops,digits+',/')),tiles:[],rows:null,capacity:null};
+      const cards=Imp.lightCards(img,tab.y);
+      if(tab.tab==='heroes'){
+        const tiles=Imp.squadTiles(img,tab.y);
+        for(const [i,t] of tiles.entries()){
+          shotStatus(`Reading screenshot ${n+1} of ${files.length}: hero ${i+1} of ${tiles.length}…`);
+          let badge=0;
+          if(t.badged){const [c,l]=Imp.badgeImages(img,t);badge=Imp.badgeDigit([await ocrOnly(c,digits,'10'),await ocrOnly(c,digits,'8'),await ocrOnly(l,digits,'8')]);}
+          const face=Imp.faceBottom(img,t)<tab.y?Imp.matchFace(Imp.squadFace(img,t),icons):{id:null};
+          r.tiles.push({badge,hero:face.id,ticked:Imp.isTicked(img,t)});
+          await new Promise(ok=>setTimeout(ok));
+        }
+        for(const c of cards){const cap=Imp.capacityLines((await ocrLines(Imp.cardImage(img,c),'6')).map(l=>l.t));if(cap)r.capacity=cap;}
+      }else{
+        r.rows=[];
+        for(const c of cards)for(const l of await ocrLines(Imp.cardImage(img,c),'6')){const row=Imp.troopRow(l.t,arms);if(row)r.rows.push({...row,count:Imp.troopCount(l.t,await ocrOnly(Imp.cardNumberImage(img,c,l),digits))});}
+        if(!r.rows.length)r.rows=null;
+      }
+      if(!r.squad&&!r.tiles.length){bad.push(n+1);continue;}
+      reads.push(r);
+    }
+    const m=Imp.mergeSquadReads(reads),field=store.squads.field,a=combatState(),rows=[];
+    const power=(q,n)=>engine.squad(q.slots.filter(Boolean).map(id=>a.owned[id]).filter(Boolean),a,n,SQUAD_TYPES.indexOf(q.type)+1,q.tier,true);
+    for(const s of m.squads){
+      const q=field[s.n-1],set={};
+      if(s.lineup&&[...s.lineup].sort().join()!==q.slots.filter(Boolean).sort().join())set.slots=[...s.lineup,...Array(5-s.lineup.length).fill(null)];
+      if(s.type&&s.type!==q.type)set.type=s.type;
+      if(s.tier&&s.tier!==q.tier)set.tier=s.tier;
+      const after={...q,...set},now=power(q,s.n),then=power(after,s.n);
+      Object.assign(s,{before:now.power,after:then.power,plannerTroops:then.troops,missing:after.slots.filter(id=>id&&!a.owned[id])});
+      if(Object.keys(set).length)rows.push({key:'squad:'+s.n,set,squad:s,doubt:false});
+    }
+    return {kind:'squads',squads:m.squads,rows,flags:m.flags,bad,files:files.length};
+  }
   async function runShotImport(files){
     shot={...shot,busy:true,result:null,error:''};drawer(shotView(),'shot-import');
-    try{shot.result=shot.kind==='plugins'?await readPluginShots(files,shot.formation):shot.kind==='heroes'?await readHeroShots(files):shot.kind==='research'?await readResearchShots(files):await readBuildingShots(files);}
+    try{shot.result=shot.kind==='plugins'?await readPluginShots(files,shot.formation):shot.kind==='squads'?await readSquadShots(files):shot.kind==='heroes'?await readHeroShots(files):shot.kind==='research'?await readResearchShots(files):await readBuildingShots(files);}
     catch(_){shot.error='The screenshot reader could not start. Check your connection and try again: it downloads about 7 MB the first time.';}
     finally{shot.busy=false;if(ocr){ocr.terminate().catch(()=>{});ocr=null;}}
     if(root.querySelector(':scope>dialog.p-drawer[data-item="shot-import"]'))drawer(shotView(),'shot-import');
@@ -1146,6 +1199,18 @@
     const w=heroWhat[t]||t;
     return fl.found>1?`More than one setting gives ${name}'s ${w} line, so it was left as it is.`:`No setting in the planner gives ${name}'s ${w} line, so it was left as it is. Check it in the game.`;
   }
+  function squadFlagText(fl,q){
+    const n=`Squad ${q.n}`;
+    switch(fl.type){
+      case 'squad-face':return `Some of ${n}'s heroes didn't match clearly (ticked, covered or cut off) on every screenshot, so its heroes were left as they are. Another squad's screenshot, where they have no tick, reads them.`;
+      case 'squad-partial':return `${n}'s heroes run past the bottom of the screenshot, so they were left as they are. Scroll the list so the tile after its last hero shows.`;
+      case 'squad-lineup-differ':return `Screenshots show ${n} with different heroes, maybe because one is older, so its heroes were left as they are.`;
+      case 'squad-power-differ':return `Two screenshots of ${n} show different power, maybe because one is older.`;
+      case 'squad-rows-differ':return `Two Soldier screenshots of ${n} show different troops, so troop type and tier were left as they are.`;
+      case 'squad-mixed':return `${n} has more than one kind of troop. The planner counts one type and tier per squad, so ${q.type?'only the type was set, and ':''}${q.type?'its':'type and tier were left as they are, and its'} power won't match the game exactly.`;
+      default:return '';
+    }
+  }
   const treeName=id=>data.research.find(t=>t.id===id)?.name||title(id);
   function shotFlagText(fl,r){
     const where=t=>`screenshot ${t.shot}`,name=t=>t.id?title(t.id):'A building';
@@ -1166,12 +1231,15 @@
       case 'tree-differ':return `${treeName(fl.tree)} shows differently on two overview screenshots, so it was left as it is.`;
       case 'node-differ':return `${fl.node} in ${treeName(fl.tree)} reads differently on two screenshots, so it was left as it is.`;
       case 'max-differ':return `${treeName(fl.tree)} is MAX on the overview but ${fl.node} reads lower on its tree screen, so that node was left as it is.`;
+      case 'squad-order':return `Screenshot ${fl.shot}: the squad numbers on the hero badges didn't read in order, so its heroes were left out.`;
+      case 'squad-tick':return `Screenshot ${fl.shot}: a ticked hero shows another squad's number, so check that screenshot.`;
+      case 'squad-hero-differ':return `${hero(fl.hero)?.name||title(fl.hero)} shows in different squads on different screenshots, maybe because one is older, so those squads' heroes were left as they are.`;
       case 'slot':return `Two screenshots show a ${combatData.chipSlots[fl.slot+1]} for this formation, so neither was used.`;
       default:return '';
     }
   }
   function shotView(){
-    const s=shot,head=s.kind==='plugins'?'Plugins from screenshots':s.kind==='heroes'?'Heroes from screenshots':s.kind==='research'?'Research from screenshots':'Buildings from screenshots';
+    const s=shot,head=s.kind==='plugins'?'Plugins from screenshots':s.kind==='squads'?'Squads from screenshots':s.kind==='heroes'?'Heroes from screenshots':s.kind==='research'?'Research from screenshots':'Buildings from screenshots';
     if(s.busy)return `<h2>${head}</h2><p data-shot-status aria-live="polite">${esc(s.status||'Starting the reader…')}</p><p class="p-note">Everything is read on this device. The first time, the reader downloads about 7 MB.</p>`;
     if(s.error)return `<h2>${head}</h2><p class="p-note warn">${esc(s.error)}</p><button class="btn" data-action="shot-again">Try again</button>`;
     if(!s.result){
@@ -1181,13 +1249,15 @@
         <p class="p-note">The choice here decides which formation they go to. A plugin is only taken when everything the popup shows (power, stats, next star-up and skill) fits one plugin at one exact star and grade.</p>`;
       if(s.kind==='research')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open Techs and screenshot the list of trees. Trees marked MAX are set from that alone.</li><li>For a tree that isn't MAX, open it and screenshot it from top to bottom. Each screenshot should show part of the last one.</li><li>Pick all of them here, in any order.</li></ol>${pick}
         <p class="p-note">A level is only taken when its row and its number fit the tree exactly. The tree's percent in the game is checked against the planner.</p>`;
+      if(s.kind==='squads')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open a squad's Edit Troops screen. On the Heroes tab, screenshot the hero list, scrolled so the squads' heroes show.</li><li>Do the same for each squad. Ticked heroes are hard to read, so each squad is read from another squad's screenshot.</li><li>Switch to the Soldier tab and screenshot it for each squad. That sets troop type and tier.</li><li>Pick all of them here, in any order.</li></ol>${pick}
+        <p class="p-note">Heroes are matched by portrait, and a squad's lineup is only taken when every hero in it matched clearly. Squad power in the game is checked against the planner.</p>`;
       if(s.kind==='heroes')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open a hero and screenshot the hero screen.</li><li>Tap the hero's power and screenshot the popup that opens.</li><li>Do the same for any other heroes, then pick all the screenshots here, in any order.</li></ol>${pick}
         <p class="p-note">The popup's power lines are exact, so a value is only taken when one setting gives that line. Anything that fits more than one way is listed and left as it is.</p>`;
       return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open Building List.</li><li>On Shelter, screenshot the first page, scroll, and screenshot again until you reach the end. Each page should show part of the last one.</li><li>Do the same on Military.</li><li>Pick all of them here, in any order.</li></ol>${pick}
         <p class="p-note">Screenshots are read on this device and never uploaded. You'll see every change before anything is saved.</p>`;
     }
     const r=s.result,warn=r.flags.map(fl=>shotFlagText(fl,r)).filter(Boolean);
-    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':r.kind==='heroes'?'a hero screen (no hero name read at the top)':r.kind==='research'?'Techs or a research tree':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
+    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':r.kind==='squads'?'an Edit Troops screen':r.kind==='heroes'?'a hero screen (no hero name read at the top)':r.kind==='research'?'Techs or a research tree':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
     const list=warn.length?`<ul class="p-shot-flags">${warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:'';
     const changed=r.rows.filter(x=>x.set||x.to!==x.from||(x.key2&&x.to2!==x.from2));
     let body;
@@ -1197,6 +1267,19 @@
         ${r.rows.length?`<ul class="p-shot-reads">${r.rows.map(x=>`<li class="${x.doubt?'doubt':''}"><input type="checkbox" data-shot-row="${esc(x.key)}" ${x.doubt?'':'checked'} aria-label="Save ${esc(x.tree.name)}"> ${line(x)}</li>`).join('')}</ul>`:''}
         ${r.checks.filter(x=>x.doubt).map(x=>`<p class="p-note warn">${esc(x.tree.name)}: game ${x.game}%, planner ${x.pct}%. Screenshot the whole tree to set its nodes.</p>`).join('')}
         ${r.checks.some(x=>!x.doubt)?`<p class="p-note">Already match the game: ${esc(r.checks.filter(x=>!x.doubt).map(x=>x.tree.name).join(', '))}.</p>`:''}`;
+    }else if(r.kind==='squads'){
+      const names=ids=>ids.map(id=>hero(id)?.name||title(id)),items=r.squads.map(q=>{
+        const row=r.rows.find(x=>x.squad===q),notes=q.flags.map(f=>squadFlagText(f,q)).filter(Boolean);
+        if(q.missing.length){const n=names(q.missing);notes.push(`${n.join(', ')} ${n.length>1?"aren't":"isn't"} set up in Heroes yet, so the planner leaves ${n.length>1?'them':n[0]} out of squad power.`);}
+        if(q.counted===false)notes.push(`The troop counts on the Soldier tab don't add up to the ${fmt(q.troops.now)} shown, so check that screenshot.`);
+        const lineup=q.lineup?names(q.lineup).join(', '):'';
+        const troops=q.type?`${title(q.type)}${q.tier?`, tier ${q.tier}`:''}`:'';
+        const check=q.power!=null?` Power in the game ${fmt(q.power)}, planner ${q.after===q.power?`<strong>${fmt(q.after)}, a match</strong>`:fmt(q.after)}${q.after!==q.before?` after saving (${fmt(q.before)} now)`:''}.`:'';
+        const cap=q.troops?` Troop capacity in the game ${fmt(q.troops.cap)}, planner ${q.plannerTroops===q.troops.cap?`${fmt(q.plannerTroops)}, a match`:fmt(q.plannerTroops)}.`:'';
+        const changes=row?Object.keys(row.set).map(k=>k==='slots'?'heroes':k==='type'?'troop type':'tier').join(', '):'';
+        return `<li>${row?`<input type="checkbox" data-shot-row="${esc(row.key)}" checked aria-label="Save Squad ${q.n}"> `:''}<strong>Squad ${q.n}</strong>${lineup?`: ${esc(lineup)}`:''}${troops?`. ${esc(troops)}`:''}.${check}${cap} <small>${row?`To change: ${changes}.`:'Already matches the planner.'}</small>${notes.length?`<ul class="p-shot-flags">${notes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</li>`;
+      }).join('');
+      body=`<p>Read ${r.squads.length} squad${r.squads.length===1?'':'s'} from ${r.files} screenshot${r.files>1?'s':''}.</p>${list}<ul class="p-shot-reads">${items}</ul>`;
     }else if(r.kind==='heroes'){
       const items=r.heroes.map(h=>{
         const name=hero(h.id)?.name||title(h.id),row=r.rows.find(x=>x.hero===h),notes=h.flags.map(f=>heroFlagText(f,name)).filter(Boolean);
@@ -1216,7 +1299,7 @@
         ${r.missing.length?`<p class="p-note">Not on these screenshots, so left as they are: ${esc(r.missing.join(', '))}.</p>`:''}`;
     }
     let power='';
-    if(r.kind!=='heroes'&&r.kind!=='research'){
+    if(r.kind==='buildings'||r.kind==='plugins'){
     const me=people&&store.player&&people.find(p=>p.uid===store.player.uid),game=me?.profile?.powerBreakdown;
     const part=r.kind==='plugins'?'vehicle':'building',over=k=>{const x=changed.find(x=>x.key===k||x.key2===k);return x?(x.key===k?x.to:x.to2):current(k);};
     const before=plannerPower()[part],after=plannerPower(over)[part],gv=game?Number(game[part])||0:0;
@@ -1229,8 +1312,11 @@
     const keys=new Set([...root.querySelectorAll('[data-shot-row]:checked')].map(x=>x.dataset.shotRow));
     const rows=r.rows.filter(x=>keys.has(x.key));if(!rows.length){closeDrawer();return;}
     checkpoint();
-    for(const x of rows){if(x.set){Object.assign(store.current,x.set);continue;}store.current[x.key]=x.to;if(x.key2)store.current[x.key2]=x.to2;}
-    if(save())message=r.kind==='research'?`Saved ${rows.length} research tree${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='heroes'?`Saved ${rows.length} hero${rows.length>1?'es':''} from your screenshots. Undo puts back what you had.`:r.kind==='plugins'?`Saved ${rows.length} plugin${rows.length>1?'s':''} for Formation ${ROMAN[r.formation]} from your screenshots. Undo puts back what you had.`:`Saved ${rows.length} building level${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`;
+    if(r.kind==='squads'){
+      const field=store.squads.field;
+      for(const x of rows){const q=field[Number(x.key.split(':')[1])-1];if(x.set.slots){for(const o of field)if(o!==q)o.slots=o.slots.map(id=>x.set.slots.includes(id)?null:id);q.slots=x.set.slots.slice();}if(x.set.type)q.type=x.set.type;if(x.set.tier)q.tier=x.set.tier;}
+    }else for(const x of rows){if(x.set){Object.assign(store.current,x.set);continue;}store.current[x.key]=x.to;if(x.key2)store.current[x.key2]=x.to2;}
+    if(save())message=r.kind==='squads'?`Saved ${rows.length} squad${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='research'?`Saved ${rows.length} research tree${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='heroes'?`Saved ${rows.length} hero${rows.length>1?'es':''} from your screenshots. Undo puts back what you had.`:r.kind==='plugins'?`Saved ${rows.length} plugin${rows.length>1?'s':''} for Formation ${ROMAN[r.formation]} from your screenshots. Undo puts back what you had.`:`Saved ${rows.length} building level${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`;
     shot=null;closeDrawer();render();
   }
   function closeDrawer() {root.querySelector('.p-drawer')?.close();}
@@ -1617,7 +1703,7 @@
     if (action === 'profile-hq') { const me = people && store.player && people.find(p => p.uid === store.player.uid), e = byKey.get('b:headquarters'); if (me && me.hq && e) { checkpoint(); store.current['b:headquarters'] = Math.min(e.max, me.hq); save(); message = `HQ ${me.hq} saved from the ${readDay(me.at)} read.`; render(); } return; }
     if (action === 'hide-appstrip') { try { localStorage.setItem(STRIP_KEY, String(Date.now())); } catch (_) {} render(); return; }
     if (action === 'import') { root.querySelector('[data-import]').click(); return; }
-    if (action === 'shot-open') { shot={kind:['plugins','heroes','research'].includes(b.dataset.kind)?b.dataset.kind:'buildings',formation:formation||0,result:null,busy:false,error:''}; drawer(shotView(),'shot-import'); return; }
+    if (action === 'shot-open') { shot={kind:['plugins','heroes','research','squads'].includes(b.dataset.kind)?b.dataset.kind:'buildings',formation:formation||0,result:null,busy:false,error:''}; drawer(shotView(),'shot-import'); return; }
     if (action === 'shot-again') { if(shot){shot.result=null;shot.error='';drawer(shotView(),'shot-import');} return; }
     if (action === 'shot-apply') return applyShots();
     if (action === 'requirements') return includeRequirements();

@@ -453,3 +453,101 @@ test('research digits: every sample of the research font is read as itself by th
   const three = R.find(t => t.digit === 3);
   assert.strictEqual(I.classifyDigit(three.vec, B).digit, 8);
 });
+
+/* Squads (Edit Troops). Drawn in code: the tab switch, a badge, a hero portrait made from a pattern. */
+const blank = (w, h, rgb) => { const d = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) { d.set(rgb, i * 4); d[i * 4 + 3] = 255; } return {width: w, height: h, data: d}; };
+const fill = (img, x0, y0, w, h, rgb) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) img.data.set(rgb, (y * img.width + x) * 4); };
+
+test('the Edit Troops tab switch tells the Heroes tab from the Soldier tab', () => {
+  for (const [x, tab] of [[0, 'heroes'], [527, 'soldier']]) {
+    const img = blank(1054, 2400, [181, 178, 173]);
+    fill(img, x, 2250, 527, 80, [247, 194, 102]);
+    const r = I.squadTab(img);
+    assert.strictEqual(r.tab, tab);
+    assert.strictEqual(r.y, 2250);
+  }
+  assert.strictEqual(I.squadTab(blank(1054, 2400, [181, 178, 173])).tab, null);
+});
+
+test('a badge sits in its column, and the tile next to it with no badge counts as a hero in no squad', () => {
+  const img = blank(1054, 600, [197, 192, 186]);
+  fill(img, 145, 100, 32, 42, [247, 194, 102]);                     // badge in column 0
+  fill(img, 145 + 208 - 133, 100, 190, 120, [90, 60, 120]);           // a tile in column 1 with no badge
+  const tiles = I.squadTiles(img, 600);
+  assert.deepStrictEqual(tiles.map(t => [t.col, t.badged]), [[0, true], [1, false]]);
+});
+
+test('a hero portrait is matched to its icon, and a face that fits no icon clearly is left unread', () => {
+  const pattern = seed => { const g = new Float32Array(106 * 106); for (let y = 0; y < 106; y++) for (let x = 0; x < 106; x++) g[y * 106 + x] = 128 + 60 * Math.sin(x / (5 + seed) + seed) * Math.cos(y / (7 + seed * 2) - seed); return {w: 106, h: 106, g}; };
+  const icons = {nyx: pattern(1), alma: pattern(2.3), laura: pattern(3.7)};
+  const img = blank(1054, 400, [197, 192, 186]), b = {x0: 145, y0: 100}, s = 1.75, ox = 4, oy = 6;
+  for (let py = 0; py < 400; py++) for (let px = 0; px < 1054; px++) {
+    const ix = (px - (b.x0 - 133) - ox) / s, iy = (py - (b.y0 - 9) - oy) / s;
+    if (ix < 0 || iy < 0 || ix > 105 || iy > 105) continue;
+    const v = icons.alma.g[Math.round(iy) * 106 + Math.round(ix)];
+    img.data.set([v, v, v], (py * 1054 + px) * 4);
+  }
+  assert.strictEqual(I.matchFace(I.squadFace(img, b), icons).id, 'alma');
+  assert.strictEqual(I.matchFace(I.squadFace(img, b), {nyx: icons.nyx, laura: icons.laura}).id, null);
+});
+
+test('squad header, badge, popup and Soldier rows read only when exact', () => {
+  assert.strictEqual(I.squadPower('160,036,811'), 160036811);
+  assert.strictEqual(I.squadPower('160036811'), null);
+  assert.deepStrictEqual(I.squadTroops('3,460 / 3,460'), {now: 3460, cap: 3460});
+  assert.strictEqual(I.squadDigit('1'), 1);
+  assert.strictEqual(I.squadDigit('7'), null);
+  assert.strictEqual(I.badgeDigit(['4', '4', '4']), 4);
+  assert.strictEqual(I.badgeDigit(['', '4', '4']), 4);
+  assert.strictEqual(I.badgeDigit(['', '', '4']), null);
+  assert.strictEqual(I.badgeDigit(['4', '1', '4']), null);
+  const cap = I.capacityLines(['Troop Capacity', 'Hero Level 1,900', 'Hero Star Level 750', 'Hero Skill 345', 'Techs 100', 'Structure 140', 'Decorative Building 145', 'Hall of Honor 80']);
+  assert.strictEqual(cap.sum, 3460);
+  assert.strictEqual(cap.parts['hero star level'], 750);
+  assert.strictEqual(I.capacityLines(['Hero Level 1,900']), null);
+  const arms = Object.entries(combat.squad.arms).map(([id, a]) => ({id, tier: a[0], line: a[1], name: a[5]}));
+  assert.deepStrictEqual(I.troopRow('Berserk Shooter 3¥460', arms), {arm: '107008', name: 'Berserk Shooter', line: 1, tier: 9});
+  assert.strictEqual(I.troopRow('Clear Save', arms), null);
+  assert.strictEqual(I.troopCount('Berserk Shooter 3¥460', '3460'), 3460);
+  assert.strictEqual(I.troopCount('Berserk Shooter 3¥460', '38460'), null);
+});
+
+test('squad lineups come from badges, and only when every hero in the run read', () => {
+  const row = (n, ids) => ids.map(h => ({badge: n, hero: h}));
+  const grid = [...row(1, ['nyx', 'scarlett', 'alma', 'laura', 'amelia']), ...row(2, ['bella', 'selena', 'oliveira', 'katrina', 'sophia']), ...row(4, ['vivian', 'fiona', 'christina', 'miranda']), {badge: 0, hero: 'maria'}];
+  // Squad 1's own screenshot: its ticked heroes don't read; squad 4's screenshot shows them.
+  const own = {shot: 1, tab: 'heroes', squad: 1, power: 160036811, tiles: grid.map(t => t.badge === 1 ? {...t, hero: null, ticked: true} : t)};
+  const other = {shot: 2, tab: 'heroes', squad: 4, power: 23507963, tiles: grid.map(t => t.badge === 4 ? {...t, hero: null, ticked: true} : t)};
+  const soldier = {shot: 3, tab: 'soldier', squad: 1, power: 160036811, troops: {now: 3460, cap: 3460}, rows: [{arm: '107008', line: 1, tier: 9, count: 3460}]};
+  const m = I.mergeSquadReads([own, other, soldier]), by = n => m.squads.find(s => s.n === n);
+  assert.deepStrictEqual(by(1).lineup, ['nyx', 'scarlett', 'alma', 'laura', 'amelia']);
+  assert.deepStrictEqual(by(4).lineup, ['vivian', 'fiona', 'christina', 'miranda']);
+  assert.strictEqual(by(1).type, 'shooters');
+  assert.strictEqual(by(1).tier, 9);
+  assert.strictEqual(by(1).counted, true);
+  assert.deepStrictEqual(m.flags, []);
+  // Squad 4 cut off at the bottom with no tile after it: not whole.
+  const cut = I.mergeSquadReads([{shot: 1, tab: 'heroes', squad: 1, tiles: grid.slice(0, 10)}]);
+  assert.strictEqual(cut.squads.find(s => s.n === 4), undefined);
+  const cut4 = I.mergeSquadReads([{shot: 1, tab: 'heroes', squad: 1, tiles: grid.slice(0, 12)}]).squads.find(s => s.n === 4);
+  assert.strictEqual(cut4.lineup, null);
+  assert.deepStrictEqual(cut4.flags.map(f => f.type), ['squad-partial']);
+  // A badge that didn't read leaves the squads beside it in doubt, never shorter.
+  const unsure = grid.map((t, i) => i === 13 ? {...t, badge: null} : t), u = I.mergeSquadReads([{shot: 1, tab: 'heroes', squad: 1, tiles: unsure}]);
+  assert.strictEqual(u.squads.find(s => s.n === 4).lineup, null);
+  assert.deepStrictEqual(u.squads.find(s => s.n === 1).lineup, ['nyx', 'scarlett', 'alma', 'laura', 'amelia']);
+  // Badges out of order: the screenshot is left out.
+  const swapped = [grid[5], ...grid.slice(0, 5), ...grid.slice(6)];
+  assert.deepStrictEqual(I.mergeSquadReads([{shot: 1, tab: 'heroes', tiles: swapped}]).flags, [{type: 'squad-order', shot: 1}]);
+  // The same hero in two squads on two screenshots: neither lineup is taken.
+  const moved = grid.map(t => t.hero === 'amelia' ? {...t, hero: 'bella'} : t.hero === 'bella' ? {...t, hero: 'amelia'} : t);
+  const d = I.mergeSquadReads([{shot: 1, tab: 'heroes', tiles: grid}, {shot: 2, tab: 'heroes', tiles: moved}]);
+  assert.strictEqual(d.squads.find(s => s.n === 1).lineup, null);
+  assert.strictEqual(d.squads.find(s => s.n === 2).lineup, null);
+  // Mixed troops: one line sets the type only; two lines set nothing.
+  const mix = rows => I.mergeSquadReads([{shot: 1, tab: 'soldier', squad: 2, rows}]).squads[0];
+  const a = mix([{arm: 'x', line: 1, tier: 9}, {arm: 'y', line: 1, tier: 8}]);
+  assert.deepStrictEqual([a.type, a.tier, a.flags.map(f => f.type)], ['shooters', null, ['squad-mixed']]);
+  const b = mix([{arm: 'x', line: 1, tier: 9}, {arm: 'y', line: 2, tier: 9}]);
+  assert.deepStrictEqual([b.type, b.tier], [null, null]);
+});
