@@ -1,0 +1,572 @@
+/* Optional screenshot import for the planner.
+   Reads the in-game Building List and the Tactical Plugin Stats popup from screenshots the player picks.
+   Everything here is pure: images are plain {width, height, data} RGBA objects, nothing leaves the device,
+   and every value comes back with a flag when it can't be read exactly, so the player reviews before saving. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.POWPlannerImport = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const GW = 12, GH = 18;           // digit glyph size used by the templates
+  const LEVEL_BAND = [0.615, 0.775]; // "Lv.NN" sits in this slice of a tile's height
+  const NAME_BAND = [0.78, 0.975];   // building name sits under it
+
+  const gray = (d, i) => (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+  // The Building List panel's background, sampled from the game (about 197,192,188).
+  function isPanel(d, i) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    return Math.abs(r - g - 5) < 8 && Math.abs(g - b - 4) < 8 && r > 175 && r < 215;
+  }
+  function runs(flags, minLen) {
+    const out = []; let s = -1;
+    for (let i = 0; i <= flags.length; i++) {
+      const f = i < flags.length && flags[i];
+      if (f && s < 0) s = i;
+      if (!f && s >= 0) { if (i - s >= minLen) out.push([s, i]); s = -1; }
+    }
+    return out;
+  }
+
+  /* Finds the tile grid. Columns are the stretches across the list that aren't panel background;
+     row slots are found the same way down the page. A slot cut off by the panel's top or bottom
+     edge is kept as a partial row: it can't always be read, but it still lines up scrolled shots. */
+  function findGrid(img) {
+    const {width: w, height: h, data: d} = img;
+    const y0 = Math.floor(h * 0.10), y1 = Math.floor(h * 0.93);
+    const colPanel = [];
+    for (let x = 0; x < w; x++) {
+      let n = 0, k = 0;
+      for (let y = y0; y < y1; y += 4) { k++; if (isPanel(d, (y * w + x) * 4)) n++; }
+      colPanel.push(n / k > 0.6);
+    }
+    const cols = runs(colPanel.map(f => !f), Math.floor(w * 0.12));
+    if (cols.length < 2) return {cols: [], slots: [], tileH: 0};
+    const xs = [];
+    for (const [a, b] of cols) for (let x = a + 5; x < b - 5; x += 4) xs.push(x);
+    const rowPanel = [];
+    for (let y = 0; y < h; y++) {
+      let n = 0;
+      for (const x of xs) if (isPanel(d, (y * w + x) * 4)) n++;
+      rowPanel.push(n / xs.length > 0.8);
+    }
+    const tw = cols[0][1] - cols[0][0];
+    // Runs touching the image's top or bottom edge are the header and the footer, not the list.
+    const all = runs(rowPanel.map(f => !f), 20).filter(([a, b]) => a > 2 && b < h - 3);
+    const full = all.filter(([a, b]) => b - a >= tw * 1.4 && b - a <= tw * 1.8);
+    if (!full.length) return {cols, slots: [], tileH: 0};
+    const hs = full.map(([a, b]) => b - a).sort((a, b) => a - b), tileH = hs[hs.length >> 1];
+    const gap = tw * 0.15, slots = [];
+    const first = full[0], last = full[full.length - 1];
+    const top = all.filter(([a, b]) => b <= first[0] && first[0] - b < gap && b - a < tileH * 0.95).pop();
+    if (top) slots.push({y0: top[1] - tileH, y1: top[1], va: top[0], vb: top[1], full: false});
+    for (const [a, b] of full) slots.push({y0: a, y1: a + tileH, va: a, vb: b, full: true});
+    const bot = all.find(([a, b]) => a >= last[1] && a - last[1] < gap && b - a < tileH * 0.95);
+    if (bot) slots.push({y0: bot[0], y1: bot[0] + tileH, va: bot[0], vb: bot[1], full: false});
+    return {cols, slots, tileH};
+  }
+  /* The tiles of one slot that can be read: the level and name strips must both be on screen. */
+  function slotTiles(img, grid, slot) {
+    const H = grid.tileH;
+    if (!slot.full && !(slot.va <= slot.y0 + H * LEVEL_BAND[0] && slot.vb >= slot.y0 + H * NAME_BAND[1])) return null;
+    const {width: w, data: d} = img, out = [];
+    grid.cols.forEach(([xa, xb], c) => {
+      let n = 0, k = 0;
+      for (let y = Math.max(slot.va, slot.y0 + Math.round(H * 0.6)); y < Math.min(slot.vb, slot.y1); y += 6) for (let x = xa; x < xb; x += 6) { k++; if (isPanel(d, (y * w + x) * 4)) n++; }
+      if (k && n / k < 0.5) out.push({col: c, x0: xa, x1: xb, y0: slot.y0, y1: slot.y1});
+    });
+    return out;
+  }
+
+  /* A grey copy of a shot, kept for lining shots up after the full pixels are let go. */
+  function grayOf(img) {
+    const g = new Uint8Array(img.width * img.height);
+    for (let i = 0; i < g.length; i++) g[i] = gray(img.data, i * 4);
+    return {width: img.width, height: img.height, g};
+  }
+  // How different two row slots look where both are on screen, allowing a few pixels of slack.
+  function slotDiff(A, ga, sa, B, gb, sb) {
+    const from = Math.max(sa.va - sa.y0, sb.va - sb.y0) + 4, to = Math.min(sa.vb - sa.y0, sb.vb - sb.y0) - 4;
+    if (to - from < 40) return null;
+    let best = Infinity;
+    for (let shift = -4; shift <= 4; shift++) {
+      let s = 0, n = 0;
+      for (let dy = Math.max(from, from - shift); dy < Math.min(to, to - shift); dy += 2) {
+        const ra = (sa.y0 + dy) * ga.width, rb = (sb.y0 + dy + shift) * gb.width;
+        for (const [x0, x1] of A.cols) for (let x = x0 + 4; x < x1 - 4; x += 3) { s += Math.abs(ga.g[ra + x] - gb.g[rb + x]); n++; }
+      }
+      if (n) best = Math.min(best, s / n);
+    }
+    return best;
+  }
+  /* Where shot B starts inside shot A, in A's slots. Every slot the two share must look the same.
+     Returns the offset, or null when none fits, or 'ambiguous' when more than one does. */
+  const SAME_ROW = 8;
+  function alignShots(A, ga, B, gb) {
+    const fits = [];
+    for (let k = 0; k < A.slots.length; k++) {
+      let worst = 0, pairs = 0;
+      for (let j = 0; j < B.slots.length && k + j < A.slots.length; j++) {
+        const v = slotDiff(A, ga, A.slots[k + j], B, gb, B.slots[j]);
+        if (v === null) continue;
+        pairs++; worst = Math.max(worst, v);
+        if (worst >= SAME_ROW) break;
+      }
+      if (pairs && worst < SAME_ROW) fits.push(k);
+    }
+    return fits.length === 1 ? fits[0] : fits.length ? 'ambiguous' : null;
+  }
+
+  /* Which tab the shot shows: the selected tab is drawn light, the other one dark. */
+  function whichTab(img, gridTop) {
+    const {width: w, data: d} = img;
+    const top = gridTop || Math.floor(img.height * 0.25);
+    let left = 0, right = 0;
+    const avg = (y, a, b) => { let s = 0, k = 0; for (let x = Math.floor(w * a); x < w * b; x += 3) { s += gray(d, (y * w + x) * 4); k++; } return s / k; };
+    for (let y = 0; y < top; y += 2) {
+      const L = avg(y, 0.05, 0.45), R = avg(y, 0.55, 0.95);
+      if (Math.max(L, R) > 195 && Math.abs(L - R) > 25) { if (L > R) left++; else right++; }
+    }
+    if (left > 3 * right && left >= 5) return 'shelter';
+    if (right > 3 * left && right >= 5) return 'military';
+    return '';
+  }
+
+  function band(img, t, frac, inset) {
+    const H = t.y1 - t.y0;
+    return {x0: t.x0 + inset, x1: t.x1 - inset, y0: t.y0 + Math.round(H * frac[0]), y1: t.y0 + Math.round(H * frac[1])};
+  }
+  function mask(img, r, test) {
+    const w = r.x1 - r.x0, h = r.y1 - r.y0, m = new Uint8Array(w * h), d = img.data, W = img.width;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = test(gray(d, ((r.y0 + y) * W + r.x0 + x) * 4)) ? 1 : 0;
+    return {w, h, m};
+  }
+
+  /* Letters and digits as connected blobs, left to right. The dot and specks are dropped by size,
+     and blobs that overlap left to right are joined so a broken glyph stays one glyph. */
+  function glyphs(mk) {
+    const {w, h, m} = mk, seen = new Uint8Array(w * h), comps = [];
+    for (let i = 0; i < w * h; i++) {
+      if (!m[i] || seen[i]) continue;
+      const st = [i], pts = []; seen[i] = 1;
+      while (st.length) {
+        const p = st.pop(); pts.push(p);
+        const px = p % w, py = (p - px) / w;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const x = px + dx, y = py + dy;
+          if (x < 0 || y < 0 || x >= w || y >= h) continue;
+          const q = y * w + x;
+          if (m[q] && !seen[q]) { seen[q] = 1; st.push(q); }
+        }
+      }
+      let x0 = w, x1 = 0, y0 = h, y1 = 0;
+      for (const p of pts) { const x = p % w, y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (pts.length > 8) comps.push({x0, x1, y0, y1, pts});
+    }
+    if (!comps.length) return [];
+    const H = Math.max(...comps.map(c => c.y1 - c.y0));
+    const big = comps.filter(c => c.y1 - c.y0 > H * 0.6).sort((a, b) => a.x0 - b.x0), out = [];
+    for (const c of big) {
+      const p = out[out.length - 1];
+      if (p && c.x0 <= p.x1) { p.x0 = Math.min(p.x0, c.x0); p.x1 = Math.max(p.x1, c.x1); p.y0 = Math.min(p.y0, c.y0); p.y1 = Math.max(p.y1, c.y1); p.pts = p.pts.concat(c.pts); }
+      else out.push(c);
+    }
+    return out.map(c => ({x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, vec: vector(c, w)}));
+  }
+  // A glyph squeezed into a GW x GH box by area averaging, values 0..1.
+  function vector(c, w) {
+    const gw = c.x1 - c.x0 + 1, gh = c.y1 - c.y0 + 1, g = new Float32Array(gw * gh), v = new Array(GW * GH).fill(0);
+    for (const p of c.pts) { const x = p % w, y = (p - x) / w; g[(y - c.y0) * gw + x - c.x0] = 1; }
+    for (let Y = 0; Y < GH; Y++) for (let X = 0; X < GW; X++) {
+      const xa = X * gw / GW, xb = (X + 1) * gw / GW, ya = Y * gh / GH, yb = (Y + 1) * gh / GH;
+      let s = 0, a = 0;
+      for (let y = Math.floor(ya); y < Math.ceil(yb); y++) for (let x = Math.floor(xa); x < Math.ceil(xb); x++) {
+        const wx = Math.min(x + 1, xb) - Math.max(x, xa), wy = Math.min(y + 1, yb) - Math.max(y, ya);
+        if (wx > 0 && wy > 0) { s += g[y * gw + x] * wx * wy; a += wx * wy; }
+      }
+      v[Y * GW + X] = a ? s / a : 0;
+    }
+    return v;
+  }
+
+  /* Digit templates travel as one string per sample: a label then GW*GH characters 0-9. */
+  function loadTemplates(json) {
+    return json.samples.map(s => ({digit: +s[0], vec: Array.from(s.slice(1), ch => +ch / 9)}));
+  }
+  function encodeTemplate(digit, vec) { return digit + vec.map(v => Math.round(v * 9)).join(''); }
+  function classifyDigit(vec, templates) {
+    const best = {};
+    for (const t of templates) {
+      let s = 0;
+      for (let i = 0; i < vec.length; i++) { const e = vec[i] - t.vec[i]; s += e * e; }
+      if (!(t.digit in best) || s < best[t.digit]) best[t.digit] = s;
+    }
+    const ranked = Object.entries(best).sort((a, b) => a[1] - b[1]);
+    if (!ranked.length) return {digit: null, margin: 0};
+    const [d1, s1] = ranked[0], s2 = ranked[1] ? ranked[1][1] : Infinity;
+    return {digit: +d1, margin: s2 / Math.max(s1, 1e-6), dist: s1};
+  }
+
+  /* Reads one tile's level. "Lv.NN" is two letter glyphs then one or two digits; "Max Level" is
+     eight letter glyphs. Anything else (a tile mid-upgrade shows a timer) is left for the player. */
+  const MIN_MARGIN = 1.6;
+  function readLevel(img, tile, templates) {
+    const r = band(img, tile, LEVEL_BAND, 0), gl = glyphs(mask(img, r, v => v >= 236));
+    if (gl.length >= 6) return {max: true};
+    if (gl.length === 3 || gl.length === 4) {
+      const ds = gl.slice(2).map(g => classifyDigit(g.vec, templates));
+      const level = +ds.map(d => d.digit).join('');
+      const margin = Math.min(...ds.map(d => d.margin));
+      return {level, margin, sure: margin >= MIN_MARGIN && level > 0};
+    }
+    return {unread: true};
+  }
+  function levelGlyphs(img, tile) { return glyphs(mask(img, band(img, tile, LEVEL_BAND, 0), v => v >= 236)); }
+
+  /* A strip of a tile, text made black on white and scaled up 3x with a margin, for the OCR step:
+     the name (dark text) or the level (white text). */
+  function stripImage(img, r, test) {
+    const mk = mask(img, r, test), S = 3, P = 20;
+    const w = mk.w * S + 2 * P, h = mk.h * S + 2 * P, data = new Uint8ClampedArray(w * h * 4).fill(255);
+    for (let y = 0; y < mk.h * S; y++) for (let x = 0; x < mk.w * S; x++) {
+      if (mk.m[Math.floor(y / S) * mk.w + Math.floor(x / S)]) { const i = ((y + P) * w + x + P) * 4; data[i] = data[i + 1] = data[i + 2] = 0; }
+    }
+    return {width: w, height: h, data};
+  }
+  const nameImage = (img, tile) => stripImage(img, band(img, tile, NAME_BAND, 4), v => v < 110);
+  const levelImage = (img, tile) => stripImage(img, band(img, tile, LEVEL_BAND, 0), v => v >= 236);
+  /* The plugin popup's two kinds of text as black on white: white outlined text (name, power) and
+     green text (stat values). */
+  function popupMasks(img) {
+    const n = img.width * img.height, d = img.data, blank = () => new Uint8ClampedArray(n * 4).fill(255);
+    const white = blank(), green = blank(), dark = blank();
+    for (let i = 0; i < n; i++) {
+      const j = i * 4, r = d[j], g = d[j + 1], b = d[j + 2];
+      if (gray(d, j) >= 236) white[j] = white[j + 1] = white[j + 2] = 0;
+      if (g > 140 && g - r > 40 && g - b > 40) green[j] = green[j + 1] = green[j + 2] = 0;
+      // Dark grey print on the light card: the Star-Up popup's labels, title and skill text.
+      if ((r + g + b) / 3 < 110 && Math.max(r, g, b) - Math.min(r, g, b) < 40) dark[j] = dark[j + 1] = dark[j + 2] = 0;
+    }
+    const at = data => ({width: img.width, height: img.height, data});
+    return {white: at(white), green: at(green), dark: at(dark)};
+  }
+
+  /* Names as the game prints them, mapped to planner keys. Formation tiles on the Military tab carry
+     their numeral, so each goes to its own copy. */
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+  function buildingNames(buildings) {
+    const title = s => s.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const out = [];
+    for (const b of buildings) {
+      const shown = {'lab-no-2': 'Lab No.2', 'city-walls': 'City Walls'}[b.id] || title(b.id);
+      if (b.id === 'formation') ROMAN.slice(0, 4).forEach((n, i) => out.push({id: b.id, copy: i + 1, name: `Formation ${n}`, max: b.maxLevel}));
+      out.push({id: b.id, name: shown, max: b.maxLevel});
+    }
+    return out;
+  }
+  const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  function lev(a, b) {
+    const m = a.length, n = b.length, d = Array.from({length: m + 1}, (_, i) => [i]);
+    for (let j = 1; j <= n; j++) d[0][j] = j;
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[m][n];
+  }
+  /* Fuzzy match of what the OCR read to a known name. Text is compared with spaces taken out, and
+     a read that is only the end of a long name (the game cuts "Headquarters" at the tile edge) still
+     counts when it is long enough to be unique. Returns null rather than a guess when two names are close. */
+  function matchName(text, names) {
+    // OCR reads the formation numerals as any of I, l, | or 1, so they are read here on their own.
+    const f = String(text || '').match(/^\s*format[il1|][o0]n\s*([IVl|1!i]+)\s*$/i);
+    if (f) {
+      const n = ROMAN.indexOf(f[1].replace(/[l|1!i]/g, 'I').toUpperCase()) + 1;
+      const hit = names.find(x => x.id === 'formation' && x.copy === n);
+      if (hit) return {...hit, score: 1};
+    }
+    const t = norm(text).replace(/ /g, '');
+    if (t.length < 3) return null;
+    const scored = names.map(n => {
+      const k = norm(n.name).replace(/ /g, '');
+      let s = lev(t, k) / Math.max(k.length, t.length);
+      if (t.length >= 6 && k.length > t.length) s = Math.min(s, lev(t, k.slice(-t.length)) / t.length + 0.1, lev(t, k.slice(0, t.length)) / t.length + 0.1);
+      return {n, s};
+    }).sort((a, b) => a.s - b.s);
+    const best = scored[0], next = scored.find(x => x.n.id !== best.n.id);
+    if (best.s > 0.34) return null;
+    if (next && next.s - best.s < 0.12) return null;
+    // A formation whose numeral didn't read cleanly above is not given a copy by guesswork.
+    const hit = best.n.copy ? names.find(x => x.id === best.n.id && !x.copy) : best.n;
+    return {...hit, score: +(1 - best.s).toFixed(2)};
+  }
+
+  /* Joins the shots of one tab into one list. Shots are placed by matching pixels, not by what was
+     read, so a misread can't move a page. Where two shots show the same row, both reads must agree.
+     Each shot is {name, tab, grid, gray, slots: [tiles or null]} with tiles {col, key, id, copy, level, max, sure, unread}. */
+  const sameRead = (a, b) => a.key === b.key && a.copy === b.copy && a.level === b.level && !!a.max === !!b.max && !!a.unread === !!b.unread;
+  function joinShots(shots) {
+    const flags = [], groups = {};
+    for (const s of shots) (groups[s.tab || ''] = groups[s.tab || ''] || []).push(s);
+    if (groups['']) for (const s of groups['']) flags.push({type: 'tab', shot: s.name});
+    const lists = {};
+    for (const [tab, list] of Object.entries(groups)) {
+      const n = list.length, edges = [];
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        if (i === j) continue;
+        const k = alignShots(list[i].grid, list[i].gray, list[j].grid, list[j].gray);
+        if (k === 'ambiguous') flags.push({type: 'align', shot: list[j].name});
+        else if (k !== null) edges.push([i, j, k]);
+      }
+      // Place shots on one row axis, starting from shots nothing sits above.
+      const at = Array(n).fill(null), comp = Array(n).fill(-1);
+      const roots = list.map((_, i) => i).filter(i => !edges.some(e => e[1] === i));
+      let c = 0;
+      for (const r of roots.concat(list.map((_, i) => i))) {
+        if (at[r] !== null) continue;
+        at[r] = c * 10000; comp[r] = c;
+        const queue = [r];
+        while (queue.length) {
+          const i = queue.shift();
+          for (const [a, b, k] of edges) {
+            if (a === i && at[b] === null) { at[b] = at[i] + k; comp[b] = c; queue.push(b); }
+            else if (b === i && at[a] === null) { at[a] = at[i] - k; comp[a] = c; queue.push(a); }
+            else if (a === i && at[b] !== at[i] + k) flags.push({type: 'align', shot: list[b].name});
+          }
+        }
+        c++;
+      }
+      // Gather every read of every row; full-row reads first.
+      const rows = new Map();
+      list.forEach((s, i) => s.slots.forEach((tiles, j) => {
+        if (!tiles) return;
+        const g = at[i] + j;
+        if (!rows.has(g)) rows.set(g, {comp: comp[i], reads: []});
+        rows.get(g).reads.push({shot: s.name, full: s.grid.slots[j].full, tiles});
+      }));
+      const comps = [];
+      for (const [g, row] of [...rows.entries()].sort((x, y) => x[0] - y[0])) {
+        row.reads.sort((x, y) => (y.full ? 1 : 0) - (x.full ? 1 : 0));
+        const use = row.reads[0];
+        for (const other of row.reads.slice(1)) {
+          const same = other.tiles.length === use.tiles.length && other.tiles.every((t, i) => sameRead(t, use.tiles[i]));
+          if (same) continue;
+          flags.push({type: 'disagree', shot: other.shot, with: use.shot, row: g});
+          // Neither read is taken on trust: the tiles that differ go to the player to check.
+          use.tiles = use.tiles.map((t, i) => other.tiles.length === use.tiles.length && sameRead(t, other.tiles[i]) ? t : {...t, conflict: true});
+        }
+        (comps[row.comp] = comps[row.comp] || []).push(...use.tiles.map(t => ({...t, shot: use.shot, row: g})));
+      }
+      // The list runs from low levels to high, so pieces that don't join are put in that order and flagged.
+      const firstLevel = ts => { for (const t of ts) if (t.level) return t.level; return 99; };
+      const pieces = comps.filter(Boolean).sort((x, y) => firstLevel(x) - firstLevel(y));
+      if (pieces.length > 1) flags.push({type: 'gap', tab, pieces: pieces.length});
+      lists[tab] = [].concat(...pieces);
+    }
+    return {lists, flags};
+  }
+
+  /* Turns the joined tiles into planner values. Copies of one building carry no number in the game,
+     so a copy that already holds one of the levels read keeps it, and the rest fill the remaining
+     copies lowest level first. Every copy at a level gives the same power, so this changes nothing
+     the planner adds up; it only keeps the review free of swaps that aren't real changes.
+     Formation tiles carry their numeral and go to their own copy. */
+  const copyKey = (id, c) => c > 1 ? `b:${id}:${c}` : `b:${id}`;
+  function assign(tiles, buildings, copies, current) {
+    const byId = {}, out = {}, from = {}, flags = [], read = current || (() => 0);
+    const info = Object.fromEntries(buildings.map(b => [b.id, b]));
+    for (const t of tiles) {
+      if (!t.id || !info[t.id]) { flags.push({type: 'name', tile: t}); continue; }
+      if (t.unread) { flags.push({type: 'level', tile: t}); continue; }
+      const b = info[t.id], level = t.max ? b.maxLevel : t.level;
+      if (!t.max && (!(level >= 1) || level > b.maxLevel)) { flags.push({type: 'range', tile: t}); continue; }
+      if ((!t.max && !t.sure) || t.conflict) flags.push({type: 'unsure', tile: t});
+      (byId[t.id] = byId[t.id] || []).push({level, copy: t.copy, tile: t});
+    }
+    for (const [id, list] of Object.entries(byId)) {
+      const count = copies[id] || 1;
+      const numbered = list.filter(x => x.copy && x.copy <= count), plain = list.filter(x => !x.copy || x.copy > count);
+      if (list.length > count) { flags.push({type: 'copies', id, found: list.length, count}); continue; }
+      const free = new Set(Array.from({length: count}, (_, i) => i + 1));
+      for (const x of numbered) { out[copyKey(id, x.copy)] = x.level; from[copyKey(id, x.copy)] = x.tile; free.delete(x.copy); }
+      const left = plain.slice().sort((a, b) => a.level - b.level);
+      for (const c of [...free]) {
+        const i = left.findIndex(x => x.level === (+read(copyKey(id, c)) || 0));
+        if (i >= 0) { out[copyKey(id, c)] = left[i].level; from[copyKey(id, c)] = left[i].tile; left.splice(i, 1); free.delete(c); }
+      }
+      for (const c of [...free].sort((a, b) => a - b)) { if (!left.length) break; const x = left.shift(); out[copyKey(id, c)] = x.level; from[copyKey(id, c)] = x.tile; }
+    }
+    return {values: out, tiles: from, flags};
+  }
+
+  /* The game sorts each tab by level, low to high, with Max Level tiles last. A read that breaks
+     that order is wrong somewhere, so it is flagged. */
+  function orderFlags(tiles) {
+    const flags = [];
+    let last = 0;
+    for (const t of tiles) {
+      const lv = t.max ? 99 : t.level;
+      if (!lv) continue;
+      if (lv < last) flags.push({type: 'order', tile: t});
+      last = Math.max(last, lv);
+    }
+    return flags;
+  }
+
+  /* ---------- Tactical plugins ----------
+     The Tactical Plugin Stats popup shows the plugin's name with its tier and faction, its power and
+     its stat lines. It doesn't show the formation, so the player picks that in the import. The slot
+     comes from the plugin itself (EM Shield is always slot 1, and so on). Within one plugin every
+     star and grade has a different power, so name plus power give its level exactly; the stat lines,
+     when they read, have to agree too. */
+  const NUMERALS = {'Ⅰ': 1, 'Ⅱ': 2, 'Ⅲ': 3, 'Ⅳ': 4, 'Ⅴ': 5};
+  // "Ultra Electro Pulse Ⅳ - Wings of Dawn" -> {base: "ultra electro pulse", tier: 4, faction: "wings of dawn"}
+  function pluginParts(name) {
+    const s = String(name || '').replace(/\s*[-–—~]\s*/g, ' - ');
+    const m = s.match(/^(.*?)\s*([ⅠⅡⅢⅣⅤ]|[IVl|1]+)\s+-\s+(.+)$/);
+    if (!m) return null;
+    const tier = NUMERALS[m[2]] || ROMAN.indexOf(m[2].replace(/[l|1]/g, 'I').toUpperCase()) + 1;
+    if (!tier) return null;
+    return {base: norm(m[1]), tier, faction: norm(m[3])};
+  }
+  /* Finds the plugin by name, tier and faction. Only an exact hit on all three counts. */
+  function matchPlugin(text, chips) {
+    const p = pluginParts(text);
+    if (!p) return null;
+    const hits = chips.map((c, i) => ({c, i, q: pluginParts(c.name)})).filter(x => x.q && x.q.tier === p.tier && x.q.base === p.base && x.q.faction === p.faction);
+    return hits.length === 1 ? hits[0] : null;
+  }
+  /* Every upgrade step that gives this exact power. */
+  function pluginLevels(chip, power, powerAt) {
+    const out = [];
+    chip.lv.forEach((sg, i) => { if (powerAt(chip, sg[0], sg[1], i) === power) out.push(i); });
+    return out;
+  }
+  const num = t => { const m = String(t).replace(/[oO]/g, '0').match(/[0-9][0-9.,]*/); return m ? m[0] : null; };
+  /* Reads one popup from its OCR lines: white text (name, power) and green text (stat values).
+     Returns the plugin, its slot and level, or a reason it can't be taken. */
+  function readPlugin(lines, chips, powerAt) {
+    const white = lines.white || [], green = lines.green || [];
+    let hit = null;
+    for (const t of white) { hit = matchPlugin(t, chips); if (hit) break; }
+    if (!hit) return {flag: 'name'};
+    const powers = white.map(t => t.trim()).filter(t => /^[^A-Za-z]*\d{1,3}([,.\s]\d{3})+[^A-Za-z]*$/.test(t)).map(t => +num(t).replace(/[,.\s]/g, ''));
+    const fits = [...new Set(powers)].map(p => ({p, idx: pluginLevels(hit.c, p, powerAt)})).filter(x => x.idx.length);
+    if (!fits.length) return {flag: 'power', chip: hit.i, read: powers};
+    if (fits.length > 1 || fits[0].idx.length > 1) return {flag: 'power', chip: hit.i, read: powers};
+    const level = fits[0].idx[0], power = fits[0].p;
+    // The stat lines, where they read, must be the values the data gives at that level.
+    const want = Object.values(hit.c.fx || {}).map(v => +v[Math.min(level, v.length - 1)]).sort((a, b) => a - b);
+    const got = green.map(num).filter(Boolean).map(x => +x.replace(/,/g, '')).sort((a, b) => a - b);
+    let checked = false;
+    if (got.length === want.length) {
+      if (got.some((v, i) => Math.abs(v - want[i]) > 1e-6)) return {flag: 'stats', chip: hit.i, level, power, read: got, want};
+      checked = true;
+    }
+    const [star, grade] = hit.c.lv[level];
+    return {chip: hit.i, slot: hit.c.slot - 1, level, star, grade, power, checked};
+  }
+  /* ---------- Tactical Plugin Star-Up popup ----------
+     The popup players reach first. It names no plugin, so the plugin is found from what it does show:
+     - the stat labels ("Wings of Dawn Heroes' ATK", "Troop ATK"), which give the faction and, for Ultra
+       plugins, which of the four it is;
+     - the power now and after the next star-up, and every stat value now (white) and next (green);
+     - the skill sentence, the only thing that tells an EM Shield from a Fire Amplifier (and an
+       Electro Pulse from a Capacitor Armor) below Ultra, since those pairs share labels and numbers.
+     It is taken only when exactly one plugin and one star and grade fit all of it. Two upgrade steps of
+     different tiers can show the same power and values now (Ⅱ at 2★ 5/8 and Ⅲ at 1★ 0/8 both show
+     85,200), but never the same next step too, so the right-hand side settles those.
+     Lines come with their boxes: {t: text, b: [x0, y0, x1, y1]}. */
+  const SKILLS = [[1, /less damage|grants a shield/], [2, /counterattack damage/], [3, /skill damage increase|enemy heroes skill damage/], [4, /damage reduction/]];
+  function skillSlots(text) {
+    const t = norm(text);
+    return SKILLS.filter(([, re]) => re.test(t)).map(([slot]) => slot);
+  }
+  function isStarUp(dark) { return (dark || []).some(l => /star\s*-?\s*up\s*progress|tactical plugin star/i.test(l.t)); }
+  const midY = l => (l.b[1] + l.b[3]) / 2, midX = l => (l.b[0] + l.b[2]) / 2;
+  /* A stat value as printed: "+932", "+15.25%". */
+  function statValue(t) {
+    const m = String(t).replace(/[oO]/g, '0').replace(/,(?=\d)/g, '.').match(/\+?\s*(\d+(?:\.\d+)?)\s*%?/);
+    return m ? +m[1] : null;
+  }
+  /* A power as printed, digits only. The power icon left of the number sometimes reads as a leading
+     "1", so a reading that starts with one also offers the number without it; the values and the next
+     step then have to agree, so the wrong one can't fit. */
+  function powerReads(t) {
+    const runs = String(t).replace(/[oO]/g, '0').match(/\d+/g) || [];
+    const main = runs.filter(r => r.length >= 4).pop();
+    if (!main || main.length > 8) return [];
+    const out = [+main];
+    if (main[0] === '1' && main.length >= 5) out.push(+main.slice(1));
+    return out;
+  }
+  function readStarUp(ocr, chips, powerAt, effectNames) {
+    const W = ocr.width, dark = ocr.dark || [], white = ocr.white || [], green = ocr.green || [];
+    const title = dark.find(l => /tactical plugin star/i.test(l.t)), progress = dark.find(l => /star\s*-?\s*up\s*progress/i.test(l.t));
+    const skillHead = dark.find(l => /tactical plugin skill/i.test(l.t));
+    if (!progress) return {flag: 'starup'};
+    const top = title ? title.b[3] : 0, mid = progress.b[1], bottom = skillHead ? skillHead.b[1] : Infinity;
+    // Stat rows: labels between the progress bar and the skill heading, matched to effect names exactly.
+    // Several effect ids share a name ("Troop ATK"), so rows are matched to a plugin's effects by name.
+    const nameOf = id => norm((effectNames || {})[id]?.[0]);
+    const known = new Set(Object.keys(effectNames || {}).map(nameOf));
+    const rows = dark.filter(l => midY(l) > progress.b[3] && midY(l) < bottom && known.has(norm(l.t)))
+      .map(l => {
+        const h = l.b[3] - l.b[1], same = x => Math.abs(midY(x) - midY(l)) < h;
+        const now = white.filter(x => same(x) && midX(x) > l.b[2] && midX(x) < W * 0.7).map(x => statValue(x.t)).filter(v => v != null);
+        const next = green.filter(x => same(x) && midX(x) > W * 0.65).map(x => statValue(x.t)).filter(v => v != null);
+        return {name: norm(l.t), now: now.length === 1 ? now[0] : null, next: next.length === 1 ? next[0] : null};
+      });
+    if (!rows.length) return {flag: 'label'};
+    const names = rows.map(r => r.name).sort().join('|');
+    if (new Set(rows.map(r => r.name)).size !== rows.length) return {flag: 'label'};
+    // Powers: the number under each plugin icon, now on the left and next on the right.
+    const nums = white.filter(l => midY(l) > top && midY(l) < mid && !/[a-z]{2}/i.test(l.t)).map(l => ({l, p: powerReads(l.t)})).filter(x => x.p.length);
+    const nowP = nums.filter(x => midX(x.l) < W / 2), nextP = nums.filter(x => midX(x.l) > W / 2);
+    if (nowP.length !== 1 || nextP.length > 1) return {flag: 'power', read: nums.map(x => x.l.t)};
+    const powNow = nowP[0].p, powNext = nextP.length ? nextP[0].p : null;
+    const fxOf = (c, name) => c.fx[Object.keys(c.fx).find(id => nameOf(id) === name)];
+    const valueAt = (c, name, i) => { const v = fxOf(c, name); return +v[Math.min(i, v.length - 1)]; };
+    const same = (a, b) => Math.abs(a - b) < 1e-6;
+    let fits = [];
+    chips.forEach((c, ci) => {
+      if (Object.keys(c.fx || {}).map(nameOf).sort().join('|') !== names) return;
+      c.lv.forEach((sg, i) => {
+        if (!powNow.includes(powerAt(c, sg[0], sg[1], i))) return;
+        if (rows.some(r => r.now != null && !same(r.now, valueAt(c, r.name, i)))) return;
+        const last = i === c.lv.length - 1;
+        if (powNext) {
+          if (last) return;
+          const n = c.lv[i + 1];
+          if (!powNext.includes(powerAt(c, n[0], n[1], i + 1))) return;
+          if (rows.some(r => r.next != null && !same(r.next, valueAt(c, r.name, i + 1)))) return;
+        }
+        fits.push({ci, c, i});
+      });
+    });
+    if (!fits.length) return {flag: 'stats', read: {power: powNow, next: powNext, rows}};
+    // Which of the four it is: the skill sentence must name exactly one, and agree with the labels.
+    const skill = skillHead ? dark.filter(l => midY(l) > skillHead.b[3]).sort((a, b) => midY(a) - midY(b)).map(l => l.t).join(' ') : '';
+    const kinds = skillSlots(skill);
+    const slots = new Set(fits.map(f => f.c.slot));
+    if (kinds.length > 1 || (kinds.length === 1 && !slots.has(kinds[0]))) return {flag: 'kind'};
+    if (kinds.length === 1) fits = fits.filter(f => f.c.slot === kinds[0]);
+    else if (slots.size > 1) return {flag: 'kind'};
+    if (fits.length > 1) return {flag: powNext ? 'unsure' : 'next', chip: fits[0].ci};
+    const {ci, c, i} = fits[0], [star, grade] = c.lv[i];
+    return {chip: ci, slot: c.slot - 1, level: i, star, grade, power: powerAt(c, star, grade, i), checked: true, starUp: true};
+  }
+
+  /* A formation's popups to planner values. Each slot takes one plugin; two popups for the same
+     slot can't both be right, so neither is used. */
+  function assignPlugins(formation, reads) {
+    const values = {}, flags = [], bySlot = {};
+    for (const r of reads) if (r && !r.flag) (bySlot[r.slot] = bySlot[r.slot] || []).push(r);
+    for (const [slot, list] of Object.entries(bySlot)) {
+      if (list.length > 1) { flags.push({type: 'slot', slot: +slot, found: list.length}); continue; }
+      values[`cfg:chip:${formation}:${slot}`] = list[0].chip + 1;
+      values[`plugin:${formation}:${slot}`] = list[0].level;
+    }
+    return {values, flags};
+  }
+
+  return {whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
+    buildingNames, matchName, findGrid, slotTiles, grayOf, slotDiff, alignShots, joinShots, assign, orderFlags, pluginParts, matchPlugin, pluginLevels, readPlugin, assignPlugins, isStarUp, skillSlots, powerReads, statValue, readStarUp, GW, GH};
+});

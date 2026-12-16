@@ -1,0 +1,315 @@
+'use strict';
+/* Screenshot import (planner-import.js). The images here are drawn in code, so no player's screenshots
+   live in the repo: a panel in the game's background colour, tiles on it, and level digits drawn from
+   the committed digit templates. */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const I = require('../planner-import.js');
+const Core = require('../planner-core.js');
+
+const root = path.join(__dirname, '..');
+const json = f => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
+const ref = json('data/planner/reference.json');
+const combat = json('data/planner/combat.json');
+const extras = json('data/planner/extras.json');
+const digits = json('data/planner/import-digits.json');
+const T = I.loadTemplates(digits);
+
+const PANEL = [197, 192, 188], TILE = [70, 90, 120];
+function canvas(w, h, rgb) {
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { data.set(rgb, i * 4); data[i * 4 + 3] = 255; }
+  return {width: w, height: h, data};
+}
+function rect(img, x0, y0, x1, y1, rgb) {
+  for (let y = Math.max(0, y0); y < Math.min(img.height, y1); y++) for (let x = Math.max(0, x0); x < Math.min(img.width, x1); x++) img.data.set(rgb, (y * img.width + x) * 4);
+}
+// One template drawn as white pixels, one pixel per cell.
+function drawDigit(img, d, x0, y0) {
+  const t = T.find(t => t.digit === d);
+  for (let Y = 0; Y < I.GH; Y++) for (let X = 0; X < I.GW; X++) if (t.vec[Y * I.GW + X] > 0.5) rect(img, x0 + X, y0 + Y, x0 + X + 1, y0 + Y + 1, [255, 255, 255]);
+}
+const COLS = [[20, 120], [140, 240], [260, 360]], TH = 160, GAP = 14;
+// A list page: header across the top, then tiles in a 3-wide grid. rows[r][c] = level, 'max' or null.
+function page(rows, {top = 100, shift = 0, h = 900, row0 = 0} = {}) {
+  const img = canvas(380, h, PANEL);
+  rect(img, 0, 0, 380, 60, [20, 20, 30]);
+  rows.forEach((row, r) => row.forEach((lv, c) => {
+    if (lv === null) return;
+    const y0 = top + shift + r * (TH + GAP), [x0, x1] = COLS[c];
+    if (y0 + TH <= 70 || y0 >= h - 10) return;
+    rect(img, x0, Math.max(70, y0), x1, Math.min(h - 10, y0 + TH), TILE);
+    // A picture that makes each tile look different, like the building pictures do.
+    const tone = (row0 + r) * 53 + c * 29;
+    rect(img, x0 + 8, Math.max(70, y0 + 8), x1 - 8, Math.min(h - 10, y0 + 90), [40 + tone % 170, 40 + (tone * 3) % 170, 40 + (tone * 7) % 170]);
+    const ly = y0 + Math.round(TH * 0.63);
+    if (ly < 70 || ly + 20 > h - 10) return;
+    if (lv === 'max') { for (let k = 0; k < 8; k++) rect(img, x0 + 4 + k * 11, ly + 4, x0 + 12 + k * 11, ly + 18, [255, 255, 255]); return; }
+    rect(img, x0 + 6, ly, x0 + 11, ly + 18, [255, 255, 255]);    // L
+    rect(img, x0 + 14, ly + 5, x0 + 21, ly + 18, [255, 255, 255]); // v
+    String(lv).split('').forEach((ch, i) => drawDigit(img, +ch, x0 + 28 + i * 15, ly));
+  }));
+  return img;
+}
+
+test('finds the tile grid, keeps cut-off rows as partial slots and skips the header', () => {
+  const img = page([[15, 16, 16], [21, 22, 23], [24, 25, 26], [27, 28, 29], [30, 31, 32], [33, 34, 35]], {shift: -90});
+  const g = I.findGrid(img);
+  assert.deepStrictEqual(g.cols.map(c => c[0]), [20, 140, 260]);
+  assert.strictEqual(g.tileH, TH);
+  assert.ok(g.slots.length >= 5);
+  assert.strictEqual(g.slots[0].full, false, 'the row cut by the header is partial');
+  assert.ok(g.slots.slice(1, -1).every(s => s.full));
+});
+
+test('reads Lv.NN from the digit shapes, Max Level by its length, and leaves anything else unread', () => {
+  const img = page([[27, 'max', 18], [30, 15, 9], [31, 32, 33], [34, 35, 'max']]);
+  const g = I.findGrid(img);
+  const read = g.slots.filter(s => s.full).map(s => I.slotTiles(img, g, s).map(t => I.readLevel(img, t, T)));
+  assert.deepStrictEqual(read[0].map(r => r.max ? 'max' : r.level), [27, 'max', 18]);
+  assert.deepStrictEqual(read[1].map(r => r.level), [30, 15, 9]);
+  assert.ok(read.flat().filter(r => !r.max).every(r => r.sure));
+  const rows = Array.from({length: 4}, (_, r) => [20 + r, 20 + r, 20 + r]); rows[0][0] = null;
+  const blank = page(rows);
+  rect(blank, 20, 100, 120, 260, TILE); rect(blank, 28, 108, 112, 190, [90, 60, 40]); // a tile with no level text, like one mid-upgrade
+  const gb = I.findGrid(blank), tiles = I.slotTiles(blank, gb, gb.slots.find(s => s.full));
+  assert.strictEqual(tiles.length, 3);
+  assert.ok(I.readLevel(blank, tiles[0], T).unread);
+});
+
+test('the digit templates cover every digit and each sample is labelled by its nearest other sample', () => {
+  const seen = new Set(T.map(t => t.digit));
+  for (let d = 0; d <= 9; d++) assert.ok(seen.has(d), `digit ${d} has templates`);
+  assert.ok(T.every(t => t.vec.length === I.GW * I.GH));
+  // Leave one out, skipping near copies of the same sample (the same tile seen in two shots).
+  let wrong = 0;
+  T.forEach((t, i) => {
+    const others = T.filter((o, k) => k !== i && o.vec.some((v, n) => Math.abs(v - t.vec[n]) > 0.12));
+    if (I.classifyDigit(t.vec, others).digit !== t.digit) wrong++;
+  });
+  assert.strictEqual(wrong, 0);
+});
+
+test('names: OCR slips still match, formation numerals pick their copy, and unclear reads give nothing', () => {
+  const names = I.buildingNames(ref.buildings), m = t => { const r = I.matchName(t, names); return r ? r.id + (r.copy ? ':' + r.copy : '') : null; };
+  assert.strictEqual(m('Alhance Center'), 'alliance-center');
+  assert.strictEqual(m('city walll§'), 'city-walls');
+  assert.strictEqual(m('adquarters'), 'headquarters');
+  assert.strictEqual(m('Lab No.2'), 'lab-no-2');
+  assert.strictEqual(m('Formation IV'), 'formation:4');
+  assert.strictEqual(m('Formation lI'), 'formation:2');
+  assert.strictEqual(m('Formation ll|'), 'formation:3');
+  assert.strictEqual(m('Formation |'), 'formation:1');
+  assert.strictEqual(m('Formation Ill|'), 'formation', 'a numeral that does not read cleanly gets no copy');
+  assert.strictEqual(m(''), null);
+  assert.strictEqual(m('Steel'), null);
+  assert.strictEqual(m('Star Up'), null);
+});
+
+test('the tab is told apart by which header is lit', () => {
+  const shelter = canvas(400, 600, [30, 30, 40]), military = canvas(400, 600, [30, 30, 40]);
+  rect(shelter, 0, 40, 190, 80, [216, 216, 210]); rect(shelter, 210, 40, 400, 80, [150, 145, 130]);
+  rect(military, 0, 40, 190, 80, [150, 145, 130]); rect(military, 210, 40, 400, 80, [216, 216, 210]);
+  assert.strictEqual(I.whichTab(shelter, 100), 'shelter');
+  assert.strictEqual(I.whichTab(military, 100), 'military');
+  assert.strictEqual(I.whichTab(canvas(400, 600, [30, 30, 40]), 100), '');
+});
+
+// Rows 0..9 of one long list, shown as overlapping scrolled pages.
+const LIST = Array.from({length: 10}, (_, r) => [10 + r, 10 + r, 11 + r]);
+function shotOf(name, firstRow, shift) {
+  const img = page(LIST.slice(firstRow), {shift, row0: firstRow}), grid = I.findGrid(img);
+  const slots = grid.slots.map((s, j) => {
+    const ts = I.slotTiles(img, grid, s);
+    return ts && ts.map(t => ({col: t.col, shot: name, id: 'residence', ...I.readLevel(img, t, T), key: 'residence', row: firstRow + j}));
+  });
+  return {name, tab: 'shelter', grid, gray: I.grayOf(img), slots};
+}
+
+test('scrolled shots line up by their pixels, in any order, and shared rows are kept once', () => {
+  const a = shotOf(1, 0, 0), b = shotOf(2, 3, -90), c = shotOf(3, 6, 0);
+  const {lists, flags} = I.joinShots([c, a, b]);
+  assert.deepStrictEqual(flags, []);
+  const levels = lists.shelter.map(t => t.level);
+  assert.deepStrictEqual(levels, LIST.slice(0, levels.length / 3).flat());
+  assert.ok(levels.length >= 27);
+});
+
+test('a shot that shares no row with the others is kept but flagged as a possible gap', () => {
+  const a = shotOf(1, 0, 0), far = shotOf(2, 8, 0);
+  a.slots = a.slots.slice(0, 2); a.grid = {...a.grid, slots: a.grid.slots.slice(0, 2)};
+  const {flags} = I.joinShots([a, far]);
+  assert.ok(flags.some(f => f.type === 'gap'));
+});
+
+test('two shots that read the same row differently are flagged', () => {
+  const a = shotOf(1, 0, 0), b = shotOf(2, 3, -90);
+  const row = b.slots.findIndex(s => s && s.length);
+  b.slots[row] = b.slots[row].map(t => ({...t, level: t.level + 1}));
+  assert.ok(I.joinShots([a, b]).flags.some(f => f.type === 'disagree'));
+});
+
+test('copies keep the levels they already hold, formations go by numeral, and doubtful reads are flagged', () => {
+  const read = {'b:residence': 25, 'b:residence:2': 24, 'b:residence:3': 0};
+  const tiles = [
+    {id: 'residence', level: 24, sure: true}, {id: 'residence', level: 25, sure: true}, {id: 'residence', level: 26, sure: true},
+    {id: 'formation', copy: 4, level: 21, sure: true}, {id: 'formation', copy: 1, level: 28, sure: true},
+    {id: 'watchtower', max: true}, {id: 'radar', level: 18, sure: false}, {id: 'villa', unread: true}, {id: '', level: 9, sure: true}];
+  const a = I.assign(tiles, ref.buildings, Core.BUILDING_COPIES, k => read[k] || 0);
+  assert.strictEqual(a.values['b:residence'], 25);
+  assert.strictEqual(a.values['b:residence:2'], 24);
+  assert.strictEqual(a.values['b:residence:3'], 26);
+  assert.strictEqual(a.values['b:formation'], 28);
+  assert.strictEqual(a.values['b:formation:4'], 21);
+  assert.strictEqual(a.values['b:watchtower'], 1);
+  assert.strictEqual(a.values['b:radar'], 18);
+  assert.ok(!('b:villa' in a.values));
+  assert.deepStrictEqual(a.flags.map(f => f.type).sort(), ['level', 'name', 'unsure']);
+  const many = Array.from({length: 4}, () => ({id: 'hospital', level: 20, sure: true}));
+  const b = I.assign(many, ref.buildings, Core.BUILDING_COPIES);
+  assert.ok(b.flags.some(f => f.type === 'copies'));
+  assert.ok(!('b:hospital' in b.values), 'more copies than exist changes nothing');
+});
+
+test('a level out of the game\'s low-to-high order is flagged', () => {
+  const f = I.orderFlags([{level: 20}, {level: 22}, {level: 12}, {level: 23}, {max: true}, {level: 30}]);
+  assert.deepStrictEqual(f.map(x => x.tile.level), [12, 30]);
+});
+
+const powerAt = (c, s, g, i) => {
+  const flat = Object.keys(c.fx || {}).find(id => !(combat.effectNames[id] || [])[1]);
+  return Core.pluginPower(extras.vehicle.pluginPower, c.quality, s, g, flat ? c.fx[flat][Math.min(i, c.fx[flat].length - 1)] : 0).power;
+};
+
+test('every plugin name matches itself, also with the numerals OCR gives', () => {
+  const latin = {'Ⅰ': 'I', 'Ⅱ': 'II', 'Ⅲ': 'III', 'Ⅳ': 'IV'};
+  combat.chips.forEach((c, i) => {
+    assert.strictEqual(I.matchPlugin(c.name, combat.chips).i, i);
+    const ocr = c.name.replace(/\s*([ⅠⅡⅢⅣ])\s*-\s*/, (_, n) => ` ${latin[n]} - `);
+    assert.strictEqual(I.matchPlugin(ocr, combat.chips).i, i, ocr);
+  });
+  assert.strictEqual(I.matchPlugin('Ultra Electro Pulse IV - Wings', combat.chips), null);
+});
+
+test('within one plugin every power is a different star and grade, so power gives the level exactly', () => {
+  for (const c of combat.chips) {
+    const seen = new Map();
+    c.lv.forEach((sg, i) => { const p = powerAt(c, sg[0], sg[1], i); assert.ok(!seen.has(p), `${c.name} ${p}`); seen.set(p, i); });
+  }
+});
+
+test('a Tactical Plugin Stats popup reads to its formation slot and level, and the stat lines must agree', () => {
+  const white = ['Tactical Plugin Stats', ') 4', 'Ultra Electro Pulse IV - Wings of Dawn', 'TI', '286,000', 'Text Rating', 'Star Up'];
+  const r = I.readPlugin({white, green: ['+748', '+3.8%']}, combat.chips, powerAt);
+  assert.deepStrictEqual({chip: r.chip, slot: r.slot, star: r.star, grade: r.grade, power: r.power, checked: r.checked},
+    {chip: 31, slot: 2, star: 1, grade: 7, power: 286000, checked: true});
+  assert.strictEqual(I.readPlugin({white, green: []}, combat.chips, powerAt).checked, false);
+  assert.strictEqual(I.readPlugin({white, green: ['+764', '+4%']}, combat.chips, powerAt).flag, 'stats');
+  assert.strictEqual(I.readPlugin({white: white.map(t => t.replace('286,000', '286,100')), green: []}, combat.chips, powerAt).flag, 'power');
+  // The Star Up popup has no name line.
+  assert.strictEqual(I.readPlugin({white: ['X', '1286000', '294000', '+748', 'Star Up'], green: []}, combat.chips, powerAt).flag, 'name');
+  const a = I.assignPlugins(1, [r]);
+  assert.deepStrictEqual(a.values, {'cfg:chip:1:2': 32, 'plugin:1:2': 15});
+  const two = I.assignPlugins(1, [r, {...r}]);
+  assert.deepStrictEqual(two.values, {});
+  assert.strictEqual(two.flags[0].type, 'slot');
+});
+
+test('the page loads the import before the planner, and the OCR files it needs are in the repo', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.ok(html.indexOf('planner-import.js') > 0 && html.indexOf('planner-import.js') < html.indexOf('planner.js?'));
+  for (const f of ['tesseract.min.js', 'worker.min.js', 'tesseract-core-lstm.wasm.js', 'eng.traineddata.gz', 'README.md'])
+    assert.ok(fs.existsSync(path.join(root, 'vendor/tesseract', f)), f);
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.ok(/vendor\\\/tesseract/.test(sw), 'the service worker does not store the 7 MB reader');
+  const planner = fs.readFileSync(path.join(root, 'planner.js'), 'utf8');
+  assert.ok(planner.includes("'vendor/tesseract/'"), 'the reader is loaded from the site itself');
+});
+
+test('when two shots disagree, the tiles that differ are not taken on trust', () => {
+  const a = shotOf(1, 0, 0), b = shotOf(2, 3, -90);
+  const row = b.slots.findIndex(s => s && s.length);
+  b.slots[row] = b.slots[row].map((t, i) => i === 1 ? {...t, level: t.level + 1} : t);
+  const {lists} = I.joinShots([a, b]);
+  const marked = lists.shelter.filter(t => t.conflict);
+  assert.strictEqual(marked.length, 1);
+  const tiles = marked.map(t => ({...t, id: 'radar'}));
+  assert.ok(I.assign(tiles, ref.buildings, Core.BUILDING_COPIES).flags.some(f => f.type === 'unsure'));
+});
+
+/* A Star-Up popup as the reader sees it: OCR lines with their boxes, on a 1054 px wide screenshot,
+   with the noise real screenshots give (the power icon read as a leading "1", arrows, stray marks). */
+const SKILL_TEXT = {
+  1: ['Troop takes 3% less damage from normal', 'attacks and counterattacks'],
+  2: ["Troop's normal and counterattack damage", 'increases by 3%'],
+  3: ["Blood Rose heroes' skill damage increases by 3%"],
+  4: ['Troop damage reduction increases by 3%'],
+  u1: ['Upon battle start, grants a shield (Shield Factor:', '), lasting 3 seconds; the troop takes 2% less'],
+  u2: ["Troop's normal and counterattack damage", 'increases by 6%. After the mod vehicle'],
+  u3: ["Reduces all enemy heroes' skill damage by", '%, while boosting your in-troop Wings of'],
+  u4: ['Troop damage reduction effect increases by', '%. After the mod vehicle casts a skill, Wings'],
+};
+function starUpShot(c, i, {next = true, skill = true, icon = true, values = true} = {}) {
+  const ultra = c.quality === 5, at = j => Object.keys(c.fx).map(id => [combat.effectNames[id], c.fx[id][Math.min(j, c.fx[id].length - 1)]]);
+  const dark = [{t: 'Hercules', b: [419, 183, 639, 233]}, {t: 'Tactical Plugin Star-Up', b: [265, 530, 788, 604]}, {t: 'Star-Up Progress [8', b: [321, 1012, 733, 1054]}];
+  const white = [{t: '4', b: [752, 849, 770, 870]}, {t: (icon ? '“1' : '') + powerAt(c, ...c.lv[i], i), b: [173, 903, 355, 937]}];
+  const green = [{t: 'ip', b: [488, 749, 566, 813]}];
+  if (next) white.push({t: String(powerAt(c, ...c.lv[i + 1], i + 1)), b: [760, 910, 884, 937]});
+  at(i).forEach(([[name, pct], v], r) => {
+    const y = 1204 + r * 54;
+    dark.push({t: name.replace("'", '’'), b: [108, y, 480, y + 30]});
+    if (values) white.push({t: `+${v}${pct ? '%' : ''}`, b: [560, y, 680, y + 28]});
+    green.push({t: '-s', b: [728, y + 6, 740, y + 20]});
+    if (next && values) green.push({t: `+${at(i + 1)[r][1]}${pct ? '%' : ','}`, b: [830, y, 925, y + 28]});
+  });
+  dark.push({t: 'Text Rating', b: [1, 1317, 120, 1339]}, {t: 'Tactical Plugin Skill', b: [334, 1363, 718, 1401]});
+  if (skill) SKILL_TEXT[(ultra ? 'u' : '') + c.slot].forEach((t, n) => dark.push({t, b: [110, 1437 + n * 45, 834, 1473 + n * 45]}));
+  dark.push({t: 'Cost', b: [485, 1589, 574, 1620]});
+  return {width: 1054, dark, white, green};
+}
+const starUp = (shot) => I.readStarUp(shot, combat.chips, powerAt, combat.effectNames);
+
+test('every plugin at every star and grade reads back from its Star-Up popup as itself', () => {
+  let n = 0;
+  combat.chips.forEach((c, ci) => {
+    for (let i = 0; i < c.lv.length - 1; i++) for (const icon of [true, false]) {
+      const r = starUp(starUpShot(c, i, {icon}));
+      assert.deepStrictEqual([r.flag, r.chip, r.level, r.slot], [undefined, ci, i, c.slot - 1], `${c.name} step ${i}`);
+      n++;
+    }
+  });
+  assert.ok(n > 3000);
+});
+
+test('a Star-Up popup is only taken when everything on it fits one plugin and one step', () => {
+  const chip = n => combat.chips.findIndex(c => c.name === n);
+  const pulse3 = combat.chips[chip('Electro Pulse Ⅲ - Blood Rose')], i = pulse3.lv.findIndex(sg => sg[0] === 1 && sg[1] === 0);
+  assert.strictEqual(powerAt(pulse3, 1, 0, i), 85200);
+  // Ⅱ at 2★ 5/8 shows the same 85,200 and stats now; without the next step it can't be told apart.
+  assert.strictEqual(starUp(starUpShot(pulse3, i, {next: false})).flag, 'next');
+  assert.strictEqual(starUp(starUpShot(pulse3, i)).chip, chip('Electro Pulse Ⅲ - Blood Rose'));
+  // Below Ultra, Electro Pulse and Capacitor Armor show the same labels and numbers: the skill decides.
+  assert.strictEqual(starUp(starUpShot(pulse3, i, {skill: false})).flag, 'kind');
+  const shot = starUpShot(pulse3, i);
+  shot.dark = shot.dark.map(l => /skill damage/.test(l.t) ? {...l, t: 'Troop damage reduction increases by 3%'} : l);
+  assert.strictEqual(starUp(shot).chip, chip('Capacitor Armor Ⅲ - Blood Rose'));
+  // An Ultra plugin is known by its labels, and the skill must not say otherwise.
+  const ultra = combat.chips[chip('Ultra Electro Pulse Ⅳ - Wings of Dawn')];
+  assert.strictEqual(starUp(starUpShot(ultra, 15, {skill: false})).level, 15);
+  const wrong = starUpShot(ultra, 15);
+  wrong.dark = wrong.dark.map(l => /enemy heroes/.test(l.t) ? {...l, t: 'Troop damage reduction increases by 3%'} : l);
+  assert.strictEqual(starUp(wrong).flag, 'kind');
+  // A value that doesn't fit is a reason to stop, not to pick the nearest.
+  const off = starUpShot(ultra, 15);
+  off.white = off.white.map(l => l.t === '+748' ? {...l, t: '+749'} : l);
+  assert.strictEqual(starUp(off).flag, 'stats');
+  // Values that didn't read leave power and next power to decide alone.
+  assert.strictEqual(starUp(starUpShot(ultra, 15, {values: false})).level, 15);
+  // Not a Star-Up popup.
+  assert.strictEqual(I.isStarUp([{t: 'Tactical Plugin Stats'}]), false);
+  assert.strictEqual(starUp({width: 1054, dark: [], white: [], green: []}).flag, 'starup');
+  const a = I.assignPlugins(1, [starUp(starUpShot(ultra, 15))]);
+  assert.deepStrictEqual(a.values, {'cfg:chip:1:2': chip('Ultra Electro Pulse Ⅳ - Wings of Dawn') + 1, 'plugin:1:2': 15});
+});
