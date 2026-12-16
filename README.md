@@ -241,6 +241,20 @@ remembered on their own device. Nothing goes public until the owner approves it.
 ## Visual theme
 The site shares the look of the public Last Z Tools site while keeping the POW 713 identity: near-black `#05070c` background, navy-charcoal `#0a0e16` panels, lime `#84cc16` / `#a3e635` accents, white and slate text, thin borders and modest rectangular corners. Errors and warnings keep their own red/coral colors. Fonts come from Google Fonts with `display=swap` and system fallbacks: Inter (body and tabs), Russo One (the POW 713 title and large display headings) and JetBrains Mono (small technical labels). The palette and fonts are set in `headquarters.css`; `index.html` (`theme-color`) and `site.webmanifest` use the same dark colors. No assets are copied from the tools site, and member artwork, badges and media are unchanged.
 
+### Buttons
+
+Buttons use the depth treatment from the Control Deck stylesheet in the Jolly Roger repo (`public/control-deck/app.css`), in the site's own colours: lime on HQ and Members, gold in the Planner. The shared values (`--b-sheen`, `--b-hi`, `--b-drop`, `--b-press`, `--b-lift`, `--b-lime`, `--b-gold` and their glows) sit in `:root` in `headquarters.css`; the HQ rules close `headquarters.css` and the Planner rules close `planner-v2.css`.
+
+- **Normal:** a see-through sheen over each button's own colour, an inset top highlight and a soft drop shadow.
+- **Hover:** a 1px lift and a lit border. **Pressed:** sinks 1px and the shadow moves inside.
+- **Main actions** (`.btn.primary`, the submit button, the Planner's gold primary): gradient face with a soft glow. Only main actions glow.
+- **Selected** chips, tabs and switches keep their solid fill and gain a highlight and depth.
+- **Destructive** (`.planner-danger`: Delete plan, Clear squad, Clear tree): the Deck's dark red, quieter than the main action.
+- **Disabled** buttons stay flat. Keyboard focus keeps the site's own outline. Search and name boxes are sunken with a lime focus glow.
+- **The HQ POW Planner tile** gets the Deck's turning ring (`@property --deck-ring-angle`, conic border). `headquarters.js` turns it on only where the browser can animate it and pauses it while the tab is hidden.
+- Reduced motion stops the ring, lifts and transitions; high-contrast mode drops the ring for a plain border.
+- **Canyon Clash keeps its own game buttons**: every rule skips `.pow-canyon`. Parts of the Planner that are buttons in code but not to the eye (tabs, tree tiles, nodes, stars, text links) stay flat.
+
 ## Rendering
 Artwork images load lazily with dark placeholders. Pages are drawn from data with plain text, so names and guide text can never inject markup.
 

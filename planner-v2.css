@@ -664,3 +664,23 @@
 .pow-planner .p-shot-table input{width:18px;height:18px}
 .pow-planner .p-shot-power{margin:10px 0;font-size:14px}
 .pow-planner .p-shot-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+
+/* ---------- Planner buttons: Control Deck depth, in gold (tokens in headquarters.css :root) ----------
+   Parts that are buttons in code but not buttons to the eye (tabs, tiles, nodes, stars, text links) keep
+   their own flat look. */
+:root .pow-planner button:not(:where(.p-tabs button,.p-mode button,.p-veh-tabs button,.planner-back button,.p-text-button,.p-piece-btn,.p-totals-ribbon>button,.p-slot>button:first-child,.p-ref-add,.p-tree-tile,.p-tree-tile button,.p-plug-star,.p-plug-node,.p-formation,.p-backlink,.p-hero,.p-node,.p-check-row,:disabled)){
+  background-image:var(--b-sheen);box-shadow:var(--b-hi),var(--b-drop);
+  transition:transform .12s ease,box-shadow .12s ease,border-color .15s ease,filter .15s ease,background-color .15s ease}
+:root .pow-planner button:not(:where(.p-tabs button,.p-mode button,.p-veh-tabs button,.p-text-button,.p-piece-btn,.p-tree-tile,.p-plug-star,.p-plug-node,.p-formation,.p-backlink,.p-hero,.p-node,:disabled)):hover{border-color:#7d95b5;transform:translateY(var(--b-lift))}
+:root .pow-planner button:not(:disabled):active{transform:translateY(1px);box-shadow:var(--b-press);filter:brightness(.95)}
+/* selected tab, mode and choice: the same gold, now with a highlight and depth */
+:root .pow-planner :is(.p-tabs,.p-mode) button[aria-pressed=true]{background-image:var(--b-gold);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 3px 8px -4px #000}
+:root .pow-planner .p-mode{box-shadow:inset 0 1px 3px rgba(0,0,0,.5)}
+:root .pow-planner button[aria-pressed=true]:not(:where(.p-tabs button,.p-mode button,.p-veh-tabs button)){background-image:var(--b-gold);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 3px 8px -4px #000}
+/* the main action is gold, with the only glow in the Planner */
+:root .pow-planner .btn.primary{background-image:var(--b-gold);border-color:#ffd877;color:#22190a;box-shadow:var(--b-gold-shadow)}
+:root .pow-planner .btn.primary:active:not(:disabled){box-shadow:inset 0 2px 4px rgba(34,25,10,.4)}
+/* destructive: the Deck's red (button.danger), darker and quieter than the main action */
+:root .pow-planner :is(button,.btn).planner-danger{background-color:#3a2022;background-image:linear-gradient(160deg,rgba(255,150,140,.08),rgba(0,0,0,.2));border-color:#9a524b;color:#ffc4bd;box-shadow:inset 0 1px 0 rgba(255,180,170,.08),0 8px 18px -12px #000}
+:root .pow-planner :is(button,.btn).planner-danger:hover:not(:disabled){border-color:#e0857a;color:#ffd9d4}
+@media(prefers-reduced-motion:reduce){:root .pow-planner button{transition:none!important;transform:none!important}}

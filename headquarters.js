@@ -6,6 +6,11 @@
 // what was opened and links can be shared. Each part loads its own data, so one file failing to
 // load only affects the part of the site that uses it.
 
+// Control Deck ring on the HQ POW Planner button (headquarters.css): turn only where the browser can animate
+// the ring's angle, and pause while the tab is hidden, as the Deck's own app.js does.
+const rootEl = document.documentElement;
+if (window.CSS && typeof CSS.registerProperty === 'function') rootEl.classList.add('deck-ring-motion');
+document.addEventListener('visibilitychange', () => rootEl.classList.toggle('deck-hidden', document.hidden));
 const page = document.getElementById('page');
 const dlg = document.getElementById('dialog'), db = document.getElementById('dialogBody');
 const Route = window.POWRoute;
