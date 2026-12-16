@@ -20,7 +20,19 @@ img{display:block;max-width:100%}
 [hidden]{display:none!important}
 
 /* ---------- frame ---------- */
-:root{--topbar-h:76px}
+:root{--topbar-h:76px;
+  /* Button depth, from the Control Deck stylesheet (Conq86/jolly-rodger public/control-deck/app.css):
+     a see-through sheen over each button's own colour, an inset top highlight, a soft drop shadow, a pressed
+     shadow, and gradient faces with a coloured glow for main actions only (lime here, gold in the Planner). */
+  --b-sheen:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,0) 55%,rgba(0,0,0,.2));
+  --b-hi:inset 0 1px 0 rgba(255,255,255,.08);
+  --b-drop:0 8px 18px -10px #000;
+  --b-press:inset 0 2px 5px rgba(0,0,0,.42);
+  --b-lift:-1px;
+  --b-lime:linear-gradient(135deg,#d2f79c,#b0e76b 48%,#8fcb45);
+  --b-lime-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 0 rgba(20,32,12,.18),0 8px 22px -10px rgba(176,231,107,.6);
+  --b-gold:linear-gradient(135deg,#ffe08f,#f4c34f 50%,#dc9f26);
+  --b-gold-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 0 rgba(34,25,10,.2),0 8px 22px -10px rgba(244,195,79,.6)}
 .device{width:100%;container-type:inline-size;background:#080c12}
 .app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#080c12}
 .topbar{position:sticky;top:0;z-index:30;height:var(--topbar-h);display:flex;align-items:center;gap:30px;padding:0 max(30px,calc((100% - 1380px)/2));border-bottom:1px solid #ffffff12;background:#0c1119f2;backdrop-filter:blur(8px)}
@@ -573,5 +585,64 @@ audio,video{max-width:100%}
   .me-part{grid-template-columns:78px minmax(0,1fr) 62px;gap:8px;font-size:13px}
   .me-head .badge{width:52px;height:52px}
   .me-foot .btn{flex:1 1 calc(50% - 10px)}
+}
+/* ---------- buttons: Control Deck depth (tokens in :root above) ----------
+   Raised face, hover lift, pressed sink, selected fill with depth, sunken inputs with a focus glow.
+   Canyon Clash keeps its own game buttons, so everything here skips .pow-canyon. */
+:root :is(.btn,.find-btn,.desktop-nav .top-menu,.chip,.art-actions button,.detail-art button,.cg-tools button,.cg-big button):not(:where(.pow-canyon *)){
+  background-image:var(--b-sheen);box-shadow:var(--b-hi),var(--b-drop);
+  transition:transform .12s ease,box-shadow .12s ease,border-color .15s ease,filter .15s ease,background-color .15s ease}
+:root .btn.quiet:not(:where(.pow-canyon *)){background-image:none;box-shadow:none}
+:root :is(.btn,.find-btn,.desktop-nav .top-menu,.chip,.art-actions button,.detail-art button,.cg-tools button,.cg-big button):not(:where(.pow-canyon *)):hover:not(:disabled){
+  border-color:#7ea34e;transform:translateY(var(--b-lift))}
+:root :is(.btn,.find-btn,.desktop-nav .top-menu,.chip,.art-actions button,.detail-art button,.cg-tools button,.cg-big button,.segmented button):not(:where(.pow-canyon *)):active:not(:disabled),:root #submitBtn:active{
+  transform:translateY(1px);box-shadow:var(--b-press);filter:brightness(.95)}
+:root :is(.btn,.chip):not(:where(.pow-canyon *)):disabled{box-shadow:none;background-image:none;transform:none}
+/* main actions: lime face with a highlight and a soft lime glow */
+:root .btn.primary:not(:where(.pow-canyon *)),:root #submitBtn{background-image:var(--b-lime);border-color:#c8f28f;color:#14200c;box-shadow:var(--b-lime-shadow)}
+:root .btn.primary:not(:where(.pow-canyon *)):hover:not(:disabled),:root #submitBtn:hover{filter:brightness(1.06)}
+:root .btn.primary:not(:where(.pow-canyon *)):active:not(:disabled),:root #submitBtn:active{box-shadow:inset 0 2px 4px rgba(20,32,12,.35)}
+:root .btn.primary:not(:where(.pow-canyon *)):disabled{background-image:none;box-shadow:none}
+/* selected chips and switches keep their solid fill and gain depth */
+:root .chip[aria-pressed=true]{background-image:var(--b-lime);border-color:#c8f28f;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 8px -4px #000}
+:root .segmented:not(:where(.pow-canyon *)){box-shadow:inset 0 1px 3px rgba(0,0,0,.55),inset 0 -1px 0 rgba(255,255,255,.04)}
+:root .segmented:not(:where(.pow-canyon *)) button{transition:background-color .15s ease,box-shadow .15s ease,transform .12s ease}
+:root .segmented:not(:where(.pow-canyon *)) button[aria-pressed=true]{background-image:linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.14));box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 2px 6px -2px #000}
+:root .desktop-nav button[aria-current=page]:not(.top-menu){box-shadow:inset 0 -2px 0 #b5e57a}
+/* home page: the round icon badges get the same lift */
+:root .cg-big .ic{background-image:linear-gradient(135deg,#d2f79c,#a4dc58);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 10px -6px rgba(176,231,107,.7)}
+/* inputs: the Deck's sunken field and focus glow, in lime */
+:root :is(.cg-link-find,#memberSearch,#artSearch){background-image:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,0) 60%);box-shadow:inset 0 2px 4px rgba(0,0,0,.4)}
+:root :is(.cg-link-find,#memberSearch,#artSearch):focus{outline:none;border-color:#9fd25e;box-shadow:inset 0 2px 4px rgba(0,0,0,.4),0 0 0 3px rgba(176,231,107,.22)}
+
+/* the one featured button: POW Planner on HQ gets the Control Deck's turning ring (deck-ring in app.css).
+   headquarters.js adds html.deck-ring-motion where the browser can animate the angle, and html.deck-hidden
+   while the tab is hidden, as the Deck's app.js does. Reduced motion stops it. */
+@property --deck-ring-angle{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes deck-ring-spin{to{--deck-ring-angle:360deg}}
+.cg-big{isolation:isolate}
+:root .cg-big button[data-go=planner]{position:relative;border-color:transparent;
+  background:var(--b-sheen) padding-box,linear-gradient(#16231a,#16231a) padding-box,linear-gradient(135deg,#c5ef82,#ffd76a 55%,#c5ef82) border-box}
+@supports ((mask-composite:exclude) or (-webkit-mask-composite:xor)){
+  :root .cg-big button[data-go=planner]{background:var(--b-sheen) padding-box,linear-gradient(#16231a,#16231a) padding-box,linear-gradient(135deg,#c5ef8266,#ffd76a66) border-box}
+  :root .cg-big button[data-go=planner]::before,:root .cg-big button[data-go=planner]::after{
+    content:'';position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;pointer-events:none;
+    background:conic-gradient(from var(--deck-ring-angle),transparent 0deg 230deg,#c5ef82 290deg,#ffd76a 330deg,transparent 360deg);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+  :root .cg-big button[data-go=planner]::after{z-index:-1;-webkit-mask:none;mask:none;padding:0;filter:blur(8px);opacity:.5}
+  html.deck-ring-motion .cg-big button[data-go=planner]::before,html.deck-ring-motion .cg-big button[data-go=planner]::after{animation:deck-ring-spin 3.5s linear infinite}
+  html.deck-hidden .cg-big button[data-go=planner]::before,html.deck-hidden .cg-big button[data-go=planner]::after{animation-play-state:paused}
+  @media(max-width:700px){:root .cg-big button[data-go=planner]::after{filter:blur(5px);opacity:.4}}
+}
+@media(prefers-reduced-motion:reduce){
+  :root :is(button,.btn,.chip):not(:where(.pow-canyon *)){transition:none!important}
+  :root .cg-big button[data-go=planner]::before,:root .cg-big button[data-go=planner]::after{animation:none!important}
+  :root .cg-big button[data-go=planner]::after{display:none}
+  :root :is(button,.btn,.chip):not(:where(.pow-canyon *)):is(:hover,:active){transform:none!important}
+}
+@media(forced-colors:active){
+  :root .cg-big button[data-go=planner]::before,:root .cg-big button[data-go=planner]::after{display:none}
+  :root .cg-big button[data-go=planner]{border:1px solid ButtonText}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
