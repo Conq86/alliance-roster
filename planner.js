@@ -961,6 +961,13 @@
     await w.setParameters({tessedit_pageseg_mode:psm});
     return (await w.recognize(c)).data.text||'';
   }
+  // The same read with each line's box, for popups where position tells "now" from "next".
+  async function ocrLines(img,psm){
+    const w=await ocrWorker(),c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+    c.getContext('2d').putImageData(new ImageData(img.data,img.width,img.height),0,0);
+    await w.setParameters({tessedit_pageseg_mode:psm});
+    return ((await w.recognize(c)).data.lines||[]).map(l=>({t:(l.text||'').trim(),b:[l.bbox.x0,l.bbox.y0,l.bbox.x1,l.bbox.y1]})).filter(l=>l.t);
+  }
   async function fileImage(file){
     let src;
     try{src=await createImageBitmap(file);}catch(_){src=await new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(u);ok(im);};im.onerror=()=>{URL.revokeObjectURL(u);no(Error('image'));};im.src=u;});}
@@ -1003,8 +1010,11 @@
     for(const [n,file] of files.entries()){
       shotStatus(`Reading screenshot ${n+1} of ${files.length}…`);
       let img;try{img=await fileImage(file);}catch(_){bad.push(n+1);continue;}
-      const m=Imp.popupMasks(img),lines=t=>t.split('\n').map(x=>x.trim()).filter(Boolean);
-      const r=Imp.readPlugin({white:lines(await ocrText(m.white,'11')),green:lines(await ocrText(m.green,'11'))},combatData.chips,(c,s,g,i)=>chipPowerAt(c,i).power);
+      // Two popups show a plugin: Star-Up (what tapping a plugin opens) and Stats. Star-Up's grey print says which.
+      const m=Imp.popupMasks(img),powerAt=(c,s,g,i)=>chipPowerAt(c,i).power,dark=await ocrLines(m.dark,'11');
+      const white=await ocrLines(m.white,'11'),green=await ocrLines(m.green,'11');
+      const r=Imp.isStarUp(dark)?Imp.readStarUp({width:img.width,dark,white,green},combatData.chips,powerAt,combatData.effectNames)
+        :Imp.readPlugin({white:white.map(l=>l.t),green:green.map(l=>l.t)},combatData.chips,powerAt);
       reads.push({...r,shot:n+1});
     }
     const a=Imp.assignPlugins(f,reads),rows=[];
@@ -1023,6 +1033,15 @@
     if(root.querySelector(':scope>dialog.p-drawer[data-item="shot-import"]'))drawer(shotView(),'shot-import');
   }
   const pluginName=i=>chipLabel(combatData.chips[i-1]?.name||'None');
+  const shotReadText={
+    name:'no plugin name or Star-Up Progress read, so it doesn\'t look like a plugin popup.',
+    starup:'no Star-Up Progress read, so it was left out.',
+    label:'the stat names didn\'t read clearly, so it was left out.',
+    power:'the power didn\'t read clearly, so it was left out.',
+    stats:'the power and stats don\'t match one star and grade of any plugin, so it was left out.',
+    kind:'couldn\'t tell which of the four plugins it is from the skill text, so it was left out.',
+    next:'the power after the next star-up didn\'t read, and without it two levels fit, so it was left out.',
+    unsure:'more than one plugin fits everything on it, so it was left out.'};
   const plugStep=(c,i)=>{const row=c?.lv[i]||[0,0];return `${row[0]}★ ${row[1]}/8`;};
   function shotFlagText(fl,r){
     const where=t=>`screenshot ${t.shot}`,name=t=>t.id?title(t.id):'A building';
@@ -1045,9 +1064,9 @@
     if(s.error)return `<h2>${head}</h2><p class="p-note warn">${esc(s.error)}</p><button class="btn" data-action="shot-again">Try again</button>`;
     if(!s.result){
       const pick=`<label class="btn primary p-shot-pick">Choose screenshots<input type="file" accept="image/*" multiple data-shot-files hidden></label>`;
-      if(s.kind==='plugins')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open the vehicle's Tactical Plugin screen and pick a formation.</li><li>Tap each of its 4 plugins and take a screenshot of the Tactical Plugin Stats popup.</li><li>Choose the same formation here, then pick those 4 screenshots.</li></ol>
+      if(s.kind==='plugins')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open the vehicle's Tactical Plugin screen and pick a formation.</li><li>Tap each of its 4 plugins and screenshot the popup that opens (Star-Up or Stats both work).</li><li>Choose the same formation here, then pick those 4 screenshots.</li></ol>
         <label class="p-shot-form">Formation <select data-shot-formation>${[0,1,2,3].map(f=>`<option value="${f}" ${f===s.formation?'selected':''}>Formation ${ROMAN[f]}</option>`).join('')}</select></label>${pick}
-        <p class="p-note">The popup doesn't show which formation it belongs to, so the choice here decides it. A plugin is only taken when its name and power match one exact star and grade.</p>`;
+        <p class="p-note">The choice here decides which formation they go to. A plugin is only taken when everything the popup shows (power, stats, next star-up and skill) fits one plugin at one exact star and grade.</p>`;
       return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open Building List.</li><li>On Shelter, screenshot the first page, scroll, and screenshot again until you reach the end. Each page should show part of the last one.</li><li>Do the same on Military.</li><li>Pick all of them here, in any order.</li></ol>${pick}
         <p class="p-note">Screenshots are read on this device and never uploaded. You'll see every change before anything is saved.</p>`;
     }
@@ -1057,7 +1076,7 @@
     const changed=r.rows.filter(x=>x.to!==x.from||(x.key2&&x.to2!==x.from2));
     let body;
     if(r.kind==='plugins'){
-      const pops=r.reads.map(x=>x.flag?`<li class="warn">Screenshot ${x.shot}: ${esc({name:'no plugin name read. Use the Tactical Plugin Stats popup, not the Star Up one.',power:'the power read doesn\'t match any star and grade of that plugin, so it was left out.',stats:'the stat lines don\'t match the power read, so it was left out.'}[x.flag])}</li>`:`<li>Screenshot ${x.shot}: ${esc(pluginName(x.chip+1))}, ${plugStep(combatData.chips[x.chip],x.level)}, power ${fmt(x.power)}${x.checked?', stats match':''}</li>`).join('');
+      const pops=r.reads.map(x=>x.flag?`<li class="warn">Screenshot ${x.shot}: ${esc(shotReadText[x.flag]||shotReadText.stats)}</li>`:`<li>Screenshot ${x.shot}: ${esc(pluginName(x.chip+1))}, ${plugStep(combatData.chips[x.chip],x.level)}, power ${fmt(x.power)}${x.checked?', stats match':''}</li>`).join('');
       body=`<p>Formation ${ROMAN[r.formation]}: read ${r.rows.length} of 4 plugins.</p><ul class="p-shot-reads">${pops}</ul>${list}
         ${changed.length?`<table class="p-shot-table"><thead><tr><th></th><th>Slot</th><th>Now</th><th>From screenshots</th></tr></thead><tbody>${changed.map(x=>{const c0=combatData.chips[x.from-1],c1=combatData.chips[x.to-1];return `<tr><td><input type="checkbox" data-shot-row="${esc(x.key)}" checked aria-label="Save ${esc(combatData.chipSlots[Number(x.key.split(':')[3])+1])}"></td><td>${esc(combatData.chipSlots[Number(x.key.split(':')[3])+1])}</td><td>${c0?esc(pluginName(x.from))+' '+plugStep(c0,x.from2):'None'}</td><td>${esc(pluginName(x.to))} ${plugStep(c1,x.to2)}</td></tr>`;}).join('')}</tbody></table>`:'<p>Everything read already matches the planner.</p>'}`;
     }else{

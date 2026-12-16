@@ -238,13 +238,17 @@
   /* The plugin popup's two kinds of text as black on white: white outlined text (name, power) and
      green text (stat values). */
   function popupMasks(img) {
-    const n = img.width * img.height, d = img.data, white = new Uint8ClampedArray(n * 4).fill(255), green = new Uint8ClampedArray(n * 4).fill(255);
+    const n = img.width * img.height, d = img.data, blank = () => new Uint8ClampedArray(n * 4).fill(255);
+    const white = blank(), green = blank(), dark = blank();
     for (let i = 0; i < n; i++) {
       const j = i * 4, r = d[j], g = d[j + 1], b = d[j + 2];
       if (gray(d, j) >= 236) white[j] = white[j + 1] = white[j + 2] = 0;
       if (g > 140 && g - r > 40 && g - b > 40) green[j] = green[j + 1] = green[j + 2] = 0;
+      // Dark grey print on the light card: the Star-Up popup's labels, title and skill text.
+      if ((r + g + b) / 3 < 110 && Math.max(r, g, b) - Math.min(r, g, b) < 40) dark[j] = dark[j + 1] = dark[j + 2] = 0;
     }
-    return {white: {width: img.width, height: img.height, data: white}, green: {width: img.width, height: img.height, data: green}};
+    const at = data => ({width: img.width, height: img.height, data});
+    return {white: at(white), green: at(green), dark: at(dark)};
   }
 
   /* Names as the game prints them, mapped to planner keys. Formation tiles on the Military tab carry
@@ -459,6 +463,97 @@
     const [star, grade] = hit.c.lv[level];
     return {chip: hit.i, slot: hit.c.slot - 1, level, star, grade, power, checked};
   }
+  /* ---------- Tactical Plugin Star-Up popup ----------
+     The popup players reach first. It names no plugin, so the plugin is found from what it does show:
+     - the stat labels ("Wings of Dawn Heroes' ATK", "Troop ATK"), which give the faction and, for Ultra
+       plugins, which of the four it is;
+     - the power now and after the next star-up, and every stat value now (white) and next (green);
+     - the skill sentence, the only thing that tells an EM Shield from a Fire Amplifier (and an
+       Electro Pulse from a Capacitor Armor) below Ultra, since those pairs share labels and numbers.
+     It is taken only when exactly one plugin and one star and grade fit all of it. Two upgrade steps of
+     different tiers can show the same power and values now (Ⅱ at 2★ 5/8 and Ⅲ at 1★ 0/8 both show
+     85,200), but never the same next step too, so the right-hand side settles those.
+     Lines come with their boxes: {t: text, b: [x0, y0, x1, y1]}. */
+  const SKILLS = [[1, /less damage|grants a shield/], [2, /counterattack damage/], [3, /skill damage increase|enemy heroes skill damage/], [4, /damage reduction/]];
+  function skillSlots(text) {
+    const t = norm(text);
+    return SKILLS.filter(([, re]) => re.test(t)).map(([slot]) => slot);
+  }
+  function isStarUp(dark) { return (dark || []).some(l => /star\s*-?\s*up\s*progress|tactical plugin star/i.test(l.t)); }
+  const midY = l => (l.b[1] + l.b[3]) / 2, midX = l => (l.b[0] + l.b[2]) / 2;
+  /* A stat value as printed: "+932", "+15.25%". */
+  function statValue(t) {
+    const m = String(t).replace(/[oO]/g, '0').replace(/,(?=\d)/g, '.').match(/\+?\s*(\d+(?:\.\d+)?)\s*%?/);
+    return m ? +m[1] : null;
+  }
+  /* A power as printed, digits only. The power icon left of the number sometimes reads as a leading
+     "1", so a reading that starts with one also offers the number without it; the values and the next
+     step then have to agree, so the wrong one can't fit. */
+  function powerReads(t) {
+    const runs = String(t).replace(/[oO]/g, '0').match(/\d+/g) || [];
+    const main = runs.filter(r => r.length >= 4).pop();
+    if (!main || main.length > 8) return [];
+    const out = [+main];
+    if (main[0] === '1' && main.length >= 5) out.push(+main.slice(1));
+    return out;
+  }
+  function readStarUp(ocr, chips, powerAt, effectNames) {
+    const W = ocr.width, dark = ocr.dark || [], white = ocr.white || [], green = ocr.green || [];
+    const title = dark.find(l => /tactical plugin star/i.test(l.t)), progress = dark.find(l => /star\s*-?\s*up\s*progress/i.test(l.t));
+    const skillHead = dark.find(l => /tactical plugin skill/i.test(l.t));
+    if (!progress) return {flag: 'starup'};
+    const top = title ? title.b[3] : 0, mid = progress.b[1], bottom = skillHead ? skillHead.b[1] : Infinity;
+    // Stat rows: labels between the progress bar and the skill heading, matched to effect names exactly.
+    // Several effect ids share a name ("Troop ATK"), so rows are matched to a plugin's effects by name.
+    const nameOf = id => norm((effectNames || {})[id]?.[0]);
+    const known = new Set(Object.keys(effectNames || {}).map(nameOf));
+    const rows = dark.filter(l => midY(l) > progress.b[3] && midY(l) < bottom && known.has(norm(l.t)))
+      .map(l => {
+        const h = l.b[3] - l.b[1], same = x => Math.abs(midY(x) - midY(l)) < h;
+        const now = white.filter(x => same(x) && midX(x) > l.b[2] && midX(x) < W * 0.7).map(x => statValue(x.t)).filter(v => v != null);
+        const next = green.filter(x => same(x) && midX(x) > W * 0.65).map(x => statValue(x.t)).filter(v => v != null);
+        return {name: norm(l.t), now: now.length === 1 ? now[0] : null, next: next.length === 1 ? next[0] : null};
+      });
+    if (!rows.length) return {flag: 'label'};
+    const names = rows.map(r => r.name).sort().join('|');
+    if (new Set(rows.map(r => r.name)).size !== rows.length) return {flag: 'label'};
+    // Powers: the number under each plugin icon, now on the left and next on the right.
+    const nums = white.filter(l => midY(l) > top && midY(l) < mid && !/[a-z]{2}/i.test(l.t)).map(l => ({l, p: powerReads(l.t)})).filter(x => x.p.length);
+    const nowP = nums.filter(x => midX(x.l) < W / 2), nextP = nums.filter(x => midX(x.l) > W / 2);
+    if (nowP.length !== 1 || nextP.length > 1) return {flag: 'power', read: nums.map(x => x.l.t)};
+    const powNow = nowP[0].p, powNext = nextP.length ? nextP[0].p : null;
+    const fxOf = (c, name) => c.fx[Object.keys(c.fx).find(id => nameOf(id) === name)];
+    const valueAt = (c, name, i) => { const v = fxOf(c, name); return +v[Math.min(i, v.length - 1)]; };
+    const same = (a, b) => Math.abs(a - b) < 1e-6;
+    let fits = [];
+    chips.forEach((c, ci) => {
+      if (Object.keys(c.fx || {}).map(nameOf).sort().join('|') !== names) return;
+      c.lv.forEach((sg, i) => {
+        if (!powNow.includes(powerAt(c, sg[0], sg[1], i))) return;
+        if (rows.some(r => r.now != null && !same(r.now, valueAt(c, r.name, i)))) return;
+        const last = i === c.lv.length - 1;
+        if (powNext) {
+          if (last) return;
+          const n = c.lv[i + 1];
+          if (!powNext.includes(powerAt(c, n[0], n[1], i + 1))) return;
+          if (rows.some(r => r.next != null && !same(r.next, valueAt(c, r.name, i + 1)))) return;
+        }
+        fits.push({ci, c, i});
+      });
+    });
+    if (!fits.length) return {flag: 'stats', read: {power: powNow, next: powNext, rows}};
+    // Which of the four it is: the skill sentence must name exactly one, and agree with the labels.
+    const skill = skillHead ? dark.filter(l => midY(l) > skillHead.b[3]).sort((a, b) => midY(a) - midY(b)).map(l => l.t).join(' ') : '';
+    const kinds = skillSlots(skill);
+    const slots = new Set(fits.map(f => f.c.slot));
+    if (kinds.length > 1 || (kinds.length === 1 && !slots.has(kinds[0]))) return {flag: 'kind'};
+    if (kinds.length === 1) fits = fits.filter(f => f.c.slot === kinds[0]);
+    else if (slots.size > 1) return {flag: 'kind'};
+    if (fits.length > 1) return {flag: powNext ? 'unsure' : 'next', chip: fits[0].ci};
+    const {ci, c, i} = fits[0], [star, grade] = c.lv[i];
+    return {chip: ci, slot: c.slot - 1, level: i, star, grade, power: powerAt(c, star, grade, i), checked: true, starUp: true};
+  }
+
   /* A formation's popups to planner values. Each slot takes one plugin; two popups for the same
      slot can't both be right, so neither is used. */
   function assignPlugins(formation, reads) {
@@ -473,5 +568,5 @@
   }
 
   return {whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
-    buildingNames, matchName, findGrid, slotTiles, grayOf, slotDiff, alignShots, joinShots, assign, orderFlags, pluginParts, matchPlugin, pluginLevels, readPlugin, assignPlugins, GW, GH};
+    buildingNames, matchName, findGrid, slotTiles, grayOf, slotDiff, alignShots, joinShots, assign, orderFlags, pluginParts, matchPlugin, pluginLevels, readPlugin, assignPlugins, isStarUp, skillSlots, powerReads, statValue, readStarUp, GW, GH};
 });

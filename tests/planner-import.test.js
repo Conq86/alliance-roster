@@ -238,3 +238,78 @@ test('when two shots disagree, the tiles that differ are not taken on trust', ()
   const tiles = marked.map(t => ({...t, id: 'radar'}));
   assert.ok(I.assign(tiles, ref.buildings, Core.BUILDING_COPIES).flags.some(f => f.type === 'unsure'));
 });
+
+/* A Star-Up popup as the reader sees it: OCR lines with their boxes, on a 1054 px wide screenshot,
+   with the noise real screenshots give (the power icon read as a leading "1", arrows, stray marks). */
+const SKILL_TEXT = {
+  1: ['Troop takes 3% less damage from normal', 'attacks and counterattacks'],
+  2: ["Troop's normal and counterattack damage", 'increases by 3%'],
+  3: ["Blood Rose heroes' skill damage increases by 3%"],
+  4: ['Troop damage reduction increases by 3%'],
+  u1: ['Upon battle start, grants a shield (Shield Factor:', '), lasting 3 seconds; the troop takes 2% less'],
+  u2: ["Troop's normal and counterattack damage", 'increases by 6%. After the mod vehicle'],
+  u3: ["Reduces all enemy heroes' skill damage by", '%, while boosting your in-troop Wings of'],
+  u4: ['Troop damage reduction effect increases by', '%. After the mod vehicle casts a skill, Wings'],
+};
+function starUpShot(c, i, {next = true, skill = true, icon = true, values = true} = {}) {
+  const ultra = c.quality === 5, at = j => Object.keys(c.fx).map(id => [combat.effectNames[id], c.fx[id][Math.min(j, c.fx[id].length - 1)]]);
+  const dark = [{t: 'Hercules', b: [419, 183, 639, 233]}, {t: 'Tactical Plugin Star-Up', b: [265, 530, 788, 604]}, {t: 'Star-Up Progress [8', b: [321, 1012, 733, 1054]}];
+  const white = [{t: '4', b: [752, 849, 770, 870]}, {t: (icon ? '“1' : '') + powerAt(c, ...c.lv[i], i), b: [173, 903, 355, 937]}];
+  const green = [{t: 'ip', b: [488, 749, 566, 813]}];
+  if (next) white.push({t: String(powerAt(c, ...c.lv[i + 1], i + 1)), b: [760, 910, 884, 937]});
+  at(i).forEach(([[name, pct], v], r) => {
+    const y = 1204 + r * 54;
+    dark.push({t: name.replace("'", '’'), b: [108, y, 480, y + 30]});
+    if (values) white.push({t: `+${v}${pct ? '%' : ''}`, b: [560, y, 680, y + 28]});
+    green.push({t: '-s', b: [728, y + 6, 740, y + 20]});
+    if (next && values) green.push({t: `+${at(i + 1)[r][1]}${pct ? '%' : ','}`, b: [830, y, 925, y + 28]});
+  });
+  dark.push({t: 'Text Rating', b: [1, 1317, 120, 1339]}, {t: 'Tactical Plugin Skill', b: [334, 1363, 718, 1401]});
+  if (skill) SKILL_TEXT[(ultra ? 'u' : '') + c.slot].forEach((t, n) => dark.push({t, b: [110, 1437 + n * 45, 834, 1473 + n * 45]}));
+  dark.push({t: 'Cost', b: [485, 1589, 574, 1620]});
+  return {width: 1054, dark, white, green};
+}
+const starUp = (shot) => I.readStarUp(shot, combat.chips, powerAt, combat.effectNames);
+
+test('every plugin at every star and grade reads back from its Star-Up popup as itself', () => {
+  let n = 0;
+  combat.chips.forEach((c, ci) => {
+    for (let i = 0; i < c.lv.length - 1; i++) for (const icon of [true, false]) {
+      const r = starUp(starUpShot(c, i, {icon}));
+      assert.deepStrictEqual([r.flag, r.chip, r.level, r.slot], [undefined, ci, i, c.slot - 1], `${c.name} step ${i}`);
+      n++;
+    }
+  });
+  assert.ok(n > 3000);
+});
+
+test('a Star-Up popup is only taken when everything on it fits one plugin and one step', () => {
+  const chip = n => combat.chips.findIndex(c => c.name === n);
+  const pulse3 = combat.chips[chip('Electro Pulse Ⅲ - Blood Rose')], i = pulse3.lv.findIndex(sg => sg[0] === 1 && sg[1] === 0);
+  assert.strictEqual(powerAt(pulse3, 1, 0, i), 85200);
+  // Ⅱ at 2★ 5/8 shows the same 85,200 and stats now; without the next step it can't be told apart.
+  assert.strictEqual(starUp(starUpShot(pulse3, i, {next: false})).flag, 'next');
+  assert.strictEqual(starUp(starUpShot(pulse3, i)).chip, chip('Electro Pulse Ⅲ - Blood Rose'));
+  // Below Ultra, Electro Pulse and Capacitor Armor show the same labels and numbers: the skill decides.
+  assert.strictEqual(starUp(starUpShot(pulse3, i, {skill: false})).flag, 'kind');
+  const shot = starUpShot(pulse3, i);
+  shot.dark = shot.dark.map(l => /skill damage/.test(l.t) ? {...l, t: 'Troop damage reduction increases by 3%'} : l);
+  assert.strictEqual(starUp(shot).chip, chip('Capacitor Armor Ⅲ - Blood Rose'));
+  // An Ultra plugin is known by its labels, and the skill must not say otherwise.
+  const ultra = combat.chips[chip('Ultra Electro Pulse Ⅳ - Wings of Dawn')];
+  assert.strictEqual(starUp(starUpShot(ultra, 15, {skill: false})).level, 15);
+  const wrong = starUpShot(ultra, 15);
+  wrong.dark = wrong.dark.map(l => /enemy heroes/.test(l.t) ? {...l, t: 'Troop damage reduction increases by 3%'} : l);
+  assert.strictEqual(starUp(wrong).flag, 'kind');
+  // A value that doesn't fit is a reason to stop, not to pick the nearest.
+  const off = starUpShot(ultra, 15);
+  off.white = off.white.map(l => l.t === '+748' ? {...l, t: '+749'} : l);
+  assert.strictEqual(starUp(off).flag, 'stats');
+  // Values that didn't read leave power and next power to decide alone.
+  assert.strictEqual(starUp(starUpShot(ultra, 15, {values: false})).level, 15);
+  // Not a Star-Up popup.
+  assert.strictEqual(I.isStarUp([{t: 'Tactical Plugin Stats'}]), false);
+  assert.strictEqual(starUp({width: 1054, dark: [], white: [], green: []}).flag, 'starup');
+  const a = I.assignPlugins(1, [starUp(starUpShot(ultra, 15))]);
+  assert.deepStrictEqual(a.values, {'cfg:chip:1:2': chip('Ultra Electro Pulse Ⅳ - Wings of Dawn') + 1, 'plugin:1:2': 15});
+});
