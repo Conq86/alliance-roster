@@ -388,7 +388,7 @@ test('a research tree screenshot is placed on its rows, and one that fits two pl
   const t = ref.research.find(x => x.id === 'military-strategies');
   const ys = [...new Set(t.nodes.map(n => n.position.y))].sort((a, b) => a - b);
   const row = y => t.nodes.filter(n => n.position.y === y).sort((a, b) => a.position.x - b.position.x);
-  const shot = (from, to, show) => ys.slice(from, to).flatMap((y, r) => row(y).map((n, i) => ({x: 100 + i * 300, y: 400 + r * 450, value: show(n)})));
+  const shot = (from, to, show) => ys.slice(from, to).flatMap((y, r) => row(y).map(n => ({x: 527 + Math.sign(n.position.x) * 320, y: 400 + r * 450, value: show(n)})));
   const level = {'field-training': 7, 'camo-coating': 7, 'alloy-plate': 0, 'enhanced-armor': 5, 'aerocraft-material': 5};
   const show = n => n.id in level ? {level: level[n.id], of: n.maxLevel} : {max: true};
   const lower = I.placeTreeShot(shot(4, 9, show), t, 1054);
@@ -405,6 +405,21 @@ test('a research tree screenshot is placed on its rows, and one that fits two pl
   assert.strictEqual(I.placeTreeShot(shot(0, 2, () => ({max: true})), t, 1054).flag, 'tree-place');
   // A level on a node that doesn't go to that number doesn't fit anywhere.
   assert.strictEqual(I.placeTreeShot(shot(4, 9, n => n.id === 'recharge-shield' ? {level: 2, of: 10} : show(n)), t, 1054).flag, 'tree-fit');
+});
+
+test('a label hidden by something drawn over it leaves just that node unread', () => {
+  // Rapid Growth's lower half, with the left 1/10 covered (the game's floating Text Rating button sits there).
+  const t = ref.research.find(x => x.id === 'rapid-growth'), at = id => t.nodes.find(n => n.id === id).position;
+  const label = (id, value, y) => ({x: 527 + Math.sign(at(id).x) * 210, y, value});
+  const shot = [label('parallel-work-i', {level: 2, of: 15}, 450), label('woodcutter', {level: 1, of: 10}, 900),
+    label('food-warehouse', {level: 0, of: 10}, 1350), label('centralized-storage', {level: 0, of: 10}, 1350),
+    label('skillful-craftsman-2', {level: 0, of: 20}, 1800), label('hospital-expansion', {level: 0, of: 20}, 2250)];
+  const r = I.placeTreeShot(shot, t, 1054);
+  assert.deepStrictEqual(r.rows, [5, 6, 7, 8, 9]);
+  assert.deepStrictEqual(r.values, {'parallel-work-i': 2, woodcutter: 1, 'food-warehouse': 0, 'centralized-storage': 0, 'skillful-craftsman-2': 0, 'hospital-expansion': 0});
+  assert.ok(!('farming-technology' in r.values));
+  // Two labels on the same side of one row can't be placed.
+  assert.strictEqual(I.placeTreeShot([...shot, {...shot[1], x: shot[1].x + 30}], t, 1054).flag, 'tree-rows');
 });
 
 test('research labels: an OCR read is taken only when the game digits agree with it', () => {
@@ -424,4 +439,17 @@ test('research labels: an OCR read is taken only when the game digits agree with
 test('overview tiles are named in the game order, and a tile whose read is unclear stays unnamed', () => {
   const tiles = [['i New Heme §'], ['Shelter Bulding |'], ['| MilitanyAStrategies; I'], ['Repl Growth |'], ['Alfenee Reeegmiien', 'AllliancelRecognition]'], ['Fully Armee Allene'], ['wermg |', 'Training']].map(texts => ({texts}));
   assert.deepStrictEqual(I.assignTrees(tiles, ref.research), ['new-home', 'shelter-building', 'military-strategies', 'rapid-growth', 'alliance-recognition', 'fully-armed-alliance', null]);
+});
+
+test('research digits: every sample of the research font is read as itself by the rest of the set', () => {
+  const B = I.loadTemplates(require('../data/planner/import-digits.json'));
+  const R = I.loadTemplates(require('../data/planner/research-digits.json'));
+  R.forEach((t, i) => {
+    const c = I.classifyDigit(t.vec, B.concat(R.filter((_, j) => j !== i)));
+    assert.strictEqual(c.digit, t.digit);
+    assert.ok(c.margin >= 1.2);
+  });
+  // The research font's 3 is read as 8 by the Building List set alone, which is why the set exists.
+  const three = R.find(t => t.digit === 3);
+  assert.strictEqual(I.classifyDigit(three.vec, B).digit, 8);
 });

@@ -947,7 +947,7 @@
      only here), and every value is shown for review: anything that didn't read cleanly starts unticked or
      is left out with the reason, so nothing is guessed. Saving takes a restore point first, so Undo works. */
   const Imp=window.POWPlannerImport;
-  let shot=null,ocr=null,digitT=null;
+  let shot=null,ocr=null,digitT=null,researchT=null;
   function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(Error('load'));document.head.append(s);});}
   async function ocrWorker(){
     if(ocr)return ocr;
@@ -1065,11 +1065,13 @@
   // Techs overview and tree screens. The overview marks whole trees MAX; a tree screen sets each node it shows.
   async function readResearchShots(files){
     if(!digitT){const r=await fetch('data/planner/import-digits.json?v=20261215-i1');if(!r.ok)throw Error('data');digitT=Imp.loadTemplates(await r.json());}
+    // Research labels use their own font; its digits are added to the Building List ones.
+    if(!researchT){const r=await fetch('data/planner/research-digits.json?v=20261216-r1');if(!r.ok)throw Error('data');researchT=digitT.concat(Imp.loadTemplates(await r.json()));}
     const trees=data.research,names=trees.map(t=>({id:t.id,name:t.name})),bad=[],flags=[],seen={},status={},from={};
     const read=async(img,w,ink,chars)=>{
       if(ink!=='white'){const a=Imp.researchLabel(await ocrOnly(Imp.wordImage(img,w,Imp.RESEARCH_INK[ink]),chars)),b=Imp.researchLabel(await ocrOnly(Imp.wordImage(img,w,Imp.strictInk[ink]),chars));return a&&b&&a.max&&b.max?a:null;}
       const texts=[];for(const k of ['RESEARCH_INK','strictInk'])for(const psm of ['7','8','13'])texts.push(await ocrOnly(Imp.wordImage(img,w,Imp[k].white),chars,psm));
-      return Imp.confirmLabel(texts,Imp.labelGlyphs(img,w,Imp.RESEARCH_INK.white,digitT));
+      return Imp.confirmLabel(texts,Imp.labelGlyphs(img,w,Imp.RESEARCH_INK.white,researchT));
     };
     for(const [n,file] of files.entries()){
       shotStatus(`Reading screenshot ${n+1} of ${files.length}…`);

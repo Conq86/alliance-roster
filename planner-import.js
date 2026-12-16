@@ -899,9 +899,11 @@
     return inkImage(img, 120 * u, 100 * u, 814 * u, 80 * u, (r, g, b) => r > 200 && g > 180 && b > 150, 1);
   }
   /* Places the labels read on one tree screenshot onto the tree's rows. Rows in the data are 120 apart,
-     and on screen evenly spaced too, so a gap of two spacings is a row with nothing read on it. Each row
-     must show as many labels as the tree has nodes there, and a "7/10" must be on a node that goes to 10.
-     Exactly one place in the tree must fit, or nothing is taken from the screenshot. */
+     and on screen evenly spaced too, so a gap of two spacings is a row with nothing read on it. A row holds
+     at most one node left of centre, one in the centre and one right of it, so each label goes to the node on
+     its side. A label can be missing (something drawn over it, or a read that wasn't sure), and that node is
+     just left unread. A "7/10" must be on a node that goes to 10. Exactly one place in the tree must fit, or
+     nothing is taken from the screenshot. */
   function placeTreeShot(labels, tree, width) {
     const u = width / 1054, rows = [];
     for (const l of [...labels].sort((a, b) => a.y - b.y)) {
@@ -911,17 +913,22 @@
     if (!rows.length) return {flag: 'tree-empty'};
     const gaps = rows.slice(1).map((r, i) => r.y - rows[i].y), step = gaps.length ? Math.min(...gaps) : 0;
     if (step && gaps.some(g => Math.abs(g / step - Math.round(g / step)) > 0.15)) return {flag: 'tree-rows'};
-    rows.forEach(r => { r.at = step ? Math.round((r.y - rows[0].y) / step) : 0; r.labels.sort((a, b) => a.x - b.x); });
+    const side = l => Math.abs(l.x - width / 2) < 60 * u ? 0 : Math.sign(l.x - width / 2);
+    for (const r of rows) {
+      r.at = step ? Math.round((r.y - rows[0].y) / step) : 0;
+      if (new Set(r.labels.map(side)).size !== r.labels.length) return {flag: 'tree-rows'};
+    }
     const ys = [...new Set(tree.nodes.map(n => n.position.y))].sort((a, b) => a - b);
-    const layout = ys.map(y => tree.nodes.filter(n => n.position.y === y).sort((a, b) => a.position.x - b.position.x));
+    const layout = ys.map(y => tree.nodes.filter(n => n.position.y === y));
+    const nodeAt = (L, l) => L.find(n => Math.sign(n.position.x) === side(l));
     const fits = [];
     for (let o = 0; o + rows[rows.length - 1].at < layout.length; o++) {
-      const ok = rows.every(r => { const L = layout[o + r.at]; return L.length === r.labels.length && r.labels.every((l, i) => l.value.max || l.value.of === L[i].maxLevel); });
+      const ok = rows.every(r => r.labels.every(l => { const n = nodeAt(layout[o + r.at], l); return n && (l.value.max || l.value.of === n.maxLevel); }));
       if (ok) fits.push(o);
     }
     if (fits.length !== 1) return {flag: fits.length ? 'tree-place' : 'tree-fit', found: fits.length};
     const values = {};
-    for (const r of rows) layout[fits[0] + r.at].forEach((n, i) => { const v = r.labels[i].value; values[n.id] = v.max ? n.maxLevel : v.level; });
+    for (const r of rows) for (const l of r.labels) { const n = nodeAt(layout[fits[0] + r.at], l); values[n.id] = l.value.max ? n.maxLevel : l.value.level; }
     return {values, rows: rows.map(r => fits[0] + r.at)};
   }
   /* Overview: each tree's tile shows its name over MAX or a percent. Names are pale text with a dark
