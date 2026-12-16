@@ -622,8 +622,9 @@
   }
   function researchCatalogue() {
     const order=['new-home','shelter-building','elite-troops','hero-training','hq-management','military-strategies','siege-to-seize','peace-shield','rapid-growth','field','army-building','alliance-recognition','fully-armed-alliance','unit-special-training','army-expansion','rider-training','assaulter-training','shooter-training','age-of-steel','tactical-master','leaders-will'];
-    return `<div class="p-catalog">${order.map(id=>data.research.find(t=>t.id===id)).filter(t=>t.name.toLowerCase().includes(query.toLowerCase())).map(t=>{
-      const list=entries.filter(e=>e.group===t.id),max=list.reduce((s,e)=>s+e.max,0),done=list.reduce((s,e)=>s+value(e.key),0),left=list.map(e=>costs(e,value(e.key),e.max)),badges=left.reduce((s,c)=>s+(c.amounts.badges||0),0),time=left.reduce((s,c)=>s+c.time,0),usesBadges=list.some(e=>e.raw.badgeCost?.some(Boolean)),gates=gateCheck(t),locked=gates.some(g=>g.met===false)&&!done,pct=Math.round(done/max*100);
+    const link=Imp&&mode==='progress'&&!query?`<div class="p-group-row p-shot-row"><button class="p-text-button p-shot-open" data-action="shot-open" data-kind="research">Read screenshots</button></div>`:'';
+    return `${link}<div class="p-catalog">${order.map(id=>data.research.find(t=>t.id===id)).filter(t=>t.name.toLowerCase().includes(query.toLowerCase())).map(t=>{
+      const list=entries.filter(e=>e.group===t.id),max=list.reduce((s,e)=>s+e.max,0),done=list.reduce((s,e)=>s+value(e.key),0),left=list.map(e=>costs(e,value(e.key),e.max)),badges=left.reduce((s,c)=>s+(c.amounts.badges||0),0),time=left.reduce((s,c)=>s+c.time,0),usesBadges=list.some(e=>e.raw.badgeCost?.some(Boolean)),gates=gateCheck(t),locked=gates.some(g=>g.met===false)&&!done,pct=Math.floor(done*100/max);
       return `<button class="p-tree-tile ${locked?'locked':''} ${done>=max?'complete':''}" data-tree="${t.id}" aria-label="${esc(t.name)}, ${pct}% complete${locked?', locked':''}">${picture(treeArt(t.id))}<div class="p-tree-body"><h3>${esc(t.name)}</h3><div class="p-tree-meta">${done>=max?'<span>Complete ✓</span>':`<span>${usesBadges?`${fmt(badges)} badges left`:'No badges needed'}</span><span>${duration(time)} left</span>`}</div><div class="p-bar" aria-hidden="true"><i style="width:${pct}%"></i></div><small>${fmt(done)} / ${fmt(max)} levels · ${pct}%</small>${locked?`<div class="p-gates">${gates.filter(g=>g.met===false).map(gateText).join('')}</div>`:''}</div></button>`;
     }).join('')}</div>`;
   }
@@ -969,9 +970,9 @@
     return ((await w.recognize(c)).data.lines||[]).map(l=>({t:(l.text||'').trim(),b:[l.bbox.x0,l.bbox.y0,l.bbox.x1,l.bbox.y1]})).filter(l=>l.t);
   }
   // One line of only the characters given, as for the "+N" Mythic mark on a gear tile.
-  async function ocrOnly(img,chars){
+  async function ocrOnly(img,chars,psm='7'){
     const w=await ocrWorker();await w.setParameters({tessedit_char_whitelist:chars});
-    try{return await ocrText(img,'7');}finally{await w.setParameters({tessedit_char_whitelist:''});}
+    try{return await ocrText(img,psm);}finally{await w.setParameters({tessedit_char_whitelist:''});}
   }
   async function fileImage(file){
     let src;
@@ -1061,9 +1062,59 @@
     const rows=heroes.filter(h=>Object.keys(h.set).length).map(h=>({key:'hero:'+h.id,set:h.set,hero:h,doubt:h.flags.some(f=>f.type==='hero-total'||f.type==='hero-gear-fixed')}));
     return {kind:'heroes',heroes,rows,flags:[],bad,files:files.length};
   }
+  // Techs overview and tree screens. The overview marks whole trees MAX; a tree screen sets each node it shows.
+  async function readResearchShots(files){
+    if(!digitT){const r=await fetch('data/planner/import-digits.json?v=20261215-i1');if(!r.ok)throw Error('data');digitT=Imp.loadTemplates(await r.json());}
+    const trees=data.research,names=trees.map(t=>({id:t.id,name:t.name})),bad=[],flags=[],seen={},status={},from={};
+    const read=async(img,w,ink,chars)=>{
+      if(ink!=='white'){const a=Imp.researchLabel(await ocrOnly(Imp.wordImage(img,w,Imp.RESEARCH_INK[ink]),chars)),b=Imp.researchLabel(await ocrOnly(Imp.wordImage(img,w,Imp.strictInk[ink]),chars));return a&&b&&a.max&&b.max?a:null;}
+      const texts=[];for(const k of ['RESEARCH_INK','strictInk'])for(const psm of ['7','8','13'])texts.push(await ocrOnly(Imp.wordImage(img,w,Imp[k].white),chars,psm));
+      return Imp.confirmLabel(texts,Imp.labelGlyphs(img,w,Imp.RESEARCH_INK.white,digitT));
+    };
+    for(const [n,file] of files.entries()){
+      shotStatus(`Reading screenshot ${n+1} of ${files.length}…`);
+      let img;try{img=await fileImage(file);}catch(_){bad.push(n+1);continue;}
+      const hit=Imp.matchName((await ocrText(Imp.treeTitleImage(img),'7')).trim(),names),labels=[];
+      for(const [ink,chars] of hit?[['green','MAX'],['white','0123456789/']]:[['yellow','MAX'],['white','0123456789%']])
+        for(const w of Imp.colorWords(img,Imp.RESEARCH_INK[ink])){const v=await read(img,w,ink,chars);if(v)labels.push({x:(w.x0+w.x1)/2,y:(w.y0+w.y1)/2,box:w,value:v});}
+      if(hit){
+        const t=trees.find(x=>x.id===hit.id),r=Imp.placeTreeShot(labels.filter(l=>l.value.max||l.value.of),t,img.width);
+        if(r.flag){flags.push({type:r.flag,shot:n+1,tree:t.id});continue;}
+        const got=seen[t.id]||={};
+        for(const [node,lv] of Object.entries(r.values)){if(node in got&&got[node]!==lv)got[node]=NaN;else got[node]=lv;}
+        (from[t.id]||=[]).push(n+1);
+      }else{
+        const tiles=[];
+        for(const l of labels.filter(l=>l.value.max||l.value.pct!=null).sort((a,b)=>Math.abs(a.y-b.y)<40*img.width/1054?a.x-b.x:a.y-b.y)){
+          const texts=[];for(const im of Imp.overviewNameImages(img,l.box))texts.push((await ocrText(im,'6')).replace(/\s+/g,' '));
+          tiles.push({texts,value:l.value});
+        }
+        if(!tiles.length){bad.push(n+1);continue;}
+        const ids=Imp.assignTrees(tiles,trees);let unnamed=0;
+        tiles.forEach((t,i)=>{const id=ids[i];if(!id){unnamed++;return;}if(id in status&&JSON.stringify(status[id])!==JSON.stringify(t.value))status[id]={differ:true};else status[id]=t.value;});
+        if(unnamed)flags.push({type:'tree-unnamed',shot:n+1,count:unnamed});
+      }
+    }
+    const rows=[],checks=[];
+    for(const t of trees){
+      const list=entries.filter(e=>e.kind==='research'&&e.group===t.id),got=seen[t.id]||{},st=status[t.id],set={};
+      if(st?.differ){flags.push({type:'tree-differ',tree:t.id});continue;}
+      for(const e of list){
+        const node=e.raw.id;let lv=got[node];
+        if(Number.isNaN(lv)){flags.push({type:'node-differ',tree:t.id,node:e.name});continue;}
+        if(st?.max){if(lv!=null&&lv!==e.max){flags.push({type:'max-differ',tree:t.id,node:e.name});continue;}lv=e.max;}
+        if(lv!=null&&lv!==current(e.key))set[e.key]=lv;
+      }
+      if(!Object.keys(set).length&&!st&&!from[t.id])continue;
+      const after=k=>k in set?set[k]:current(k),pct=list.length?Math.floor(list.reduce((s,e)=>s+after(e.key),0)*100/list.reduce((s,e)=>s+e.max,0)):0;
+      const row={key:'tree:'+t.id,set,tree:t,shots:from[t.id]||[],game:st?.max?100:st?.pct,pct,doubt:st?.pct!=null&&pct!==st.pct};
+      if(Object.keys(set).length)rows.push(row);else checks.push(row);
+    }
+    return {kind:'research',rows,checks,flags,bad,files:files.length};
+  }
   async function runShotImport(files){
     shot={...shot,busy:true,result:null,error:''};drawer(shotView(),'shot-import');
-    try{shot.result=shot.kind==='plugins'?await readPluginShots(files,shot.formation):shot.kind==='heroes'?await readHeroShots(files):await readBuildingShots(files);}
+    try{shot.result=shot.kind==='plugins'?await readPluginShots(files,shot.formation):shot.kind==='heroes'?await readHeroShots(files):shot.kind==='research'?await readResearchShots(files):await readBuildingShots(files);}
     catch(_){shot.error='The screenshot reader could not start. Check your connection and try again: it downloads about 7 MB the first time.';}
     finally{shot.busy=false;if(ocr){ocr.terminate().catch(()=>{});ocr=null;}}
     if(root.querySelector(':scope>dialog.p-drawer[data-item="shot-import"]'))drawer(shotView(),'shot-import');
@@ -1093,6 +1144,7 @@
     const w=heroWhat[t]||t;
     return fl.found>1?`More than one setting gives ${name}'s ${w} line, so it was left as it is.`:`No setting in the planner gives ${name}'s ${w} line, so it was left as it is. Check it in the game.`;
   }
+  const treeName=id=>data.research.find(t=>t.id===id)?.name||title(id);
   function shotFlagText(fl,r){
     const where=t=>`screenshot ${t.shot}`,name=t=>t.id?title(t.id):'A building';
     switch(fl.type){
@@ -1105,12 +1157,19 @@
       case 'align':return `Screenshot ${fl.shot} matched more than one place in the list. Check the buildings on it.`;
       case 'disagree':return `Screenshots ${fl.with} and ${fl.shot} show the same row differently, maybe because one is older. Those buildings start unticked.`;
       case 'tab':return `Screenshot ${fl.shot}: couldn't tell whether it shows Shelter or Military. Its rows were still read.`;
+      case 'tree-empty':return `Screenshot ${fl.shot} shows ${treeName(fl.tree)} but no levels read on it, so it was left out.`;
+      case 'tree-rows':case 'tree-fit':return `Screenshot ${fl.shot}: the levels read on ${treeName(fl.tree)} don't fit the tree's rows, so it was left out. A level may have misread; try it again.`;
+      case 'tree-place':return `Screenshot ${fl.shot}: ${fl.found} places in ${treeName(fl.tree)} look the same, so it couldn't be placed. Include a row with a number such as 7/10.`;
+      case 'tree-unnamed':return `Screenshot ${fl.shot}: ${fl.count} tree name${fl.count>1?'s':''} didn't read clearly, so ${fl.count>1?'those trees were':'that tree was'} left as ${fl.count>1?'they are':'it is'}.`;
+      case 'tree-differ':return `${treeName(fl.tree)} shows differently on two overview screenshots, so it was left as it is.`;
+      case 'node-differ':return `${fl.node} in ${treeName(fl.tree)} reads differently on two screenshots, so it was left as it is.`;
+      case 'max-differ':return `${treeName(fl.tree)} is MAX on the overview but ${fl.node} reads lower on its tree screen, so that node was left as it is.`;
       case 'slot':return `Two screenshots show a ${combatData.chipSlots[fl.slot+1]} for this formation, so neither was used.`;
       default:return '';
     }
   }
   function shotView(){
-    const s=shot,head=s.kind==='plugins'?'Plugins from screenshots':s.kind==='heroes'?'Heroes from screenshots':'Buildings from screenshots';
+    const s=shot,head=s.kind==='plugins'?'Plugins from screenshots':s.kind==='heroes'?'Heroes from screenshots':s.kind==='research'?'Research from screenshots':'Buildings from screenshots';
     if(s.busy)return `<h2>${head}</h2><p data-shot-status aria-live="polite">${esc(s.status||'Starting the reader…')}</p><p class="p-note">Everything is read on this device. The first time, the reader downloads about 7 MB.</p>`;
     if(s.error)return `<h2>${head}</h2><p class="p-note warn">${esc(s.error)}</p><button class="btn" data-action="shot-again">Try again</button>`;
     if(!s.result){
@@ -1118,17 +1177,25 @@
       if(s.kind==='plugins')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open the vehicle's Tactical Plugin screen and pick a formation.</li><li>Tap each of its 4 plugins and screenshot the popup that opens (Star-Up or Stats both work).</li><li>Choose the same formation here, then pick those 4 screenshots.</li></ol>
         <label class="p-shot-form">Formation <select data-shot-formation>${[0,1,2,3].map(f=>`<option value="${f}" ${f===s.formation?'selected':''}>Formation ${ROMAN[f]}</option>`).join('')}</select></label>${pick}
         <p class="p-note">The choice here decides which formation they go to. A plugin is only taken when everything the popup shows (power, stats, next star-up and skill) fits one plugin at one exact star and grade.</p>`;
+      if(s.kind==='research')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open Techs and screenshot the list of trees. Trees marked MAX are set from that alone.</li><li>For a tree that isn't MAX, open it and screenshot it from top to bottom. Each screenshot should show part of the last one.</li><li>Pick all of them here, in any order.</li></ol>${pick}
+        <p class="p-note">A level is only taken when its row and its number fit the tree exactly. The tree's percent in the game is checked against the planner.</p>`;
       if(s.kind==='heroes')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open a hero and screenshot the hero screen.</li><li>Tap the hero's power and screenshot the popup that opens.</li><li>Do the same for any other heroes, then pick all the screenshots here, in any order.</li></ol>${pick}
         <p class="p-note">The popup's power lines are exact, so a value is only taken when one setting gives that line. Anything that fits more than one way is listed and left as it is.</p>`;
       return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open Building List.</li><li>On Shelter, screenshot the first page, scroll, and screenshot again until you reach the end. Each page should show part of the last one.</li><li>Do the same on Military.</li><li>Pick all of them here, in any order.</li></ol>${pick}
         <p class="p-note">Screenshots are read on this device and never uploaded. You'll see every change before anything is saved.</p>`;
     }
     const r=s.result,warn=r.flags.map(fl=>shotFlagText(fl,r)).filter(Boolean);
-    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':r.kind==='heroes'?'a hero screen (no hero name read at the top)':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
+    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':r.kind==='heroes'?'a hero screen (no hero name read at the top)':r.kind==='research'?'Techs or a research tree':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
     const list=warn.length?`<ul class="p-shot-flags">${warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:'';
     const changed=r.rows.filter(x=>x.set||x.to!==x.from||(x.key2&&x.to2!==x.from2));
     let body;
-    if(r.kind==='heroes'){
+    if(r.kind==='research'){
+      const line=x=>{const n=Object.keys(x.set).length,check=x.game!=null?` Game ${x.game}%, planner ${x.pct}%${x.pct===x.game?', a match':''}${n?' after saving':''}.`:'';return `${esc(x.tree.name)}${n?`: ${n} level${n>1?'s':''} to change`:''}.${check}${x.doubt?` <small>${n?'The percent doesn\'t match, so this tree starts unticked. ':''}Screenshot the whole tree to set its nodes.</small>`:''}`;};
+      body=`<p>Read ${r.rows.length+r.checks.length} research tree${r.rows.length+r.checks.length===1?'':'s'} from ${r.files} screenshot${r.files>1?'s':''}.</p>${list}
+        ${r.rows.length?`<ul class="p-shot-reads">${r.rows.map(x=>`<li class="${x.doubt?'doubt':''}"><input type="checkbox" data-shot-row="${esc(x.key)}" ${x.doubt?'':'checked'} aria-label="Save ${esc(x.tree.name)}"> ${line(x)}</li>`).join('')}</ul>`:''}
+        ${r.checks.filter(x=>x.doubt).map(x=>`<p class="p-note warn">${esc(x.tree.name)}: game ${x.game}%, planner ${x.pct}%. Screenshot the whole tree to set its nodes.</p>`).join('')}
+        ${r.checks.some(x=>!x.doubt)?`<p class="p-note">Already match the game: ${esc(r.checks.filter(x=>!x.doubt).map(x=>x.tree.name).join(', '))}.</p>`:''}`;
+    }else if(r.kind==='heroes'){
       const items=r.heroes.map(h=>{
         const name=hero(h.id)?.name||title(h.id),row=r.rows.find(x=>x.hero===h),notes=h.flags.map(f=>heroFlagText(f,name)).filter(Boolean);
         for(const x of h.account||[])notes.push(`${name}'s popup shows ${heroLineName[x.k]} ${fmt(x.game)}; the planner gives ${fmt(x.planner)} from your account settings, so those settings are off, not ${name}.`);
@@ -1147,7 +1214,7 @@
         ${r.missing.length?`<p class="p-note">Not on these screenshots, so left as they are: ${esc(r.missing.join(', '))}.</p>`:''}`;
     }
     let power='';
-    if(r.kind!=='heroes'){
+    if(r.kind!=='heroes'&&r.kind!=='research'){
     const me=people&&store.player&&people.find(p=>p.uid===store.player.uid),game=me?.profile?.powerBreakdown;
     const part=r.kind==='plugins'?'vehicle':'building',over=k=>{const x=changed.find(x=>x.key===k||x.key2===k);return x?(x.key===k?x.to:x.to2):current(k);};
     const before=plannerPower()[part],after=plannerPower(over)[part],gv=game?Number(game[part])||0:0;
@@ -1161,7 +1228,7 @@
     const rows=r.rows.filter(x=>keys.has(x.key));if(!rows.length){closeDrawer();return;}
     checkpoint();
     for(const x of rows){if(x.set){Object.assign(store.current,x.set);continue;}store.current[x.key]=x.to;if(x.key2)store.current[x.key2]=x.to2;}
-    if(save())message=r.kind==='heroes'?`Saved ${rows.length} hero${rows.length>1?'es':''} from your screenshots. Undo puts back what you had.`:r.kind==='plugins'?`Saved ${rows.length} plugin${rows.length>1?'s':''} for Formation ${ROMAN[r.formation]} from your screenshots. Undo puts back what you had.`:`Saved ${rows.length} building level${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`;
+    if(save())message=r.kind==='research'?`Saved ${rows.length} research tree${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`:r.kind==='heroes'?`Saved ${rows.length} hero${rows.length>1?'es':''} from your screenshots. Undo puts back what you had.`:r.kind==='plugins'?`Saved ${rows.length} plugin${rows.length>1?'s':''} for Formation ${ROMAN[r.formation]} from your screenshots. Undo puts back what you had.`:`Saved ${rows.length} building level${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`;
     shot=null;closeDrawer();render();
   }
   function closeDrawer() {root.querySelector('.p-drawer')?.close();}
@@ -1548,7 +1615,7 @@
     if (action === 'profile-hq') { const me = people && store.player && people.find(p => p.uid === store.player.uid), e = byKey.get('b:headquarters'); if (me && me.hq && e) { checkpoint(); store.current['b:headquarters'] = Math.min(e.max, me.hq); save(); message = `HQ ${me.hq} saved from the ${readDay(me.at)} read.`; render(); } return; }
     if (action === 'hide-appstrip') { try { localStorage.setItem(STRIP_KEY, String(Date.now())); } catch (_) {} render(); return; }
     if (action === 'import') { root.querySelector('[data-import]').click(); return; }
-    if (action === 'shot-open') { shot={kind:['plugins','heroes'].includes(b.dataset.kind)?b.dataset.kind:'buildings',formation:formation||0,result:null,busy:false,error:''}; drawer(shotView(),'shot-import'); return; }
+    if (action === 'shot-open') { shot={kind:['plugins','heroes','research'].includes(b.dataset.kind)?b.dataset.kind:'buildings',formation:formation||0,result:null,busy:false,error:''}; drawer(shotView(),'shot-import'); return; }
     if (action === 'shot-again') { if(shot){shot.result=null;shot.error='';drawer(shotView(),'shot-import');} return; }
     if (action === 'shot-apply') return applyShots();
     if (action === 'requirements') return includeRequirements();

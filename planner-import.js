@@ -803,6 +803,173 @@
     return {values, flags, account: {structure: L.structure, techs: L.techs, vehicle: L.vehicle}};
   }
 
-  return {gearPlusImage, plusDigit, mergeHeroReads, heroNameImage, heroPowerLines, heroGear, gearHexes, readHeroShot, solveHero, whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
+
+  /* ---- Research: the Techs overview and the tree screens. ---- */
+  // Labels on these screens are drawn in one flat colour each: green MAX and white "7/10" under tree nodes,
+  // yellow MAX and white "82%" on the overview. Each is found as a run of letter-sized blobs of that colour.
+  const RESEARCH_INK = {
+    white: (r, g, b) => r > 215 && g > 215 && b > 215,
+    green: (r, g, b) => g > 170 && g - r > 60 && g - b > 60,
+    yellow: (r, g, b) => r > 225 && g > 150 && g < 225 && b < 130
+  };
+  function colorWords(img, ink) {
+    const W = img.width, H = img.height, u = W / 1054, d = img.data, seen = new Uint8Array(W * H), comps = [];
+    const on = i => ink(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+    const y0 = Math.round(H * 0.09), y1 = Math.round(H * 0.93);
+    for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (seen[i] || !on(i)) continue;
+      const c = {x0: x, x1: x, y0: y, y1: y}, stack = [i];
+      seen[i] = 1;
+      while (stack.length) {
+        const j = stack.pop(), jx = j % W, jy = (j - jx) / W;
+        if (jx < c.x0) c.x0 = jx; if (jx > c.x1) c.x1 = jx; if (jy < c.y0) c.y0 = jy; if (jy > c.y1) c.y1 = jy;
+        for (const [k, kx, ky] of [[j - 1, jx - 1, jy], [j + 1, jx + 1, jy], [j - W, jx, jy - 1], [j + W, jx, jy + 1]]) {
+          if (kx < 0 || kx >= W || ky < y0 || ky >= y1 || seen[k] || !on(k)) continue;
+          seen[k] = 1; stack.push(k);
+        }
+      }
+      comps.push(c);
+    }
+    const glyphs = comps.filter(c => { const h = c.y1 - c.y0 + 1, w = c.x1 - c.x0 + 1; return h >= 18 * u && h <= 42 * u && w >= 2 * u && w <= 34 * u; }).sort((a, b) => a.x0 - b.x0);
+    const words = [];
+    for (const g of glyphs) {
+      const w = words.find(w => Math.abs((w.y0 + w.y1) / 2 - (g.y0 + g.y1) / 2) < 10 * u && g.x0 - w.x1 < 14 * u && g.x0 >= w.x0);
+      if (w) { w.x1 = Math.max(w.x1, g.x1); w.y0 = Math.min(w.y0, g.y0); w.y1 = Math.max(w.y1, g.y1); w.n++; }
+      else words.push({x0: g.x0, x1: g.x1, y0: g.y0, y1: g.y1, n: 1});
+    }
+    return words.filter(w => w.n >= 2 && w.x1 - w.x0 >= 30 * u && w.x1 - w.x0 <= 140 * u);
+  }
+  // A crop of one word, the ink black on white and scaled up, for the OCR.
+  function inkImage(img, x0, y0, w, h, ink, scale = 2) {
+    x0 = Math.round(x0); y0 = Math.round(y0); w = Math.round(w); h = Math.round(h);
+    const W = w * scale, H = h * scale, out = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const sx = x0 + Math.floor(x / scale), sy = y0 + Math.floor(y / scale), o = (y * W + x) * 4;
+      let v = 255;
+      if (sx >= 0 && sy >= 0 && sx < img.width && sy < img.height) { const i = (sy * img.width + sx) * 4; if (ink(img.data[i], img.data[i + 1], img.data[i + 2])) v = 0; }
+      out[o] = out[o + 1] = out[o + 2] = v; out[o + 3] = 255;
+    }
+    return {width: W, height: H, data: out};
+  }
+  function wordImage(img, w, ink) { const u = img.width / 1054; return inkImage(img, w.x0 - 12 * u, w.y0 - 8 * u, w.x1 - w.x0 + 24 * u, w.y1 - w.y0 + 16 * u, ink); }
+  const strictInk = {
+    white: (r, g, b) => r > 235 && g > 235 && b > 235,
+    green: (r, g, b) => g > 190 && g - r > 70 && g - b > 70,
+    yellow: (r, g, b) => r > 235 && g > 160 && g < 215 && b < 110
+  };
+  // What a label says: MAX, a level such as 7/10, or a tree's percent.
+  function researchLabel(t) {
+    t = String(t || '').replace(/\s/g, '');
+    if (/^M[A4]X$/i.test(t)) return {max: true};
+    let m = t.match(/^(\d{1,2})\/(\d{1,2})$/);
+    if (m && +m[1] <= +m[2]) return {level: +m[1], of: +m[2]};
+    m = t.match(/^(\d{1,3})%$/);
+    if (m && +m[1] <= 100) return {pct: +m[1]};
+    return null;
+  }
+  /* The game's digits, read against the same templates as building levels, settle what the OCR is unsure
+     of between 1 and 7 or 5 and 8. A label is taken only when one OCR read fits those digits. */
+  function labelGlyphs(img, w, ink, templates) {
+    const u = img.width / 1054, x0 = Math.round(w.x0 - 4 * u), y0 = Math.round(w.y0 - 4 * u), W = Math.round(w.x1 - w.x0 + 8 * u), H = Math.round(w.y1 - w.y0 + 8 * u), m = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const sx = x0 + x, sy = y0 + y;
+      if (sx < 0 || sy < 0 || sx >= img.width || sy >= img.height) continue;
+      const i = (sy * img.width + sx) * 4;
+      m[y * W + x] = ink(img.data[i], img.data[i + 1], img.data[i + 2]) ? 1 : 0;
+    }
+    return glyphs({w: W, h: H, m}).map(g => classifyDigit(g.vec, templates));
+  }
+  function confirmLabel(texts, digits) {
+    const fits = new Map();
+    for (const t of texts) {
+      const v = researchLabel(t);
+      if (!v || v.max) continue;
+      const parts = v.pct != null ? [String(v.pct), null] : [String(v.level), String(v.of)];
+      const want = v.pct != null ? parts[0].length + 1 : parts[0].length + 1 + parts[1].length;
+      if (digits.length !== want) continue;
+      const pos = v.pct != null ? [...parts[0]].map((d, i) => [i, d]) : [...[...parts[0]].map((d, i) => [i, d]), ...[...parts[1]].map((d, i) => [parts[0].length + 1 + i, d])];
+      if (pos.every(([i, d]) => digits[i].digit === +d && digits[i].margin >= 1.2)) fits.set(JSON.stringify(v), v);
+    }
+    return fits.size === 1 ? [...fits.values()][0] : null;
+  }
+  // Tree screens: the title at the top names the tree.
+  function treeTitleImage(img) {
+    const W = img.width, u = W / 1054;
+    return inkImage(img, 120 * u, 100 * u, 814 * u, 80 * u, (r, g, b) => r > 200 && g > 180 && b > 150, 1);
+  }
+  /* Places the labels read on one tree screenshot onto the tree's rows. Rows in the data are 120 apart,
+     and on screen evenly spaced too, so a gap of two spacings is a row with nothing read on it. Each row
+     must show as many labels as the tree has nodes there, and a "7/10" must be on a node that goes to 10.
+     Exactly one place in the tree must fit, or nothing is taken from the screenshot. */
+  function placeTreeShot(labels, tree, width) {
+    const u = width / 1054, rows = [];
+    for (const l of [...labels].sort((a, b) => a.y - b.y)) {
+      const r = rows.find(r => Math.abs(r.y - l.y) < 25 * u);
+      if (r) r.labels.push(l); else rows.push({y: l.y, labels: [l]});
+    }
+    if (!rows.length) return {flag: 'tree-empty'};
+    const gaps = rows.slice(1).map((r, i) => r.y - rows[i].y), step = gaps.length ? Math.min(...gaps) : 0;
+    if (step && gaps.some(g => Math.abs(g / step - Math.round(g / step)) > 0.15)) return {flag: 'tree-rows'};
+    rows.forEach(r => { r.at = step ? Math.round((r.y - rows[0].y) / step) : 0; r.labels.sort((a, b) => a.x - b.x); });
+    const ys = [...new Set(tree.nodes.map(n => n.position.y))].sort((a, b) => a - b);
+    const layout = ys.map(y => tree.nodes.filter(n => n.position.y === y).sort((a, b) => a.position.x - b.position.x));
+    const fits = [];
+    for (let o = 0; o + rows[rows.length - 1].at < layout.length; o++) {
+      const ok = rows.every(r => { const L = layout[o + r.at]; return L.length === r.labels.length && r.labels.every((l, i) => l.value.max || l.value.of === L[i].maxLevel); });
+      if (ok) fits.push(o);
+    }
+    if (fits.length !== 1) return {flag: fits.length ? 'tree-place' : 'tree-fit', found: fits.length};
+    const values = {};
+    for (const r of rows) layout[fits[0] + r.at].forEach((n, i) => { const v = r.labels[i].value; values[n.id] = v.max ? n.maxLevel : v.level; });
+    return {values, rows: rows.map(r => fits[0] + r.at)};
+  }
+  /* Overview: each tree's tile shows its name over MAX or a percent. Names are pale text with a dark
+     edge on a pale picture, so several crops of the edge are read and the best match kept. */
+  function overviewNameImages(img, box) {
+    const u = img.width / 1054, cx = (box.x0 + box.x1) / 2, out = [];
+    for (const th of [150, 250]) for (const [dy, h] of [[-80, 76], [-140, 136], [-70, 60]]) out.push(inkImage(img, cx - 172 * u, box.y0 + dy * u, 344 * u, h * u, (r, g, b) => r + g + b < th, 1));
+    return out;
+  }
+  function treeNameCost(text, name) {
+    const t = norm(text).replace(/ /g, ''), k = norm(name).replace(/ /g, '');
+    if (t.length < 3) return 1;
+    let s = lev(t, k) / Math.max(k.length, t.length);
+    if (t.length >= 6 && k.length > t.length) s = Math.min(s, lev(t, k.slice(-t.length)) / t.length + 0.1, lev(t, k.slice(0, t.length)) / t.length + 0.1);
+    if (t.length > k.length) for (let i = 0; i + k.length <= t.length; i++) s = Math.min(s, lev(t.slice(i, i + k.length), k) / k.length + 0.05);
+    return s;
+  }
+  /* Tiles are in the game's tree order, missing the trees a player hasn't opened. So the trees are given to
+     the tiles in that order, best total match first, and a tile is only named when its own read is clear. */
+  function assignTrees(tiles, trees) {
+    const T = [...trees].sort((a, b) => a.order - b.order), n = tiles.length, m = T.length;
+    const cost = tiles.map(t => T.map(tr => Math.min(1, ...t.texts.map(x => treeNameCost(x, tr.name)))));
+    const SKIP = 0.6, best = Array.from({length: n + 1}, () => new Array(m + 1).fill(Infinity)), how = best.map(r => r.map(() => null));
+    for (let j = 0; j <= m; j++) best[0][j] = 0;
+    for (let i = 1; i <= n; i++) for (let j = 0; j <= m; j++) {
+      if (best[i - 1][j] + SKIP < best[i][j]) { best[i][j] = best[i - 1][j] + SKIP; how[i][j] = ['skip', j]; }
+      if (j > 0) {
+        if (best[i][j - 1] < best[i][j]) { best[i][j] = best[i][j - 1]; how[i][j] = ['left', j - 1]; }
+        const v = best[i - 1][j - 1] + cost[i - 1][j - 1];
+        if (v < best[i][j]) { best[i][j] = v; how[i][j] = ['take', j - 1]; }
+      }
+    }
+    const pick = new Array(n).fill(null);
+    for (let i = n, j = m; i > 0;) {
+      const h = how[i][j];
+      if (h[0] === 'left') { j = h[1]; continue; }
+      if (h[0] === 'take') pick[i - 1] = h[1];
+      i--; j = h[1];
+    }
+    // A tile keeps its tree only when the read is clear of every other tree its place allows.
+    return pick.map((j, i) => {
+      if (j == null || cost[i][j] > 0.34) return null;
+      const lo = pick.slice(0, i).filter(x => x != null).pop() ?? -1, hi = pick.slice(i + 1).find(x => x != null) ?? m;
+      for (let k = lo + 1; k < hi; k++) if (k !== j && cost[i][k] - cost[i][j] < 0.12) return null;
+      return T[j].id;
+    });
+  }
+
+  return {labelGlyphs, confirmLabel, colorWords, RESEARCH_INK, strictInk, wordImage, researchLabel, treeTitleImage, placeTreeShot, overviewNameImages, treeNameCost, assignTrees, gearPlusImage, plusDigit, mergeHeroReads, heroNameImage, heroPowerLines, heroGear, gearHexes, readHeroShot, solveHero, whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
     buildingNames, matchName, findGrid, slotTiles, grayOf, slotDiff, alignShots, joinShots, assign, orderFlags, pluginParts, matchPlugin, pluginLevels, readPlugin, assignPlugins, isStarUp, skillSlots, powerReads, statValue, readStarUp, GW, GH};
 });

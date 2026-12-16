@@ -382,3 +382,46 @@ test('a hero with two popups that disagree, or none, is flagged and nothing is t
   const m = I.mergeHeroReads([{hero: 'alma', lines: {level: 1}, gear: [{level: 60, hex: {full: 2, partial: false}, mythic: 1}]}, {hero: 'alma', lines: null, gear: [{level: 60, hex: {full: 3, partial: false}, mythic: 1}]}]);
   assert.deepStrictEqual(m.gear[0], {level: 60, hex: null, mythic: 1});
 });
+
+/* Research tree screens: labels are placed on the tree's rows by their spacing and by what each shows. */
+test('a research tree screenshot is placed on its rows, and one that fits two places is left out', () => {
+  const t = ref.research.find(x => x.id === 'military-strategies');
+  const ys = [...new Set(t.nodes.map(n => n.position.y))].sort((a, b) => a - b);
+  const row = y => t.nodes.filter(n => n.position.y === y).sort((a, b) => a.position.x - b.position.x);
+  const shot = (from, to, show) => ys.slice(from, to).flatMap((y, r) => row(y).map((n, i) => ({x: 100 + i * 300, y: 400 + r * 450, value: show(n)})));
+  const level = {'field-training': 7, 'camo-coating': 7, 'alloy-plate': 0, 'enhanced-armor': 5, 'aerocraft-material': 5};
+  const show = n => n.id in level ? {level: level[n.id], of: n.maxLevel} : {max: true};
+  const lower = I.placeTreeShot(shot(4, 9, show), t, 1054);
+  assert.deepStrictEqual(lower.rows, [4, 5, 6, 7, 8]);
+  assert.strictEqual(lower.values['field-training'], 7);
+  assert.strictEqual(lower.values['recharge-shield'], 3);
+  const upper = I.placeTreeShot(shot(0, 5, show), t, 1054);
+  assert.deepStrictEqual(upper.rows, [0, 1, 2, 3, 4]);
+  assert.strictEqual(upper.values['demolition-crew'], 1);
+  // A row with nothing read leaves a double gap, which still places the rest.
+  const gap = shot(4, 9, show).filter(l => l.y !== 400 + 2 * 450);
+  assert.deepStrictEqual(I.placeTreeShot(gap, t, 1054).rows, [4, 5, 7, 8]);
+  // Two rows of two MAX nodes fit rows 0-1, 1-2 and 5-6 alike.
+  assert.strictEqual(I.placeTreeShot(shot(0, 2, () => ({max: true})), t, 1054).flag, 'tree-place');
+  // A level on a node that doesn't go to that number doesn't fit anywhere.
+  assert.strictEqual(I.placeTreeShot(shot(4, 9, n => n.id === 'recharge-shield' ? {level: 2, of: 10} : show(n)), t, 1054).flag, 'tree-fit');
+});
+
+test('research labels: an OCR read is taken only when the game digits agree with it', () => {
+  assert.deepStrictEqual(I.researchLabel('7/10'), {level: 7, of: 10});
+  assert.deepStrictEqual(I.researchLabel('82%'), {pct: 82});
+  assert.deepStrictEqual(I.researchLabel('MAX'), {max: true});
+  assert.strictEqual(I.researchLabel('11/10'), null);
+  const d = s => [...s].map(c => ({digit: c === '/' || c === '%' ? 7 : +c, margin: 2}));
+  // The templates see 7/10; OCR reads split between 1/10 and 7/10: the one that fits the digits wins.
+  assert.deepStrictEqual(I.confirmLabel(['1/10', '7/10', '71/10'], d('7/10')), {level: 7, of: 10});
+  assert.strictEqual(I.confirmLabel(['1/10'], d('7/10')), null);
+  assert.deepStrictEqual(I.confirmLabel(['5/10', '8/10'], d('5/10')), {level: 5, of: 10});
+  // A digit the templates can't tell apart from the next best isn't trusted.
+  assert.strictEqual(I.confirmLabel(['7/10'], d('7/10').map((g, i) => i === 0 ? {...g, margin: 1.05} : g)), null);
+});
+
+test('overview tiles are named in the game order, and a tile whose read is unclear stays unnamed', () => {
+  const tiles = [['i New Heme §'], ['Shelter Bulding |'], ['| MilitanyAStrategies; I'], ['Repl Growth |'], ['Alfenee Reeegmiien', 'AllliancelRecognition]'], ['Fully Armee Allene'], ['wermg |', 'Training']].map(texts => ({texts}));
+  assert.deepStrictEqual(I.assignTrees(tiles, ref.research), ['new-home', 'shelter-building', 'military-strategies', 'rapid-growth', 'alliance-recognition', 'fully-armed-alliance', null]);
+});
