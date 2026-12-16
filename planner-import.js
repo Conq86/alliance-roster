@@ -636,30 +636,38 @@
     return [pick(true, true), pick(false, true), pick(true, false), pick(false, false)];
   }
   /* Promotion hexes under a gear tile's "+N": each full hex is 6 promotions, and a part-filled hex
-     (yellow or a white sliver) means a few more. Returns null when the strip doesn't look right. */
+     (part yellow, or a pale first facet) means a few more. Returns null when the strip doesn't look right.
+     The strip starts above the hexes, so what reaches down into it from above (the "+N" label, the
+     tile's gold frame, the gear's own art) is skipped in each column. A column is lit hex where a lit
+     run of at least 12 rows is left; the hexes are then read slot by slot, 30.5 px apart. */
   function gearHexes(img, box) {
     const u = img.width / 1054, x1 = box[2], y0 = box[1];
-    const X0 = Math.round(x1 - 150 * u), X1 = Math.round(x1 - 10 * u), Y0 = Math.round(y0 + 100 * u), Y1 = Math.round(y0 + 140 * u);
+    const X0 = Math.round(x1 - 150 * u), X1 = Math.round(x1 - 10 * u), Y0 = Math.round(y0 + 95 * u), Y1 = Math.round(y0 + 150 * u);
     if (X0 < 0 || Y1 >= img.height) return null;
-    const yel = [], wht = [], d = img.data;
+    const d = img.data, at = (x, y) => (y * img.width + x) * 4;
+    const lit = j => { const r = d[j], g = d[j + 1], b = d[j + 2]; return (r > 170 && g > 130 && b < 110 && r - b > 90) || (r > 220 && b < 60 && r - b > 170); };
+    const white = j => d[j] > 200 && d[j + 1] > 200 && d[j + 2] > 200;
+    const hex = [], tops = [];
     for (let x = X0; x < X1; x++) {
-      let ny = 0, nw = 0;
-      for (let y = Y0; y < Y1; y++) {
-        const j = (y * img.width + x) * 4, r = d[j], g = d[j + 1], b = d[j + 2];
-        if (r > 170 && g > 130 && b < 110 && r - b > 90) ny++;
-        else if (r > 200 && g > 200 && b > 200) nw++;
-      }
-      yel.push(ny >= 5 * u); wht.push(nw >= 3 * u);
+      let y = Y0; while (y < Y1 && (lit(at(x, y)) || white(at(x, y)))) y++;
+      let best = 0, top = -1, run = 0;
+      for (; y < Y1; y++) { if (lit(at(x, y))) { run++; if (run > best) { best = run; top = y - run + 1; } } else run = 0; }
+      const on = best >= 12 * u; hex.push(on); if (on) tops.push(top);
     }
-    const spans = flags => { const r = []; flags.forEach((f, i) => { if (!f) return; if (r.length && i <= r[r.length - 1][1] + 2) r[r.length - 1][1] = i; else r.push([i, i]); }); return r; };
-    const ys = spans(yel);
-    if (!ys.length) return {full: 0, partial: spans(wht).some(([a, b]) => a < 25 * u && b - a + 1 >= 3 * u)};
-    const pitch = 31 * u, main = ys[0];
-    if (main[0] > 10 * u) return null;
-    const len = main[1] - main[0] + 1, full = Math.round((len + 2 * u) / pitch);
-    if (Math.abs(full * pitch - len) > 6 * u) return null;
-    const end = main[1];
-    const partial = ys.slice(1).some(([a]) => a - end < 8 * u) || spans(wht).some(([a, b]) => a > end && a - end < 20 * u && b - a + 1 >= 3 * u);
+    // The hex row: from just above the lit hexes' tops, or its usual place when none is lit.
+    tops.sort((a, b) => a - b);
+    const T = tops.length ? tops[Math.floor(tops.length * 0.1)] - Math.round(3 * u) : Math.round(y0 + 108 * u), B = T + Math.round(30 * u), pale = [];
+    for (let x = X0; x < X1; x++) { let n = 0; for (let y = T; y < B; y++) if (white(at(x, y))) n++; pale.push(n >= 3 * u); }
+    const pitch = 30.5 * u, s0 = hex.slice(0, Math.round(10 * u)).indexOf(true), o = s0 < 0 ? Math.round(4 * u) : s0, slots = [];
+    for (let k = 0; k < 5; k++) {
+      const a = Math.round(o + k * pitch), b = Math.min(Math.round(o + (k + 1) * pitch), hex.length);
+      let h = 0, w = 0; for (let i = a; i < b; i++) { if (hex[i]) h++; if (pale[i]) w++; }
+      slots.push({lit: h / (b - a), pale: w});
+    }
+    let full = 0; while (full < 5 && slots[full].lit >= 0.7) full++;
+    const next = slots[full], partial = !!next && (next.lit >= 0.1 || next.pale >= 3 * u);
+    // Past the last hex that shows anything, every slot is dark; anything else is a misread.
+    if (slots.slice(full + 1).some(x => x.lit >= 0.1)) return null;
     return {full, partial};
   }
   /* The hero's name, top left in pale yellow, as black on white for the OCR. */
@@ -695,14 +703,38 @@
     const popup = Object.values(pl.lines).some(v => v != null);
     const gear = heroGear(ocr.white || [], ocr.width, ocr.height, popup ? pl.top : Infinity);
     if (img) gear.forEach(g => { if (g && !g.covered) g.hex = gearHexes(img, g.box); });
-    return {hero: hit.id, lines: popup ? pl.lines : null, total: pl.total, gear: gear.map((g, i) => g && {level: g.level, hex: g.hex || null, mythic: (ocr.plus || [])[i] ?? null, box: g.box, covered: g.covered})};
+    // Without the popup, the hero screen still shows the level, the power and ATK, DEF and troops.
+    const screen = popup ? null : heroScreenStats(ocr.white || [], ocr.width);
+    if (screen) screen.level = heroScreenLevel(ocr.level);
+    return {hero: hit.id, lines: popup ? pl.lines : null, total: pl.total, screen, gear: gear.map((g, i) => g && {level: g.level, hex: g.hex || null, mythic: (ocr.plus || [])[i] ?? null, box: g.box, covered: g.covered})};
   }
+  /* The hero screen's power (the one number with two or more comma groups) and the ATK, DEF and troop
+     numbers in the row under the level bar: left, middle and right thirds. */
+  function heroScreenStats(white, width) {
+    const u = width / 1054, big = white.map(l => ({l, m: String(l.t).match(/\d{1,3}(?:,\d{3}){2,}/)})).filter(x => x.m);
+    if (big.length !== 1) return null;
+    const p = big[0].l, row = white.filter(l => midY(l) > p.b[3] + 110 * u && midY(l) < p.b[3] + 230 * u && /\d{2,}/.test(l.t));
+    const at = (a, b) => {
+      const hit = row.filter(l => midX(l) >= a * width && midX(l) < b * width);
+      const m = hit.length === 1 && String(hit[0].t).match(/(\d{2,7})\D*$/);
+      return m ? +m[1] : null;
+    };
+    return {power: +big[0].m[0].replace(/,/g, ''), box: p.b, atk: at(0, 1 / 3), def: at(1 / 3, 2 / 3), troops: at(2 / 3, 1)};
+  }
+  // The "Lv.160" on the bar under the power: pale yellow print, as black on white for the OCR.
+  function heroLevelImage(img, box) {
+    const u = img.width / 1054;
+    return inkImage(img, img.width * 0.25, box[3] + 40 * u, img.width * 0.5, 90 * u, (r, g, b) => r > 215 && g > 190 && b > 80 && b < 200, 2);
+  }
+  const heroScreenLevel = t => { const m = String(t || '').match(/L\s*[vy]\s*[.:,]?\s*([\dOo]{1,3})/i); return m ? +m[1].replace(/[Oo]/g, '0') : null; };
   /* Several screenshots of one hero (the main screen and the popup): the popup gives the lines, and
      each gear tile takes whatever any screenshot showed of it. Two that disagree drop that detail. */
   function mergeHeroReads(reads) {
-    const withLines = reads.filter(r => r.lines);
-    if (!withLines.length) return {flag: 'hero-popup', hero: reads[0].hero};
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const withLines = reads.filter(r => r.lines), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    // With no popup, the hero screen alone: its level, power and gear tiles.
+    const screens = reads.filter(r => r.screen && r.screen.power);
+    if (!withLines.length && !screens.length) return {flag: 'hero-popup', hero: reads[0].hero};
+    if (!withLines.length && screens.some(r => r.screen.power !== screens[0].screen.power)) return {flag: 'hero-differ', hero: reads[0].hero};
     if (withLines.some(r => !same(r.lines, withLines[0].lines))) return {flag: 'hero-differ', hero: reads[0].hero};
     const gear = [0, 1, 2, 3].map(i => {
       const seen = reads.map(r => r.gear?.[i]).filter(Boolean);
@@ -711,6 +743,7 @@
       const lv = pick('level');
       return lv == null ? null : {level: lv, hex: pick('hex'), mythic: pick('mythic')};
     });
+    if (!withLines.length) return {hero: reads[0].hero, lines: null, screen: screens[0].screen, gear};
     return {...withLines[0], gear};
   }
   /* Works each value back from its power line. linesOf(h) gives the planner's power lines for a hero
@@ -801,6 +834,64 @@
       if (x) own.forEach(o => values[P + 'outfit-' + o.key] = x.includes(o.key) ? 1 : 0);
     }
     return {values, flags, account: {structure: L.structure, techs: L.techs, vehicle: L.vehicle}};
+  }
+  /* The hero screen without its popup. What the screen prints is taken as read: the level, and each gear
+     tile's level, its Mythic "+N", and its promotion when the hexes are whole (6 a hex). A tile with a part-
+     filled hex could be 1 to 5 promotions more, and a tile with no hexes or +N could be any quality; those are
+     settled only when exactly one choice makes the planner's power for this hero equal the game's, with the
+     hero's other settings (stars, skills, exclusive weapon...) as the planner has them now. base is that
+     hero object, or null; heroOf(h) gives the planner's power for a hero object. Returns {values, flags}. */
+  function solveHeroScreen(read, raw, gearIds, gearCap, heroOf, base) {
+    const S = read.screen, id = raw.key, flags = [], values = {}, P = `h:${id}:`, slots = ['weapon', 'helmet', 'armor', 'boots'];
+    const level = S.level >= 1 && S.level <= 175 ? S.level : null;
+    if (level) values[P + 'level'] = level; else flags.push({type: 'hero-level-read'});
+    const start = {heroId: id, level: 1, rank: 1, skills: [1, 1, 1, 1], gear: slots.map(() => ({id: '', level: 0, promote: 0, mythic: 0})), ex: {star: 0, bt: 0}, intensify: 0, outfits: [], ...(base || {})};
+    if (level) start.level = level;
+    // Each tile's choices: [{q, pr, my}] that fit what it shows and its level cap.
+    const opts = read.gear.map((g, i) => {
+      if (!g) return null;
+      const h = g.hex, shown = !!(h && (h.full || h.partial)) || g.mythic != null, out = [];
+      for (const q of Object.keys(gearIds[i]).map(Number)) {
+        if (shown && q !== 5) continue;
+        const prs = q !== 5 ? [0] : h ? (h.partial ? [1, 2, 3, 4, 5].map(k => 6 * h.full + k) : [6 * h.full]) : [...Array(31).keys()];
+        const mys = q !== 5 ? [0] : g.mythic != null ? [g.mythic] : [0, 1, 2, 3, 4, 5, 6];
+        for (const pr of prs) for (const my of mys) {
+          if (pr > 30) continue;
+          const cap = (gearCap.base[q] || 0) + (q === 5 ? (gearCap.promoteBonus[pr] || 0) + (gearCap.mythicBonus[my] || 0) : 0);
+          if (g.level <= cap) out.push({q, pr, my});
+        }
+      }
+      return out;
+    });
+    // A tile whose read fits no gear at its level (a misread level or hexes) is left as it is too.
+    if (opts.some(o => !o || !o.length)) flags.push({type: 'hero-gear-read'});
+    // What every choice on a tile agrees on is what the screen shows.
+    opts.forEach((o, i) => {
+      if (!o || !o.length) return;
+      const s = slots[i], one = k => o.every(x => x[k] === o[0][k]);
+      values[P + s] = read.gear[i].level;
+      if (one('q')) values[P + s + 'Quality'] = o[0].q;
+      if (one('q') && o[0].q === 5) { if (one('pr')) values[P + s + 'Promotion'] = o[0].pr; if (one('my')) values[P + s + 'Mythic'] = o[0].my; }
+    });
+    const open = opts.map(o => o && o.length > 1);
+    if (open.some(Boolean)) {
+      // Try every mix of the open tiles against the game's power; more than 20,000 mixes is left open.
+      const count = opts.reduce((n, o, i) => n * (open[i] ? o.length : 1), 1), fits = [];
+      if (level && count <= 20000) {
+        const pick = new Array(4).fill(0);
+        const gearOf = () => opts.map((o, i) => { if (!o || !o.length) return start.gear[i]; const x = o[open[i] ? pick[i] : 0]; return {id: gearIds[i][x.q], level: read.gear[i].level, promote: x.pr, mythic: x.my}; });
+        const walk = i => {
+          if (fits.length > 1) return;
+          if (i === 4) { const p = Math.round(heroOf({...start, gear: gearOf()}).power); if (p === S.power) fits.push(pick.map((k, j) => opts[j] && opts[j][open[j] ? k : 0])); return; }
+          if (!open[i]) return walk(i + 1);
+          for (let k = 0; k < opts[i].length; k++) { pick[i] = k; walk(i + 1); }
+        };
+        walk(0);
+      }
+      if (fits.length === 1) fits[0].forEach((x, i) => { if (!x) return; const s = slots[i]; values[P + s + 'Quality'] = x.q; if (x.q === 5) { values[P + s + 'Promotion'] = x.pr; values[P + s + 'Mythic'] = x.my; } });
+      else flags.push({type: 'hero-screen-gear', found: fits.length, tiles: open.map((o, i) => o ? i : -1).filter(i => i >= 0)});
+    }
+    return {values, flags};
   }
 
 
@@ -1591,6 +1682,6 @@
   }
 
   return {refugeeJob, refugeeListWhole, isRefugeeList, refugeeCards, refugeeCard, refugeeCardImages, refugeePopupImages, refugeePopupGrade, readRefugeePopup, mergeRefugeeReads, invertImage, vehicleImages, vehicleShotKind, readVehicleUpgrade, modBar, readModify, readModule, mergeVehicleReads, squadTab, squadBadges, squadTiles, badgeDigit, squadFace, faceBottom, iconGray, faceScore, matchFace, isTicked, badgeImages, squadHeaderImages, squadDigit, squadPower, squadTroops, lightCards, cardImage, cardNumberImage, capacityLines, troopRow, troopCount, mergeSquadReads,
-    inkImage, labelGlyphs, confirmLabel, colorWords, RESEARCH_INK, strictInk, wordImage, researchLabel, treeTitleImage, placeTreeShot, overviewNameImages, treeNameCost, assignTrees, gearPlusImage, plusDigit, mergeHeroReads, heroNameImage, heroPowerLines, heroGear, gearHexes, readHeroShot, solveHero, whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
+    inkImage, labelGlyphs, confirmLabel, colorWords, RESEARCH_INK, strictInk, wordImage, researchLabel, treeTitleImage, placeTreeShot, overviewNameImages, treeNameCost, assignTrees, gearPlusImage, plusDigit, mergeHeroReads, heroNameImage, heroPowerLines, heroScreenStats, heroLevelImage, solveHeroScreen, heroGear, gearHexes, readHeroShot, solveHero, whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
     buildingNames, matchName, findGrid, slotTiles, grayOf, slotDiff, alignShots, joinShots, assign, orderFlags, pluginParts, matchPlugin, pluginLevels, readPlugin, assignPlugins, isStarUp, skillSlots, powerReads, statValue, readStarUp, GW, GH};
 });

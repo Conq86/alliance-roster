@@ -383,6 +383,74 @@ test('a hero with two popups that disagree, or none, is flagged and nothing is t
   assert.deepStrictEqual(m.gear[0], {level: 60, hex: null, mythic: 1});
 });
 
+/* The hero screen alone: level, gear tiles and power are taken; promotions the tiles can't settle are
+   worked out from the game's power, and only when exactly one choice gives it. */
+test('a hero screen without its popup still gives the level and gear, and settles a part hex by power', () => {
+  const engine = require('../planner-combat.js').create(combat), a = {building: {}, research: {}, vehicle: {mods: {}, chips: []}, levels: {}, decor: {}, mastery: {}, owned: {}};
+  const acc = engine.account(a), heroOf = h => engine.hero(h, a, acc) || {power: 0};
+  const gearIds = [1, 2, 3, 4].map(s => Object.fromEntries(combat.equip.filter(e => e.slot === s).map(e => [e.quality, combat.keys.equip[e.id]])));
+  const raw = combat.heroes.find(h => h.key === 'nyx'), cap = combat.heroGates.gearCap;
+  const gear = [[65, 18, 1], [60, 15, 1], [60, 12, 1], [60, 12, 1]].map(([level, promote, mythic], i) => ({id: gearIds[i][5], level, promote, mythic}));
+  const h = {heroId: 'nyx', level: 160, rank: 26, skills: [30, 30, 30, 1], gear, ex: {star: 25, bt: 0}, intensify: 60, outfits: []};
+  const power = Math.round(heroOf(h).power);
+  const tiles = gear.map(g => ({level: g.level, hex: {full: Math.floor(g.promote / 6), partial: g.promote % 6 > 0}, mythic: g.mythic}));
+  const m = I.mergeHeroReads([{hero: 'nyx', lines: null, total: null, screen: {power, level: 160}, gear: tiles}]);
+  assert.strictEqual(m.flag, undefined);
+  assert.strictEqual(m.lines, null);
+  // The planner already holds the stars and skills, so only the helmet's part hex is open, and power settles it.
+  const base = {...h, level: 150, gear: gear.map(g => ({...g, promote: 0}))};
+  const s = I.solveHeroScreen(m, raw, gearIds, cap, heroOf, base);
+  assert.deepStrictEqual(s.flags, []);
+  assert.strictEqual(s.values['h:nyx:level'], 160);
+  assert.deepStrictEqual(['weapon', 'helmet', 'armor', 'boots'].map(k => [s.values[`h:nyx:${k}`], s.values[`h:nyx:${k}Quality`], s.values[`h:nyx:${k}Promotion`], s.values[`h:nyx:${k}Mythic`]]), [[65, 5, 18, 1], [60, 5, 15, 1], [60, 5, 12, 1], [60, 5, 12, 1]]);
+  // With other settings that don't fit the game, the part hex is not guessed: what the tiles show is taken, the rest flagged.
+  const off = I.solveHeroScreen(m, raw, gearIds, cap, heroOf, null);
+  assert.strictEqual(off.values['h:nyx:helmetPromotion'], undefined);
+  assert.strictEqual(off.values['h:nyx:weaponPromotion'], 18);
+  assert.ok(off.flags.some(f => f.type === 'hero-screen-gear' && f.tiles.join() === '1'));
+  // A tile whose read fits no gear at its level is left as it is and flagged.
+  const bad = I.solveHeroScreen({...m, gear: tiles.map((t, i) => i === 2 ? {...t, hex: {full: 0, partial: true}} : t)}, raw, gearIds, cap, heroOf, base);
+  assert.strictEqual(bad.values['h:nyx:armorPromotion'], undefined);
+  assert.ok(bad.flags.some(f => f.type === 'hero-gear-read'));
+  // No popup and no power on the screen: nothing to go on.
+  assert.strictEqual(I.mergeHeroReads([{hero: 'nyx', lines: null, screen: null, gear: tiles}]).flag, 'hero-popup');
+  assert.strictEqual(I.mergeHeroReads([{hero: 'nyx', lines: null, screen: {power}, gear: tiles}, {hero: 'nyx', lines: null, screen: {power: power + 1}, gear: tiles}]).flag, 'hero-differ');
+});
+
+test('the hero screen\'s power and stat row are read only where they sit, one number each', () => {
+  const white = [{t: '1" 4,414,463 ©', b: [272, 1817, 796, 1903]}, {t: '§¢ 59351', b: [108, 2046, 300, 2080]}, {t: '¥ 53954', b: [437, 2055, 620, 2085]}, {t: '2 623', b: [808, 2056, 900, 2086]}, {t: 'Lv.60', b: [71, 595, 173, 628]}];
+  assert.deepStrictEqual(I.heroScreenStats(white, 1054), {power: 4414463, box: [272, 1817, 796, 1903], atk: 59351, def: 53954, troops: 623});
+  assert.strictEqual(I.heroScreenStats(white.slice(1), 1054), null);
+  assert.strictEqual(I.heroScreenStats([...white, {t: '1,234,567', b: [272, 900, 600, 950]}], 1054), null);
+});
+
+test('promotion hexes are counted slot by slot, and the "+N" label, frame and art above them are not hexes', () => {
+  const BG = [160, 126, 55], Y = [250, 230, 40], O = [244, 125, 0], CREAM = [250, 245, 225], DARK = [70, 60, 40];
+  const box = [300, 100, 400, 130], X0 = 250, y0 = 100;
+  const hexAt = (img, k, part) => { const x = X0 + 4 + Math.round(k * 30.5), w = part ? 12 : 28; fill(img, x, y0 + 112, w, 16, Y); fill(img, x, y0 + 128, w, 8, O); };
+  const tile = (full, part, pale) => {
+    const img = blank(1054, 300, BG);
+    fill(img, X0, y0 + 140, 150, 10, DARK);
+    for (let k = full; k < 5; k++) fill(img, X0 + 6 + Math.round(k * 30.5), y0 + 110, 24, 26, DARK);
+    for (let k = 0; k < full; k++) hexAt(img, k, false);
+    if (part) hexAt(img, full, true);
+    if (pale) fill(img, X0 + 6 + Math.round(full * 30.5), y0 + 112, 8, 8, CREAM);
+    // The "+N" label's stems and the gold frame reach down from above; the gear's art leaves a short yellow patch.
+    fill(img, X0 + 1, y0 + 60, 2, 90, Y);
+    fill(img, X0 + 8, y0 + 60, 4, 48, Y);
+    fill(img, X0 + 90, y0 + 99, 20, 9, Y);
+    return img;
+  };
+  assert.deepStrictEqual(I.gearHexes(tile(2, false), box), {full: 2, partial: false});
+  assert.deepStrictEqual(I.gearHexes(tile(3, false), box), {full: 3, partial: false});
+  assert.deepStrictEqual(I.gearHexes(tile(2, true), box), {full: 2, partial: true});
+  assert.deepStrictEqual(I.gearHexes(tile(2, false, true), box), {full: 2, partial: true});
+  assert.deepStrictEqual(I.gearHexes(tile(0, false), box), {full: 0, partial: false});
+  // A lit slot after a dark one is a misread (something drawn over the strip), so nothing is taken.
+  const gap = tile(1, false); hexAt(gap, 3, false);
+  assert.strictEqual(I.gearHexes(gap, box), null);
+});
+
 /* Research tree screens: labels are placed on the tree's rows by their spacing and by what each shows. */
 test('a research tree screenshot is placed on its rows, and one that fits two places is left out', () => {
   const t = ref.research.find(x => x.id === 'military-strategies');
