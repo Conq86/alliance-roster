@@ -23,6 +23,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "HjZRwCrH3GM",
+          "title": "أفضل توزيع لـ30 نقطة في شجرة القتال | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-16",
+          "duration": 377,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "ia22kf6i_Fc",
           "title": "أفضل توزيع لـ30 نقطة في شجرة الدعم | Last Z: Survival Shooter",
           "format": "video",
