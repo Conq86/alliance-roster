@@ -1,0 +1,162 @@
+/* Aurora: the site-wide polish layer (Dec 16 2026, Shawn's pick of four looks).
+   A northern-lights glow behind the pages, see-through panels that let it show,
+   a light top edge and soft shadow on every card, a glowing gradient edge on the one
+   card per screen that matters, sunken inputs, custom checkboxes and dropdowns,
+   rarity glow on heroes and gold/silver rank badges.
+   Lime and teal on HQ and Members, gold, orange and violet in the Planner.
+   Buttons keep the Control Deck depth from headquarters.css and planner-v2.css.
+   This sheet loads last and only applies while <html data-theme="aurora">, so removing
+   that attribute turns the whole layer off. Every rule skips Canyon Clash (.pow-canyon). */
+
+:root[data-theme="aurora"]{
+  --x-acc:#b0e76b; --x-ink:#14200c; --x-a:.52; --x-r:12px;
+  --x-sheen:linear-gradient(140deg,rgba(176,231,107,.10),rgba(255,255,255,.02) 45%,rgba(94,209,176,.09));
+  --x-hi:inset 0 1px 0 rgba(255,255,255,.12);
+  --x-sh:0 18px 36px -18px #000;
+  --x-feat:linear-gradient(135deg,#d8f7a8,#5ed1b0 50%,#f4c34f);
+  --x-feat-glow:0 0 32px -8px rgba(94,209,176,.6);
+  --x-glow:radial-gradient(75% 440px at 0% 40px,rgba(176,231,107,.45),transparent 70%),radial-gradient(70% 480px at 100% 360px,rgba(94,209,176,.40),transparent 70%),radial-gradient(85% 560px at 20% 1050px,rgba(140,110,230,.30),transparent 70%);
+  --x-noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
+  --x-title:linear-gradient(90deg,#d8f7a8,#7fe0c0);
+  --x-bar:4px; --x-bar-bg:linear-gradient(180deg,#d8f7a8,#5ed1b0);
+  --x-well:#070b11; --x-well-sh:inset 0 2px 4px rgba(0,0,0,.6);
+  --x-rar-in:28px; --x-rar-out:26px; --x-rar-tint:38%;
+}
+:root[data-theme="aurora"] .pow-planner{
+  --x-acc:#f4c34f; --x-ink:#22190a;
+  --x-sheen:linear-gradient(140deg,rgba(244,195,79,.10),rgba(255,255,255,.02) 45%,rgba(182,123,224,.09));
+  --x-feat:linear-gradient(135deg,#ffe08f,#f08a4b 55%,#b67be0);
+  --x-feat-glow:0 0 32px -8px rgba(240,138,75,.6);
+  --x-glow:radial-gradient(75% 440px at 0% 40px,rgba(244,195,79,.40),transparent 70%),radial-gradient(70% 480px at 100% 360px,rgba(182,123,224,.38),transparent 70%),radial-gradient(85% 560px at 20% 1050px,rgba(94,140,230,.28),transparent 70%);
+  --x-title:linear-gradient(90deg,#ffe08f,#f6a96b);
+  --x-bar-bg:linear-gradient(180deg,#ffe08f,#f08a4b)}
+
+
+/* Page background: soft light at the top, faint grain. Static, so it costs nothing to scroll. */
+:root[data-theme="aurora"] .app{background:var(--x-noise),var(--x-glow),#080c12}
+:root[data-theme="aurora"] .pow-planner{background:var(--x-noise),var(--x-glow),var(--p-bg,#0a111f)}
+
+/* Top bar and bottom nav: a lit edge so they sit above the page. */
+:root[data-theme="aurora"] .topbar{background:linear-gradient(180deg,rgba(18,26,36,.94),rgba(10,15,22,.94));border-bottom-color:rgba(255,255,255,.09);box-shadow:0 10px 24px -18px #000}
+:root[data-theme="aurora"] .bottom-nav{background:linear-gradient(180deg,rgba(20,29,38,.96),rgba(12,18,25,.97));border-top-color:rgba(255,255,255,.10);box-shadow:0 -10px 24px -16px #000}
+:root[data-theme="aurora"] .bottom-nav button[aria-current=page]{background:radial-gradient(80% 90% at 50% 100%,rgba(176,231,107,.20),rgba(176,231,107,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),inset 0 -2px 0 #b0e76b;color:#d4f3a8}
+
+/* Cards: a light top edge, a faint sheen and a shadow underneath. Each card keeps its own colour. */
+:root[data-theme="aurora"] :is(.panel:not(.planner-launch,.app-panel),.gf-live,.cg-link,.ev-today,.member-row,.chapter,.guide-card,.guide-step,.needed-card,.video,.me-link,
+  .p-building,.p-card,.p-gear,.p-squad,.p-veh-card,.p-appstrip,.p-profile,.p-footer,.p-bonus-group):not(:where(.pow-canyon *)){
+  background-image:var(--x-sheen);box-shadow:var(--x-hi),var(--x-sh)}
+:root[data-theme="aurora"] :is(.planner-launch,.app-panel,.resource-hero,.cg-canyon,.p-plan-card,.p-tree-tile):not(:where(.pow-canyon *)){box-shadow:var(--x-hi),var(--x-sh)}
+:root[data-theme="aurora"] .member-row.me-row{box-shadow:inset 3px 0 0 var(--x-acc),var(--x-hi),var(--x-sh)}
+
+
+/* See-through panels: each card keeps its own colour, the page light shows through. */
+:root[data-theme="aurora"] :is(.member-row,.ev-today):not(:where(.pow-canyon *)){background-color:rgb(16 25 35/var(--x-a))}
+:root[data-theme="aurora"] .panel:not(.planner-launch,.app-panel,.ev-clock):not(:where(.pow-canyon *)){background-color:rgb(16 23 32/var(--x-a))}
+:root[data-theme="aurora"] .cg-link{background-color:rgb(18 28 20/var(--x-a))}
+:root[data-theme="aurora"] .gf-live{background-color:rgb(18 26 20/var(--x-a))}
+:root[data-theme="aurora"] .gf-live-rose{background-color:rgb(22 21 17/var(--x-a))}
+:root[data-theme="aurora"] :is(.chapter,.guide-card,.guide-step,.needed-card,.video):not(:where(.pow-canyon *)){background-color:rgb(17 26 35/var(--x-a))}
+:root[data-theme="aurora"] :is(.p-building,.p-card,.p-gear,.p-veh-card,.p-bonus-group){background-color:rgb(17 27 45/var(--x-a))}
+:root[data-theme="aurora"] :is(.p-appstrip,.p-profile){background-color:rgb(20 32 26/var(--x-a))}
+:root[data-theme="aurora"] .me-row{background-color:rgb(19 32 22/var(--x-a))}
+
+/* Hero cards: rarity colour rises from the bottom of the card. */
+:root[data-theme="aurora"] .p-hero{background:linear-gradient(180deg,#132139 55%,color-mix(in srgb,var(--rar) var(--x-rar-tint),#132139))}
+:root[data-theme="aurora"] .p-hero strong{text-shadow:0 1px 2px #000}
+/* The tint sits behind the subtitle, so the subtitle is a shade lighter to keep it readable, dimmed cards included. */
+:root[data-theme="aurora"] .p-hero small{color:#dbe4f0;text-shadow:0 1px 2px #000}
+
+/* Featured cards: one glowing gradient edge per screen. */
+:root[data-theme="aurora"] :is(.gf-live,.p-plan-card,.planner-launch,.me-row):not(:where(.pow-canyon *)){position:relative}
+:root[data-theme="aurora"] :is(.gf-live,.p-plan-card,.planner-launch,.me-row):not(:where(.pow-canyon *))::after{
+  content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:var(--x-feat);pointer-events:none;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+:root[data-theme="aurora"] :is(.gf-live,.p-plan-card,.planner-launch,.me-row):not(:where(.pow-canyon *)){box-shadow:var(--x-hi),var(--x-sh),var(--x-feat-glow)}
+:root[data-theme="aurora"] .gf-live-rose{--x-feat:linear-gradient(160deg,#ffe08f,rgba(233,196,106,.35) 40%,rgba(233,196,106,0) 75%)}
+
+/* Stat tiles: small raised chips. */
+:root[data-theme="aurora"] :is(.p-power dl>div,.p-stat):not(:where(.pow-canyon *)){background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.025));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 10px -6px #000}
+:root[data-theme="aurora"] .p-power{background:var(--x-sheen),linear-gradient(180deg,#17283f,#101b2d)}
+:root[data-theme="aurora"] .p-power-main strong{text-shadow:0 0 18px rgba(244,195,79,.35)}
+
+/* Pop-ups: highest layer, lightest surface, deep shadow, scale in once. */
+:root[data-theme="aurora"] :is(.dialog,.menu-sheet,.p-drawer):not(:where(.pow-canyon *)){
+  background-image:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0) 160px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 30px 80px -20px #000,0 0 0 1px rgba(0,0,0,.4)}
+:root[data-theme="aurora"] :is(.dialog,.menu-sheet,.p-drawer)[open]:not(:where(.pow-canyon *)){animation:x-pop .22s cubic-bezier(.2,.8,.2,1)}
+:root[data-theme="aurora"] :is(.dialog,.menu-sheet,.p-drawer)::backdrop{background:rgba(3,6,10,.72);backdrop-filter:blur(3px)}
+@keyframes x-pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+
+/* Hero portraits: rarity glow on the frame, a lift on hover. */
+:root[data-theme="aurora"] .p-hero{--rar:#e8a03c}
+:root[data-theme="aurora"] .p-hero.purple{--rar:#b67be0}
+:root[data-theme="aurora"] .p-hero.blue{--rar:#5d98d8}
+:root[data-theme="aurora"] .p-hero{box-shadow:inset 0 0 var(--x-rar-in) -6px var(--rar),0 8px var(--x-rar-out) -10px var(--rar);transition:transform .15s,box-shadow .15s}
+:root[data-theme="aurora"] .p-hero:not(.inactive){box-shadow:inset 0 0 var(--x-rar-in) -4px var(--rar),0 10px calc(var(--x-rar-out) + 8px) -8px var(--rar)}
+:root[data-theme="aurora"] .p-hero>img{box-shadow:0 1px 0 rgba(255,255,255,.08)}
+@media (hover:hover){:root[data-theme="aurora"] .p-hero:hover{transform:translateY(-2px)}}
+
+/* Hero pop-up header: portrait framed in the accent, one shine across when it opens. */
+:root[data-theme="aurora"] .p-hero-head{position:relative;overflow:hidden;border-radius:12px}
+:root[data-theme="aurora"] .p-hero-head img{border-radius:12px;box-shadow:0 0 0 2px var(--x-acc),0 8px 26px -8px var(--x-acc)}
+:root[data-theme="aurora"] .p-drawer[open] .p-hero-head::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);transform:translateX(-110%);animation:x-shine 1.1s .2s ease-out 1 forwards}
+@keyframes x-shine{to{transform:translateX(110%)}}
+
+/* Inputs and dropdowns: sunken wells that light up in the accent when in use. */
+:root[data-theme="aurora"] :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden],[type=number]),select,textarea):not(:where(.pow-canyon *,.ms-find *)){
+  background-color:var(--x-well);box-shadow:var(--x-well-sh);border-color:rgba(255,255,255,.10)}
+:root[data-theme="aurora"] input[type=number]:not(:where(.pow-canyon *)){background-color:var(--x-well);box-shadow:var(--x-well-sh)}
+:root[data-theme="aurora"] :is(input,select,textarea):not([type=checkbox],[type=radio]):focus-visible:not(:where(.pow-canyon *,.ms-find *)){
+  outline:none;border-color:var(--x-acc);box-shadow:var(--x-well-sh),0 0 0 3px color-mix(in srgb,var(--x-acc) 28%,transparent)}
+:root[data-theme="aurora"] select:not(:where(.pow-canyon *)){-webkit-appearance:none;appearance:none;padding-right:34px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23c9d4e0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center}
+
+/* The menu search draws its box on the form around the field, so the form is the well. */
+:root[data-theme="aurora"] .ms-find{background:var(--x-well);box-shadow:var(--x-well-sh);border-color:rgba(255,255,255,.10)}
+:root[data-theme="aurora"] .ms-find:focus-within{border-color:var(--x-acc);box-shadow:var(--x-well-sh),0 0 0 3px color-mix(in srgb,var(--x-acc) 28%,transparent)}
+
+/* Checkboxes: custom box, filled with the accent when ticked. */
+:root[data-theme="aurora"] input[type=checkbox]:not(:where(.pow-canyon *)){-webkit-appearance:none;appearance:none;flex:none;
+  width:22px;height:22px;min-height:22px;padding:0;border-radius:6px;border:1px solid rgba(255,255,255,.22);background:var(--x-well);box-shadow:var(--x-well-sh);cursor:pointer;vertical-align:middle}
+:root[data-theme="aurora"] input[type=checkbox]:checked:not(:where(.pow-canyon *)){border-color:var(--x-acc);
+  background:var(--x-acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='%2314200c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 12px -3px var(--x-acc)}
+:root[data-theme="aurora"] input[type=checkbox]:focus-visible:not(:where(.pow-canyon *)){outline:2px solid var(--x-acc);outline-offset:2px}
+
+/* Headings: page titles get a soft gradient, section titles a short accent bar. */
+:root[data-theme="aurora"] :is(.heading,.p-brand h1):not(:where(.pow-canyon *)){background:var(--x-title);-webkit-background-clip:text;background-clip:text;color:transparent}
+:root[data-theme="aurora"] .p-brand h1 *{-webkit-text-fill-color:initial}
+:root[data-theme="aurora"] :is(.section-head h2,.cg-tools-head h2,.p-group-title,.p-drawer h3):not(:where(.pow-canyon *))::before{
+  content:"";display:inline-block;width:var(--x-bar);height:.95em;margin-right:9px;vertical-align:-.1em;border-radius:2px;background:var(--x-bar-bg);
+  box-shadow:0 0 10px -2px var(--x-acc)}
+:root[data-theme="aurora"] .eyebrow{text-shadow:0 0 14px rgba(176,231,107,.35)}
+
+/* Rank badges: R5 gold, R4 silver, R3 bronze, R2 and R1 steel. */
+:root[data-theme="aurora"] .role[data-rank]{font-weight:800;letter-spacing:.02em;border-width:1px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 3px 8px -4px #000}
+:root[data-theme="aurora"] .role[data-rank="5"]{background:linear-gradient(180deg,#ffe08f,#dc9f26);border-color:#ffe9b0;color:#2a1c05}
+:root[data-theme="aurora"] .role[data-rank="4"]{background:linear-gradient(180deg,#eef2f6,#a9b5c2);border-color:#f7f9fb;color:#1a222b}
+:root[data-theme="aurora"] .role[data-rank="3"]{background:linear-gradient(180deg,#e6a873,#a8653a);border-color:#f2c49c;color:#2a1405}
+:root[data-theme="aurora"] .role[data-rank="2"],:root[data-theme="aurora"] .role[data-rank="1"]{background:linear-gradient(180deg,#3a4a5c,#26323f);border-color:#56687c;color:#dbe4ee}
+
+/* Member numbers: a little more weight so they read like stats. */
+:root[data-theme="aurora"] .member-row .metric strong{font-variant-numeric:tabular-nums;text-shadow:0 1px 0 #000}
+
+/* Pop-ups get the aurora edge too. */
+:root[data-theme="aurora"] :is(.dialog,.p-drawer):not(:where(.pow-canyon *)){border-color:transparent;
+  background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0) 160px) padding-box,linear-gradient(#101b2d,#101b2d) padding-box,var(--x-feat) border-box}
+:root[data-theme="aurora"] .dialog{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0) 160px) padding-box,linear-gradient(#101821,#101821) padding-box,var(--x-feat) border-box}
+
+/* ---------- comfort and access ---------- */
+@media (prefers-reduced-motion:reduce){
+  :root[data-theme="aurora"] :is(.dialog,.menu-sheet,.p-drawer)[open]{animation:none}
+  :root[data-theme="aurora"] .p-drawer[open] .p-hero-head::after{display:none}
+  :root[data-theme="aurora"] .p-hero{transition:none}
+  :root[data-theme="aurora"] .p-hero:hover{transform:none}
+}
+@media (forced-colors:active){
+  :root[data-theme="aurora"] :is(.heading,.p-brand h1){background:none;color:CanvasText}
+  :root[data-theme="aurora"] :is(.gf-live,.p-plan-card,.planner-launch,.me-row)::after{display:none}
+  :root[data-theme="aurora"] input[type=checkbox]{appearance:auto}
+}

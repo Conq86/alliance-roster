@@ -241,6 +241,19 @@ remembered on their own device. Nothing goes public until the owner approves it.
 ## Visual theme
 The site shares the look of the public Last Z Tools site while keeping the POW 713 identity: near-black `#05070c` background, navy-charcoal `#0a0e16` panels, lime `#84cc16` / `#a3e635` accents, white and slate text, thin borders and modest rectangular corners. Errors and warnings keep their own red/coral colors. Fonts come from Google Fonts with `display=swap` and system fallbacks: Inter (body and tabs), Russo One (the POW 713 title and large display headings) and JetBrains Mono (small technical labels). The palette and fonts are set in `headquarters.css`; `index.html` (`theme-color`) and `site.webmanifest` use the same dark colors. No assets are copied from the tools site, and member artwork, badges and media are unchanged.
 
+### Aurora polish
+
+The whole site (except Canyon Clash) has one polish layer, `aurora.css`, loaded last. It only applies while `<html data-theme="aurora">` is set in `index.html`, so removing that attribute turns it all off.
+
+- **Background:** a soft northern-lights glow (lime, teal and violet on HQ; gold, orange and violet in the Planner) with faint grain. It is static, so scrolling costs nothing.
+- **Cards:** slightly see-through so the glow shows, a light top edge and a soft shadow. A few key cards get a glowing gradient edge: the gift and code cards, POW Planner, My next upgrades and your own member row.
+- **Pop-ups:** the aurora edge, a deeper shadow and a short scale-in. The hero pop-up's portrait gets a one-time shine.
+- **Heroes:** the rarity colour (orange, purple, blue) glows inside and under each card.
+- **Controls:** sunken inputs with an accent focus ring, a custom dropdown arrow and custom checkboxes. Buttons keep the Control Deck depth below.
+- **Headings:** page titles have a soft gradient; section titles have a short accent bar.
+- **Rank badges:** R5 gold, R4 silver, R3 bronze, R2 and R1 steel (`data-rank` on `.role` in the member rows).
+- **Comfort:** reduced motion turns off the pop-in, the shine and the hero lift; forced colours drops the gradient text and edges. Every rule skips `.pow-canyon`.
+
 ### Buttons
 
 Buttons use the depth treatment from the Control Deck stylesheet in the Jolly Roger repo (`public/control-deck/app.css`), in the site's own colours: lime on HQ and Members, gold in the Planner. The shared values (`--b-sheen`, `--b-hi`, `--b-drop`, `--b-press`, `--b-lift`, `--b-lime`, `--b-gold` and their glows) sit in `:root` in `headquarters.css`; the HQ rules close `headquarters.css` and the Planner rules close `planner-v2.css`.
