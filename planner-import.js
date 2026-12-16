@@ -626,7 +626,7 @@
   /* The four gear tiles: their "Lv.NN" is white print, top-left weapon, top-right helmet,
      bottom-left armor, bottom-right boots. */
   function heroGear(white, width, height, popupTop) {
-    const lv = white.map(l => ({l, m: String(l.t).replace(/[oO]/g, '0').match(/^\s*L\s*[vy]?\s*[.:,]?\s*(\d{2,3})\s*$/i)}))
+    const lv = white.map(l => ({l, m: String(l.t).replace(/[oO]/g, '0').match(/^\s*L\s*[vy]{0,2}\s*[.:,]?\s*(\d{2,3})\s*$/i)}))
       .filter(x => x.m && midY(x.l) > height * 0.15 && midY(x.l) < height * 0.55);
     const pick = (left, upper) => {
       const hits = lv.filter(x => (midX(x.l) < width / 2) === left)

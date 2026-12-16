@@ -692,3 +692,9 @@ test('refugee merge: whole jobs set best first, half stars and short lists are f
   const whole = I.mergeRefugeeReads([{...reads[0], whole: true}], roles, o);
   assert.deepStrictEqual(Object.keys(whole.values).filter(k => k.startsWith('b:res')), ['b:res:0', 'b:res:1', 'b:res:2', 'b:res:3', 'b:res:2:0', 'b:res:2:1', 'b:res:2:2', 'b:res:2:3']);
 });
+
+test('hero gear tiles: a level label read with a doubled V still counts', () => {
+  const W = 1054, H = 2576, at = (t, x, y) => ({t, b: [x, y, x + 100, y + 29]});
+  const g = I.heroGear([at('Lv.60', 71, 595), at('LVv.60', 917, 596), at('Lv:60', 71, 1157), at('Lv.60', 917, 1150)], W, H, Infinity);
+  assert.deepStrictEqual(g.map(x => x && x.level), [60, 60, 60, 60]);
+});
