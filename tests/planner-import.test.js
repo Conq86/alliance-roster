@@ -313,3 +313,28 @@ test('a Star-Up popup is only taken when everything on it fits one plugin and on
   const a = I.assignPlugins(1, [starUp(starUpShot(ultra, 15))]);
   assert.deepStrictEqual(a.values, {'cfg:chip:1:2': chip('Ultra Electro Pulse Ⅳ - Wings of Dawn') + 1, 'plugin:1:2': 15});
 });
+
+test('overlapping shots the pixels can\'t place are joined where their rows read the same, so shared rows count once', () => {
+  const a = shotOf(1, 0, 0), b = shotOf(2, 3, -90);
+  // A second phone's scaling: the same rows, but pixels that no longer line up.
+  b.gray = {...b.gray, g: b.gray.g.map((v, i) => (v * 7 + i * 13) % 256)};
+  const {lists, flags} = I.joinShots([a, b]);
+  assert.ok(!flags.some(f => f.type === 'gap'), 'joined by what the rows show');
+  const levels = lists.shelter.map(t => t.level);
+  assert.deepStrictEqual(levels, LIST.slice(0, levels.length / 3).flat());
+});
+
+test('a one-of building seen on two overlapping shots is one building; only differing levels go to the player', () => {
+  const same = I.assign([{id: 'laboratory', level: 25, sure: true}, {id: 'laboratory', level: 25, sure: true}, {id: 'lab-no-2', level: 18, sure: true}, {id: 'lab-no-2', level: 18, sure: true}], ref.buildings, Core.BUILDING_COPIES);
+  assert.strictEqual(same.values['b:laboratory'], 25);
+  assert.strictEqual(same.values['b:lab-no-2'], 18);
+  assert.deepStrictEqual(same.flags, []);
+  const differ = I.assign([{id: 'laboratory', level: 25, sure: true}, {id: 'laboratory', level: 26, sure: true}], ref.buildings, Core.BUILDING_COPIES);
+  assert.ok(!('b:laboratory' in differ.values));
+  assert.deepStrictEqual(differ.flags, [{type: 'differ', id: 'laboratory', levels: [25, 26]}]);
+  // Every building the game has only one of gets the same treatment.
+  for (const b of ref.buildings.filter(b => (Core.BUILDING_COPIES[b.id] || 1) === 1 && b.maxLevel >= 2)) {
+    const r = I.assign([{id: b.id, level: 2, sure: true}, {id: b.id, level: 2, sure: true}], ref.buildings, Core.BUILDING_COPIES);
+    assert.strictEqual(r.values[`b:${b.id}`], 2, b.id);
+  }
+});

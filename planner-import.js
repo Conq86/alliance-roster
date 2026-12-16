@@ -356,11 +356,35 @@
       }
       // The list runs from low levels to high, so pieces that don't join are put in that order and flagged.
       const firstLevel = ts => { for (const t of ts) if (t.level) return t.level; return 99; };
-      const pieces = comps.filter(Boolean).sort((x, y) => firstLevel(x) - firstLevel(y));
+      const pieces = joinByReads(comps.filter(Boolean).sort((x, y) => firstLevel(x) - firstLevel(y)));
       if (pieces.length > 1) flags.push({type: 'gap', tab, pieces: pieces.length});
       lists[tab] = [].concat(...pieces);
     }
     return {lists, flags};
+  }
+
+  /* Pieces the pixels couldn't place (a screenshot scaled or cropped differently) are joined where
+     the end of one shows exactly the same rows as the start of the next: same buildings, same
+     levels, in the same places. At least three tiles must match, so one common row can't join two
+     unrelated pages. */
+  function joinByReads(pieces) {
+    const rowsOf = ts => { const m = new Map(); for (const t of ts) (m.get(t.row) || m.set(t.row, []).get(t.row)).push(t); return [...m.values()]; };
+    const sameRow = (a, b) => a.length === b.length && a.every((t, i) => sameRead(t, b[i]) && t.col === b[i].col);
+    const out = [];
+    for (const p of pieces) {
+      const prev = out[out.length - 1];
+      if (prev) {
+        const A = rowsOf(prev), B = rowsOf(p);
+        let k = 0;
+        for (let n = Math.min(A.length, B.length); n >= 1; n--) {
+          const a = A.slice(-n), b = B.slice(0, n);
+          if (a.every((r, i) => sameRow(r, b[i])) && a.reduce((s, r) => s + r.length, 0) >= 3) { k = n; break; }
+        }
+        if (k) { out[out.length - 1] = prev.concat([].concat(...B.slice(k))); continue; }
+      }
+      out.push(p);
+    }
+    return out;
   }
 
   /* Turns the joined tiles into planner values. Copies of one building carry no number in the game,
@@ -383,6 +407,13 @@
     for (const [id, list] of Object.entries(byId)) {
       const count = copies[id] || 1;
       const numbered = list.filter(x => x.copy && x.copy <= count), plain = list.filter(x => !x.copy || x.copy > count);
+      // A one-of building seen more than once is the same building on two overlapping screenshots.
+      // It is taken when every sighting shows the same level; otherwise the levels go to the player.
+      if (count === 1 && list.length > 1) {
+        const levels = [...new Set(list.map(x => x.level))];
+        if (levels.length > 1 || list.some(x => x.tile.conflict)) { flags.push({type: 'differ', id, levels: levels.sort((a, b) => a - b)}); continue; }
+        list.splice(1);
+      }
       if (list.length > count) { flags.push({type: 'copies', id, found: list.length, count}); continue; }
       const free = new Set(Array.from({length: count}, (_, i) => i + 1));
       for (const x of numbered) { out[copyKey(id, x.copy)] = x.level; from[copyKey(id, x.copy)] = x.tile; free.delete(x.copy); }
@@ -567,6 +598,196 @@
     return {values, flags};
   }
 
-  return {whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
+  /* ---- Heroes: the hero screen with the power popup open ----
+     One screenshot per hero: the name, the four gear levels, the hexes under the top two gear icons and
+     the popup's power lines. Every value is then worked back from the game's own power lines, and is
+     only kept when exactly one setting gives that line. */
+  const HERO_LINES = [['level', /level\s*pow/], ['star', /star\s*pow/], ['skill', /skill\s*pow/], ['equip', /equip\w*\s*pow/],
+    ['vehicle', /vehicle/], ['structure', /structur/], ['techs', /^techs?$/], ['hoh', /hall\s*of\s*hon/], ['exclusive', /exclusive/],
+    ['outfit', /outfit|appearance|skin/]];
+  const plainNumber = t => { const m = String(t).replace(/[oO]/g, '0').match(/\d{1,3}(?:[,.]\d{3})+|\d+/g); return m ? +m[m.length - 1].replace(/[,.]/g, '') : null; };
+  /* The popup's grey print: each label with the number at the end of its row. */
+  function heroPowerLines(dark) {
+    const out = {}, used = new Set();
+    let total = null, top = Infinity;
+    for (const l of dark) {
+      const t = norm(l.t);
+      const key = /hero\s*pow/.test(t) ? 'total' : (HERO_LINES.find(([, re]) => re.test(t)) || [])[0];
+      if (!key) continue;
+      const h = l.b[3] - l.b[1], num = dark.filter(x => x !== l && Math.abs(midY(x) - midY(l)) < h * 0.6 && x.b[0] > l.b[2] && /\d/.test(x.t) && !/[a-z]{2}/i.test(x.t));
+      if (num.length !== 1 || used.has(key)) { out[key] = null; continue; }
+      used.add(key);
+      const v = plainNumber(num[0].t);
+      if (key === 'total') total = v; else out[key] = v;
+      top = Math.min(top, l.b[1]);
+    }
+    return {lines: out, total, top};
+  }
+  /* The four gear tiles: their "Lv.NN" is white print, top-left weapon, top-right helmet,
+     bottom-left armor, bottom-right boots. */
+  function heroGear(white, width, height, popupTop) {
+    const lv = white.map(l => ({l, m: String(l.t).replace(/[oO]/g, '0').match(/^\s*L\s*[vy]?\s*[.:,]?\s*(\d{2,3})\s*$/i)}))
+      .filter(x => x.m && midY(x.l) > height * 0.15 && midY(x.l) < height * 0.55);
+    const pick = (left, upper) => {
+      const hits = lv.filter(x => (midX(x.l) < width / 2) === left)
+        .filter(x => upper ? midY(x.l) < height * 0.33 : midY(x.l) >= height * 0.33);
+      return hits.length === 1 ? {level: +hits[0].m[1], box: hits[0].l.b, covered: popupTop < hits[0].l.b[1] + (hits[0].l.b[3] - hits[0].l.b[1]) * 4.5} : null;
+    };
+    return [pick(true, true), pick(false, true), pick(true, false), pick(false, false)];
+  }
+  /* Promotion hexes under a gear tile's "+N": each full hex is 6 promotions, and a part-filled hex
+     (yellow or a white sliver) means a few more. Returns null when the strip doesn't look right. */
+  function gearHexes(img, box) {
+    const u = img.width / 1054, x1 = box[2], y0 = box[1];
+    const X0 = Math.round(x1 - 150 * u), X1 = Math.round(x1 - 10 * u), Y0 = Math.round(y0 + 100 * u), Y1 = Math.round(y0 + 140 * u);
+    if (X0 < 0 || Y1 >= img.height) return null;
+    const yel = [], wht = [], d = img.data;
+    for (let x = X0; x < X1; x++) {
+      let ny = 0, nw = 0;
+      for (let y = Y0; y < Y1; y++) {
+        const j = (y * img.width + x) * 4, r = d[j], g = d[j + 1], b = d[j + 2];
+        if (r > 170 && g > 130 && b < 110 && r - b > 90) ny++;
+        else if (r > 200 && g > 200 && b > 200) nw++;
+      }
+      yel.push(ny >= 5 * u); wht.push(nw >= 3 * u);
+    }
+    const spans = flags => { const r = []; flags.forEach((f, i) => { if (!f) return; if (r.length && i <= r[r.length - 1][1] + 2) r[r.length - 1][1] = i; else r.push([i, i]); }); return r; };
+    const ys = spans(yel);
+    if (!ys.length) return {full: 0, partial: spans(wht).some(([a, b]) => a < 25 * u && b - a + 1 >= 3 * u)};
+    const pitch = 31 * u, main = ys[0];
+    if (main[0] > 10 * u) return null;
+    const len = main[1] - main[0] + 1, full = Math.round((len + 2 * u) / pitch);
+    if (Math.abs(full * pitch - len) > 6 * u) return null;
+    const end = main[1];
+    const partial = ys.slice(1).some(([a]) => a - end < 8 * u) || spans(wht).some(([a, b]) => a > end && a - end < 20 * u && b - a + 1 >= 3 * u);
+    return {full, partial};
+  }
+  /* The hero's name, top left in pale yellow, as black on white for the OCR. */
+  function heroNameImage(img) {
+    const W = img.width, x0 = Math.round(W * 0.17), x1 = Math.round(W * 0.62), y0 = Math.round(img.height * 0.035), y1 = Math.round(img.height * 0.072);
+    const w = x1 - x0, h = y1 - y0, out = new Uint8ClampedArray(w * h * 4).fill(255), d = img.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const j = ((y + y0) * W + x + x0) * 4, k = (y * w + x) * 4;
+      if (d[j] > 215 && d[j + 1] > 185 && d[j] - d[j + 2] > 40) out[k] = out[k + 1] = out[k + 2] = 0;
+    }
+    return {width: w, height: h, data: out};
+  }
+  /* The Mythic "+N" on a gear tile, yellow print just above the hexes, as black on white at 3x for
+     the OCR. Two cut-offs give two reads; a digit only counts when both agree. */
+  function gearPlusImage(img, box, strict) {
+    const u = img.width / 1054, S = 3, X0 = Math.round(box[2] - 162 * u), Y0 = Math.round(box[1] + 70 * u), w = Math.round(80 * u), h = Math.round(40 * u);
+    const W2 = w * S, H2 = h * S, out = new Uint8ClampedArray(W2 * H2 * 4).fill(255), d = img.data;
+    if (X0 < 0 || Y0 + h >= img.height) return null;
+    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
+      const j = ((Y0 + Math.floor(y / S)) * img.width + X0 + Math.floor(x / S)) * 4, k = (y * W2 + x) * 4;
+      const hit = strict ? d[j] > 220 && d[j + 1] > 205 && d[j + 2] < 120 : d[j] > 200 && d[j + 1] > 190 && d[j + 2] < 140;
+      if (hit) out[k] = out[k + 1] = out[k + 2] = 0;
+    }
+    return {width: W2, height: H2, data: out};
+  }
+  const plusDigit = t => { const m = String(t || '').replace(/\s/g, '').match(/^\+([0-6])$/); return m ? +m[1] : null; };
+  /* What one screenshot shows. ocr: {width, height, name, dark, white}. */
+  function readHeroShot(ocr, heroes, img) {
+    const pl = heroPowerLines(ocr.dark || []);
+    const names = heroes.map(h => ({id: h.key, name: h.name}));
+    const hit = matchName(ocr.name, names);
+    if (!hit) return {flag: 'hero-name', read: ocr.name};
+    const popup = Object.values(pl.lines).some(v => v != null);
+    const gear = heroGear(ocr.white || [], ocr.width, ocr.height, popup ? pl.top : Infinity);
+    if (img) gear.forEach(g => { if (g && !g.covered) g.hex = gearHexes(img, g.box); });
+    return {hero: hit.id, lines: popup ? pl.lines : null, total: pl.total, gear: gear.map((g, i) => g && {level: g.level, hex: g.hex || null, mythic: (ocr.plus || [])[i] ?? null, box: g.box, covered: g.covered})};
+  }
+  /* Several screenshots of one hero (the main screen and the popup): the popup gives the lines, and
+     each gear tile takes whatever any screenshot showed of it. Two that disagree drop that detail. */
+  function mergeHeroReads(reads) {
+    const withLines = reads.filter(r => r.lines);
+    if (!withLines.length) return {flag: 'hero-popup', hero: reads[0].hero};
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    if (withLines.some(r => !same(r.lines, withLines[0].lines))) return {flag: 'hero-differ', hero: reads[0].hero};
+    const gear = [0, 1, 2, 3].map(i => {
+      const seen = reads.map(r => r.gear?.[i]).filter(Boolean);
+      if (!seen.length) return null;
+      const pick = k => { const v = seen.map(g => g[k]).filter(v => v != null); return v.length && v.every(x => same(x, v[0])) ? v[0] : null; };
+      const lv = pick('level');
+      return lv == null ? null : {level: lv, hex: pick('hex'), mythic: pick('mythic')};
+    });
+    return {...withLines[0], gear};
+  }
+  /* Works each value back from its power line. linesOf(h) gives the planner's power lines for a hero
+     object. Returns {values, flags, account}. */
+  function solveHero(read, raw, gearIds, gearCap, linesOf) {
+    const L = read.lines, id = raw.key, flags = [], values = {}, P = `h:${id}:`;
+    const sum = Object.values(L).reduce((s, v) => s + (v || 0), 0);
+    if (read.total != null && sum !== read.total) flags.push({type: 'hero-total'});
+    const at = h => linesOf({heroId: id, level: 1, rank: 1, ...h});
+    const only = (list, what) => { if (list.length === 1) return list[0]; flags.push({type: 'hero-' + what, found: list.length}); return null; };
+    // Level, then stars: each line is one table lookup.
+    let level = null, rank = null;
+    if (L.level != null) level = only([...Array(175).keys()].map(i => i + 1).filter(n => at({level: n}).level === L.level), 'level');
+    if (level && L.star != null) rank = only([...Array(raw.maxRank).keys()].map(i => i + 1).filter(n => at({level, rank: n}).star === L.star), 'star');
+    if (level) values[P + 'level'] = level;
+    if (rank) values[P + 'rank'] = rank;
+    // Skills add up, so each skill's own steps are worked out and every mix that gives the line is counted.
+    if (level && rank && L.skill != null) {
+      const base = at({level, rank, skills: [1, 1, 1, 1]}).skill, n = raw.skills.length;
+      const steps = [...Array(n).keys()].map(i => { const row = []; for (let k = 1; k <= 60; k++) { const s = [1, 1, 1, 1]; s[i] = k; const v = at({level, rank, skills: s}).skill - base; if (row.length && v === row[row.length - 1].v) break; row.push({k, v}); } return row; });
+      const fits = [];
+      const walk = (i, left, pick) => { if (i === n) { if (left === 0) fits.push(pick); return; } for (const s of steps[i]) { if (fits.length > 1) return; walk(i + 1, left - s.v, [...pick, s.k]); } };
+      walk(0, L.skill - base, []);
+      const s = only(fits, 'skill');
+      if (s) s.forEach((k, i) => values[P + 'skill' + (i + 1)] = k);
+    }
+    // Gear: each tile's quality, promotion and Mythic, from the level read on it, its hexes and the line.
+    if (L.equip != null) {
+      const slots = ['weapon', 'helmet', 'armor', 'boots'];
+      const opts = [0, 1, 2, 3].map(i => {
+        const g = read.gear[i], out = [];
+        if (!g) return null;
+        for (const [q, gid] of Object.entries(gearIds[i])) {
+          const qn = +q, base = gearCap.base[qn] || 0;
+          const prs = qn === 5 ? (g.hex ? (g.hex.partial ? [1, 2, 3, 4, 5].map(k => 6 * g.hex.full + k) : [6 * g.hex.full]) : [...Array(31).keys()]) : [0];
+          const mys = qn === 5 ? (g.mythic != null ? [g.mythic] : [0, 1, 2, 3, 4, 5, 6]) : [0];
+          for (const pr of prs) for (const my of mys) {
+            if (pr > 30) continue;
+            const cap = base + (qn === 5 ? (gearCap.promoteBonus[pr] || 0) + (gearCap.mythicBonus[my] || 0) : 0);
+            if (g.level > cap) continue;
+            out.push({q: qn, pr, my, p: at({gear: [{id: gid, level: g.level, promote: pr, mythic: my}]}).equip});
+          }
+        }
+        return out;
+      });
+      if (opts.some(o => !o)) flags.push({type: 'hero-gear-read'});
+      else {
+        const half = new Map();
+        for (const a of opts[0]) for (const b of opts[1]) { const v = a.p + b.p; (half.get(v) || half.set(v, []).get(v)).push([a, b]); }
+        const fits = [];
+        for (const c of opts[2]) for (const d of opts[3]) { const m = half.get(L.equip - c.p - d.p); if (m) for (const [a, b] of m) { fits.push([a, b, c, d]); if (fits.length > 1) break; } if (fits.length > 1) break; }
+        const g = only(fits, 'gear');
+        if (g) g.forEach((x, i) => { const s = slots[i]; values[P + s] = read.gear[i].level; values[P + s + 'Quality'] = x.q; if (x.q === 5) { values[P + s + 'Promotion'] = x.pr; values[P + s + 'Mythic'] = x.my; } });
+      }
+    }
+    // Exclusive weapon stars and breakthrough, Hall of Honor, outfits.
+    if (L.exclusive != null || raw.ex?.star) {
+      const want = L.exclusive || 0, st = raw.ex?.star?.length || 0, bt = raw.ex?.bt?.length || 0, fits = [];
+      for (let s = 0; s <= st; s++) for (let b = 0; b <= bt; b++) if (at({level: level || 1, rank: rank || 1, ex: {star: s, bt: b}}).exclusive === want) fits.push([s, b]);
+      const x = only(fits, 'exclusive');
+      if (x) { values[P + 'exclusive'] = x[0]; if (bt) values[P + 'breakthrough'] = x[1]; }
+    }
+    {
+      const want = L.hoh || 0, fits = [];
+      for (let n = 0; n <= 500; n++) { const v = at({intensify: n}).hoh; if (v === want) fits.push(n); if (v > want) break; }
+      const x = only(fits.slice(0, 2), 'honor');
+      if (x != null) values[P + 'honor'] = x;
+    }
+    {
+      const want = L.outfit || 0, own = (raw.outfits || []).filter(o => !o.default), fits = [];
+      for (let m = 0; m < 1 << own.length; m++) { const set = own.filter((_, i) => m >> i & 1).map(o => o.key); if (at({outfits: set}).outfit === want) fits.push(set); }
+      const x = only(fits, 'outfit');
+      if (x) own.forEach(o => values[P + 'outfit-' + o.key] = x.includes(o.key) ? 1 : 0);
+    }
+    return {values, flags, account: {structure: L.structure, techs: L.techs, vehicle: L.vehicle}};
+  }
+
+  return {gearPlusImage, plusDigit, mergeHeroReads, heroNameImage, heroPowerLines, heroGear, gearHexes, readHeroShot, solveHero, whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
     buildingNames, matchName, findGrid, slotTiles, grayOf, slotDiff, alignShots, joinShots, assign, orderFlags, pluginParts, matchPlugin, pluginLevels, readPlugin, assignPlugins, isStarUp, skillSlots, powerReads, statValue, readStarUp, GW, GH};
 });

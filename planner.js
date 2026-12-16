@@ -1049,7 +1049,8 @@
       case 'name':return `A building on ${where(fl.tile)} couldn't be named, so it was left out.`;
       case 'level':return `${name(fl.tile)} on ${where(fl.tile)} shows no level (it may be upgrading), so it was left out.`;
       case 'range':return `${name(fl.tile)} on ${where(fl.tile)} read as a level that can't exist, so it was left out.`;
-      case 'copies':return `Found ${fl.found} ${title(fl.id)} but you can only have ${fl.count}, so none were changed. Two screenshots may not have lined up.`;
+      case 'copies':return `Counted ${fl.found} ${title(fl.id)} tiles across your screenshots, more than the ${fl.count} the game allows, so they were left as they are. Usually two screenshots didn't line up: overlap each one by a full row and try again.`;
+      case 'differ':return `${title(fl.id)} shows as level ${fl.levels.join(' and level ')} on different screenshots, so it was left as it is. Check it in the game and set it by hand.`;
       case 'gap':return `Some ${fl.tab==='military'?'Military':'Shelter'} screenshots don't share a row with the others, so a page may be missing. Scroll a little less between screenshots.`;
       case 'align':return `Screenshot ${fl.shot} matched more than one place in the list. Check the buildings on it.`;
       case 'disagree':return `Screenshots ${fl.with} and ${fl.shot} show the same row differently, maybe because one is older. Those buildings start unticked.`;
