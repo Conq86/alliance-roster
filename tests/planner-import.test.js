@@ -338,3 +338,47 @@ test('a one-of building seen on two overlapping shots is one building; only diff
     assert.strictEqual(r.values[`b:${b.id}`], 2, b.id);
   }
 });
+
+/* Hero power popup: every line is worked back to one setting, or flagged. The lines here come from the
+   engine itself for a made-up hero, so the test checks the solver, not a screenshot. */
+test('a hero popup is worked back to the exact hero, and a misread hex still lands on it', () => {
+  const engine = require('../planner-combat.js').create(combat), a = {building: {}, research: {}, vehicle: {mods: {}, chips: []}, levels: {}, decor: {}, mastery: {}, owned: {}};
+  const acc = engine.account(a), linesOf = h => engine.hero(h, a, acc)?.lines || {};
+  const gearIds = [1, 2, 3, 4].map(s => Object.fromEntries(combat.equip.filter(e => e.slot === s).map(e => [e.quality, combat.keys.equip[e.id]])));
+  const raw = combat.heroes.find(h => h.key === 'nyx');
+  const gear = [[65, 18, 1], [60, 15, 1], [60, 12, 1], [60, 12, 1]].map(([level, promote, mythic], i) => ({id: gearIds[i][5], level, promote, mythic}));
+  const h = {heroId: 'nyx', level: 160, rank: 26, skills: [30, 30, 30, 1], gear, ex: {star: 25, bt: 0}, intensify: 60, outfits: []};
+  const lines = Object.fromEntries(Object.entries(linesOf(h)).map(([k, v]) => [k, Math.round(v)]));
+  const total = Object.values(lines).reduce((s, v) => s + v, 0);
+  const tile = (g, hex) => ({level: g.level, hex, mythic: g.mythic});
+  const exact = {lines, total, gear: gear.map(g => tile(g, {full: Math.floor(g.promote / 6), partial: g.promote % 6 > 0}))};
+  const s = I.solveHero(exact, raw, gearIds, combat.heroGates.gearCap, linesOf);
+  assert.deepStrictEqual(s.flags, []);
+  assert.strictEqual(s.values['h:nyx:level'], 160);
+  assert.strictEqual(s.values['h:nyx:rank'], 26);
+  assert.deepStrictEqual([1, 2, 3, 4].map(i => s.values['h:nyx:skill' + i]), [30, 30, 30, 1]);
+  assert.deepStrictEqual(['weapon', 'helmet', 'armor', 'boots'].map(k => [s.values[`h:nyx:${k}`], s.values[`h:nyx:${k}Promotion`], s.values[`h:nyx:${k}Mythic`]]), [[65, 18, 1], [60, 15, 1], [60, 12, 1], [60, 12, 1]]);
+  assert.strictEqual(s.values['h:nyx:exclusive'], 25);
+  assert.strictEqual(s.values['h:nyx:honor'], 60);
+  // A weapon hex read one short leaves nothing that fits. The solver may only answer with the true gear or flag it.
+  for (const t of [0, 1, 2, 3]) {
+    const wrong = {...exact, gear: exact.gear.map((g, i) => i === t ? {...g, hex: {full: g.hex.full - 1, partial: false}} : g)};
+    const w = I.solveHero(wrong, raw, gearIds, combat.heroGates.gearCap, linesOf);
+    const slot = ['weapon', 'helmet', 'armor', 'boots'][t];
+    if (w.values[`h:nyx:${slot}Promotion`] != null) {
+      assert.strictEqual(w.values[`h:nyx:${slot}Promotion`], gear[t].promote);
+      assert.ok(w.flags.some(f => f.type === 'hero-gear-fixed'));
+    } else assert.ok(w.flags.some(f => f.type === 'hero-gear'));
+  }
+  // A line that sums wrong is flagged, never quietly taken.
+  const bad = I.solveHero({...exact, total: total + 1}, raw, gearIds, combat.heroGates.gearCap, linesOf);
+  assert.ok(bad.flags.some(f => f.type === 'hero-total'));
+});
+
+test('a hero with two popups that disagree, or none, is flagged and nothing is taken', () => {
+  const g = [{level: 60, hex: null, mythic: null}, null, null, null];
+  assert.strictEqual(I.mergeHeroReads([{hero: 'alma', lines: null, gear: g}]).flag, 'hero-popup');
+  assert.strictEqual(I.mergeHeroReads([{hero: 'alma', lines: {level: 1}, gear: g}, {hero: 'alma', lines: {level: 2}, gear: g}]).flag, 'hero-differ');
+  const m = I.mergeHeroReads([{hero: 'alma', lines: {level: 1}, gear: [{level: 60, hex: {full: 2, partial: false}, mythic: 1}]}, {hero: 'alma', lines: null, gear: [{level: 60, hex: {full: 3, partial: false}, mythic: 1}]}]);
+  assert.deepStrictEqual(m.gear[0], {level: 60, hex: null, mythic: 1});
+});

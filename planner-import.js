@@ -740,28 +740,43 @@
     // Gear: each tile's quality, promotion and Mythic, from the level read on it, its hexes and the line.
     if (L.equip != null) {
       const slots = ['weapon', 'helmet', 'armor', 'boots'];
-      const opts = [0, 1, 2, 3].map(i => {
-        const g = read.gear[i], out = [];
-        if (!g) return null;
-        for (const [q, gid] of Object.entries(gearIds[i])) {
-          const qn = +q, base = gearCap.base[qn] || 0;
-          const prs = qn === 5 ? (g.hex ? (g.hex.partial ? [1, 2, 3, 4, 5].map(k => 6 * g.hex.full + k) : [6 * g.hex.full]) : [...Array(31).keys()]) : [0];
-          const mys = qn === 5 ? (g.mythic != null ? [g.mythic] : [0, 1, 2, 3, 4, 5, 6]) : [0];
-          for (const pr of prs) for (const my of mys) {
-            if (pr > 30) continue;
-            const cap = base + (qn === 5 ? (gearCap.promoteBonus[pr] || 0) + (gearCap.mythicBonus[my] || 0) : 0);
-            if (g.level > cap) continue;
-            out.push({q: qn, pr, my, p: at({gear: [{id: gid, level: g.level, promote: pr, mythic: my}]}).equip});
+      // What the tiles show narrows the search; if a hex or a +N was misread and nothing fits, the power alone decides.
+      const search = trust => {
+        const opts = [0, 1, 2, 3].map(i => {
+          const g = read.gear[i], out = [];
+          if (!g) return null;
+          const hex = trust(i) ? g.hex : null, mythic = trust(i) ? g.mythic : null;
+          for (const [q, gid] of Object.entries(gearIds[i])) {
+            const qn = +q, base = gearCap.base[qn] || 0;
+            const prs = qn === 5 ? (hex ? (hex.partial ? [1, 2, 3, 4, 5].map(k => 6 * hex.full + k) : [6 * hex.full]) : [...Array(31).keys()]) : [0];
+            const mys = qn === 5 ? (mythic != null ? [mythic] : [0, 1, 2, 3, 4, 5, 6]) : [0];
+            for (const pr of prs) for (const my of mys) {
+              if (pr > 30) continue;
+              const cap = base + (qn === 5 ? (gearCap.promoteBonus[pr] || 0) + (gearCap.mythicBonus[my] || 0) : 0);
+              if (g.level > cap) continue;
+              out.push({q: qn, pr, my, p: at({gear: [{id: gid, level: g.level, promote: pr, mythic: my}]}).equip});
+            }
           }
-        }
-        return out;
-      });
-      if (opts.some(o => !o)) flags.push({type: 'hero-gear-read'});
-      else {
+          return out;
+        });
+        if (opts.some(o => !o)) return null;
         const half = new Map();
         for (const a of opts[0]) for (const b of opts[1]) { const v = a.p + b.p; (half.get(v) || half.set(v, []).get(v)).push([a, b]); }
         const fits = [];
         for (const c of opts[2]) for (const d of opts[3]) { const m = half.get(L.equip - c.p - d.p); if (m) for (const [a, b] of m) { fits.push([a, b, c, d]); if (fits.length > 1) break; } if (fits.length > 1) break; }
+        return fits;
+      };
+      let fits = search(() => true);
+      // Nothing fits, so a tile was misread. Try each tile as the misread one: one answer across all of them is
+      // taken, but flagged, since it rests on the other tiles reading right.
+      if (fits && !fits.length) {
+        const seen = new Map();
+        for (let t = 0; t < 4; t++) for (const f of search(i => i !== t) || []) seen.set(JSON.stringify(f.map(x => [x.q, x.pr, x.my])), f);
+        fits = [...seen.values()];
+        if (fits.length === 1) flags.push({type: 'hero-gear-fixed'});
+      }
+      if (!fits) flags.push({type: 'hero-gear-read'});
+      else {
         const g = only(fits, 'gear');
         if (g) g.forEach((x, i) => { const s = slots[i]; values[P + s] = read.gear[i].level; values[P + s + 'Quality'] = x.q; if (x.q === 5) { values[P + s + 'Promotion'] = x.pr; values[P + s + 'Mythic'] = x.my; } });
       }

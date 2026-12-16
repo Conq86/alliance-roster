@@ -730,7 +730,7 @@
   function heroes() {
     const a=combatState(),acc=engine.account(a),powers=Object.fromEntries(Object.keys(a.owned).map(id=>[id,engine.hero(a.owned[id],a,acc)?.power||0]));
     const list=heroData.heroes.filter(h=>(!faction||h.faction===faction)&&(!rosterOnly||heroLevel(h.id))&&h.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>(heroLevel(b.id)>0)-(heroLevel(a.id)>0)||a.name.localeCompare(b.name));
-    return `<div class="p-tools"><label>Faction <select data-faction><option value="">All factions</option>${['blood-rose','wings-of-dawn','guard-of-order'].map(id=>`<option value="${id}" ${faction===id?'selected':''}>${title(id)}</option>`).join('')}</select></label><label><input type="checkbox" data-roster ${rosterOnly?'checked':''}> Activated only</label><span>${heroData.heroes.filter(h=>heroLevel(h.id)).length} / 36 activated</span></div><div class="p-roster">${list.map((h,i)=>heroTile(h,false,powers[h.id],i<12)).join('')||'<p>No heroes match.</p>'}</div>`;
+    return `<div class="p-tools"><label>Faction <select data-faction><option value="">All factions</option>${['blood-rose','wings-of-dawn','guard-of-order'].map(id=>`<option value="${id}" ${faction===id?'selected':''}>${title(id)}</option>`).join('')}</select></label><label><input type="checkbox" data-roster ${rosterOnly?'checked':''}> Activated only</label><span>${heroData.heroes.filter(h=>heroLevel(h.id)).length} / 36 activated</span>${Imp&&mode==='progress'?`<button class="p-text-button p-shot-open" data-action="shot-open" data-kind="heroes">Read screenshots</button>`:''}</div><div class="p-roster">${list.map((h,i)=>heroTile(h,false,powers[h.id],i<12)).join('')||'<p>No heroes match.</p>'}</div>`;
   }
   function squadEquipment(){
     const q=selectedSquad,side=mode==='plan'?'target':'current';
@@ -968,6 +968,11 @@
     await w.setParameters({tessedit_pageseg_mode:psm});
     return ((await w.recognize(c)).data.lines||[]).map(l=>({t:(l.text||'').trim(),b:[l.bbox.x0,l.bbox.y0,l.bbox.x1,l.bbox.y1]})).filter(l=>l.t);
   }
+  // One line of only the characters given, as for the "+N" Mythic mark on a gear tile.
+  async function ocrOnly(img,chars){
+    const w=await ocrWorker();await w.setParameters({tessedit_char_whitelist:chars});
+    try{return await ocrText(img,'7');}finally{await w.setParameters({tessedit_char_whitelist:''});}
+  }
   async function fileImage(file){
     let src;
     try{src=await createImageBitmap(file);}catch(_){src=await new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(u);ok(im);};im.onerror=()=>{URL.revokeObjectURL(u);no(Error('image'));};im.src=u;});}
@@ -1025,9 +1030,40 @@
     }
     return {kind:'plugins',formation:f,rows,reads,flags:a.flags,bad,files:files.length};
   }
+  // Hero screen and its power popup: the popup's lines are exact, and the hero screen shows the gear tiles the popup covers.
+  async function readHeroShots(files){
+    const reads=[],bad=[],a=combatState(),acc=engine.account(a),linesOf=h=>engine.hero(h,a,acc)?.lines||{};
+    const gearIds=[1,2,3,4].map(s=>Object.fromEntries(combatData.equip.filter(e=>e.slot===s).map(e=>[e.quality,combatData.keys.equip[e.id]])));
+    for(const [n,file] of files.entries()){
+      shotStatus(`Reading screenshot ${n+1} of ${files.length}…`);
+      let img;try{img=await fileImage(file);}catch(_){bad.push(n+1);continue;}
+      const m=Imp.popupMasks(img),name=(await ocrText(Imp.heroNameImage(img),'7')).trim();
+      const dark=await ocrLines(m.dark,'11'),white=await ocrLines(m.white,'11');
+      const pl=Imp.heroPowerLines(dark),pop=Object.values(pl.lines).some(v=>v!=null);
+      const gear=Imp.heroGear(white,img.width,img.height,pop?pl.top:Infinity),plus=[];
+      // A Mythic "+N" counts only when two different cut-offs read the same digit.
+      for(const g of gear){if(!g||g.covered){plus.push(null);continue;}const x=Imp.plusDigit(await ocrOnly(Imp.gearPlusImage(img,g.box,false),'+0123456')),y=Imp.plusDigit(await ocrOnly(Imp.gearPlusImage(img,g.box,true),'+0123456'));plus.push(x!=null&&x===y?x:null);}
+      const r=Imp.readHeroShot({width:img.width,height:img.height,name,dark,white,plus},combatData.heroes,img);
+      if(r.flag){bad.push(n+1);continue;}
+      reads.push({...r,shot:n+1});
+    }
+    const by={},heroes=[];for(const r of reads)(by[r.hero]||=[]).push(r);
+    for(const [id,list] of Object.entries(by)){
+      const raw=combatData.heroes.find(h=>h.key===id),shots=list.map(r=>r.shot),m=Imp.mergeHeroReads(list);
+      if(m.flag){heroes.push({id,shots,flags:[{type:m.flag}],values:{},set:{}});continue;}
+      const s=Imp.solveHero(m,raw,gearIds,combatData.heroGates.gearCap,linesOf);
+      const set=Object.fromEntries(Object.entries(s.values).filter(([k,v])=>byKey.has(k)&&current(k)!==v));
+      const read=k=>k in s.values&&byKey.has(k)?s.values[k]:current(k),b=combatState(read),now=b.owned[id]&&engine.hero(b.owned[id],b,engine.account(b));
+      // Lines that come from the account, not the hero: when they differ, the planner's account settings are off.
+      const mine=now?.lines||{},account=['structure','techs','vehicle'].filter(k=>m.lines[k]!=null&&Math.round(mine[k]||0)!==m.lines[k]).map(k=>({k,game:m.lines[k],planner:Math.round(mine[k]||0)}));
+      heroes.push({id,shots,flags:s.flags,values:s.values,set,total:m.total,after:Math.round(now?.power||0),before:Math.round(a.owned[id]&&engine.hero(a.owned[id],a,acc)?.power||0),account});
+    }
+    const rows=heroes.filter(h=>Object.keys(h.set).length).map(h=>({key:'hero:'+h.id,set:h.set,hero:h,doubt:h.flags.some(f=>f.type==='hero-total'||f.type==='hero-gear-fixed')}));
+    return {kind:'heroes',heroes,rows,flags:[],bad,files:files.length};
+  }
   async function runShotImport(files){
     shot={...shot,busy:true,result:null,error:''};drawer(shotView(),'shot-import');
-    try{shot.result=shot.kind==='plugins'?await readPluginShots(files,shot.formation):await readBuildingShots(files);}
+    try{shot.result=shot.kind==='plugins'?await readPluginShots(files,shot.formation):shot.kind==='heroes'?await readHeroShots(files):await readBuildingShots(files);}
     catch(_){shot.error='The screenshot reader could not start. Check your connection and try again: it downloads about 7 MB the first time.';}
     finally{shot.busy=false;if(ocr){ocr.terminate().catch(()=>{});ocr=null;}}
     if(root.querySelector(':scope>dialog.p-drawer[data-item="shot-import"]'))drawer(shotView(),'shot-import');
@@ -1043,6 +1079,20 @@
     next:'the power after the next star-up didn\'t read, and without it two levels fit, so it was left out.',
     unsure:'more than one plugin fits everything on it, so it was left out.'};
   const plugStep=(c,i)=>{const row=c?.lv[i]||[0,0];return `${row[0]}★ ${row[1]}/8`;};
+  const heroLineName={structure:'Structure',techs:'Techs',vehicle:'Mod Vehicle Bonus'};
+  const heroWhat={level:'Level',star:'Star',skill:'Skill',gear:'Equipment',exclusive:'Exclusive',honor:'Hall of Honor',outfit:'outfit'};
+  function heroFlagText(fl,name){
+    const t=fl.type.replace(/^hero-/,'');
+    if(t==='popup')return `No power popup for ${name}, so nothing was taken. Tap the hero's power and screenshot the popup that opens.`;
+    if(t==='differ')return `Two popups for ${name} show different numbers, maybe because one is older, so nothing was taken.`;
+    if(t==='total')return `${name}'s popup lines don't add up to the power shown, so a number was misread. Untick unless the rest looks right.`;
+    if(t==='gear-fixed')return `One of ${name}'s gear tiles read differently from what the Equipment line allows, so the gear was worked out from the power alone. It starts unticked: check the gear before saving.`;
+    if(t==='gear-read')return `A gear level on ${name} didn't read, so the gear was left as it is.`;
+    if(t==='exclusive'&&fl.found>1)return `Different exclusive weapon star and breakthrough mixes give ${name} the same power, so set those by hand.`;
+    if(t==='gear'&&fl.found>1)return `More than one gear setup gives ${name}'s Equipment line, so the gear was left as it is. Adding a screenshot of the hero screen, where every gear tile shows, settles it.`;
+    const w=heroWhat[t]||t;
+    return fl.found>1?`More than one setting gives ${name}'s ${w} line, so it was left as it is.`:`No setting in the planner gives ${name}'s ${w} line, so it was left as it is. Check it in the game.`;
+  }
   function shotFlagText(fl,r){
     const where=t=>`screenshot ${t.shot}`,name=t=>t.id?title(t.id):'A building';
     switch(fl.type){
@@ -1060,7 +1110,7 @@
     }
   }
   function shotView(){
-    const s=shot,head=s.kind==='plugins'?'Plugins from screenshots':'Buildings from screenshots';
+    const s=shot,head=s.kind==='plugins'?'Plugins from screenshots':s.kind==='heroes'?'Heroes from screenshots':'Buildings from screenshots';
     if(s.busy)return `<h2>${head}</h2><p data-shot-status aria-live="polite">${esc(s.status||'Starting the reader…')}</p><p class="p-note">Everything is read on this device. The first time, the reader downloads about 7 MB.</p>`;
     if(s.error)return `<h2>${head}</h2><p class="p-note warn">${esc(s.error)}</p><button class="btn" data-action="shot-again">Try again</button>`;
     if(!s.result){
@@ -1068,15 +1118,26 @@
       if(s.kind==='plugins')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open the vehicle's Tactical Plugin screen and pick a formation.</li><li>Tap each of its 4 plugins and screenshot the popup that opens (Star-Up or Stats both work).</li><li>Choose the same formation here, then pick those 4 screenshots.</li></ol>
         <label class="p-shot-form">Formation <select data-shot-formation>${[0,1,2,3].map(f=>`<option value="${f}" ${f===s.formation?'selected':''}>Formation ${ROMAN[f]}</option>`).join('')}</select></label>${pick}
         <p class="p-note">The choice here decides which formation they go to. A plugin is only taken when everything the popup shows (power, stats, next star-up and skill) fits one plugin at one exact star and grade.</p>`;
+      if(s.kind==='heroes')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open a hero and screenshot the hero screen.</li><li>Tap the hero's power and screenshot the popup that opens.</li><li>Do the same for any other heroes, then pick all the screenshots here, in any order.</li></ol>${pick}
+        <p class="p-note">The popup's power lines are exact, so a value is only taken when one setting gives that line. Anything that fits more than one way is listed and left as it is.</p>`;
       return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open Building List.</li><li>On Shelter, screenshot the first page, scroll, and screenshot again until you reach the end. Each page should show part of the last one.</li><li>Do the same on Military.</li><li>Pick all of them here, in any order.</li></ol>${pick}
         <p class="p-note">Screenshots are read on this device and never uploaded. You'll see every change before anything is saved.</p>`;
     }
     const r=s.result,warn=r.flags.map(fl=>shotFlagText(fl,r)).filter(Boolean);
-    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
+    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':r.kind==='heroes'?'a hero screen (no hero name read at the top)':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
     const list=warn.length?`<ul class="p-shot-flags">${warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:'';
-    const changed=r.rows.filter(x=>x.to!==x.from||(x.key2&&x.to2!==x.from2));
+    const changed=r.rows.filter(x=>x.set||x.to!==x.from||(x.key2&&x.to2!==x.from2));
     let body;
-    if(r.kind==='plugins'){
+    if(r.kind==='heroes'){
+      const items=r.heroes.map(h=>{
+        const name=hero(h.id)?.name||title(h.id),row=r.rows.find(x=>x.hero===h),notes=h.flags.map(f=>heroFlagText(f,name)).filter(Boolean);
+        for(const x of h.account||[])notes.push(`${name}'s popup shows ${heroLineName[x.k]} ${fmt(x.game)}; the planner gives ${fmt(x.planner)} from your account settings, so those settings are off, not ${name}.`);
+        const check=h.total!=null?` Power in the game ${fmt(h.total)}, planner ${h.after===h.total?`<strong>${fmt(h.after)}, a match</strong>`:fmt(h.after)}${h.after!==h.before?` after saving (${fmt(h.before)} now)`:''}.`:'';
+        const changes=row?Object.entries(row.set).map(([k,v])=>`${esc(byKey.get(k).name.slice(name.length+1))} ${fmt(current(k))} → ${fmt(v)}`).join(', '):'';
+        return `<li class="${row?.doubt?'doubt':''}">${row?`<input type="checkbox" data-shot-row="${esc(row.key)}" ${row.doubt?'':'checked'} aria-label="Save ${esc(name)}"> `:''}<strong>${esc(name)}</strong> (screenshot ${h.shots.join(', ')}).${check} ${row?`<small>${changes}</small>`:h.flags.some(f=>f.type==='hero-popup'||f.type==='hero-differ')?'':'<small>Already matches the planner.</small>'}${notes.length?`<ul class="p-shot-flags">${notes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</li>`;
+      }).join('');
+      body=`<p>Read ${r.heroes.length} hero${r.heroes.length===1?'':'es'} from ${r.files} screenshot${r.files>1?'s':''}.</p>${list}<ul class="p-shot-reads">${items}</ul>`;
+    }else if(r.kind==='plugins'){
       const pops=r.reads.map(x=>x.flag?`<li class="warn">Screenshot ${x.shot}: ${esc(shotReadText[x.flag]||shotReadText.stats)}</li>`:`<li>Screenshot ${x.shot}: ${esc(pluginName(x.chip+1))}, ${plugStep(combatData.chips[x.chip],x.level)}, power ${fmt(x.power)}${x.checked?', stats match':''}</li>`).join('');
       body=`<p>Formation ${ROMAN[r.formation]}: read ${r.rows.length} of 4 plugins.</p><ul class="p-shot-reads">${pops}</ul>${list}
         ${changed.length?`<table class="p-shot-table"><thead><tr><th></th><th>Slot</th><th>Now</th><th>From screenshots</th></tr></thead><tbody>${changed.map(x=>{const c0=combatData.chips[x.from-1],c1=combatData.chips[x.to-1];return `<tr><td><input type="checkbox" data-shot-row="${esc(x.key)}" checked aria-label="Save ${esc(combatData.chipSlots[Number(x.key.split(':')[3])+1])}"></td><td>${esc(combatData.chipSlots[Number(x.key.split(':')[3])+1])}</td><td>${c0?esc(pluginName(x.from))+' '+plugStep(c0,x.from2):'None'}</td><td>${esc(pluginName(x.to))} ${plugStep(c1,x.to2)}</td></tr>`;}).join('')}</tbody></table>`:'<p>Everything read already matches the planner.</p>'}`;
@@ -1085,10 +1146,13 @@
         ${changed.length?`<table class="p-shot-table"><thead><tr><th></th><th>Building</th><th>Now</th><th>Read</th></tr></thead><tbody>${changed.map(x=>`<tr class="${x.doubt?'doubt':''}"><td><input type="checkbox" data-shot-row="${esc(x.key)}" ${x.doubt?'':'checked'} aria-label="Save ${esc(byKey.get(x.key).name)}"></td><td>${esc(byKey.get(x.key).name)}${x.doubt?`<small>${esc(x.doubt)} Check it in the game before ticking.</small>`:''}</td><td>${x.from}</td><td>${x.to}</td></tr>`).join('')}</tbody></table>`:'<p>Every building read already matches the planner.</p>'}
         ${r.missing.length?`<p class="p-note">Not on these screenshots, so left as they are: ${esc(r.missing.join(', '))}.</p>`:''}`;
     }
+    let power='';
+    if(r.kind!=='heroes'){
     const me=people&&store.player&&people.find(p=>p.uid===store.player.uid),game=me?.profile?.powerBreakdown;
     const part=r.kind==='plugins'?'vehicle':'building',over=k=>{const x=changed.find(x=>x.key===k||x.key2===k);return x?(x.key===k?x.to:x.to2):current(k);};
     const before=plannerPower()[part],after=plannerPower(over)[part],gv=game?Number(game[part])||0:0;
-    const power=`<p class="p-shot-power">${part==='vehicle'?'Vehicle':'Building'} power in the planner: ${fmt(before)}${after!==before?` → <strong>${fmt(after)}</strong> with every change ticked`:''}.${gv?` Your game profile from ${esc(readDay(me.profile.collectedAt))} says ${fmt(gv)}.`:''}${part==='building'&&gv&&after<gv?' Season buildings aren\'t on the Building List; add them under Seasons.':''}</p>`;
+    power=`<p class="p-shot-power">${part==='vehicle'?'Vehicle':'Building'} power in the planner: ${fmt(before)}${after!==before?` → <strong>${fmt(after)}</strong> with every change ticked`:''}.${gv?` Your game profile from ${esc(readDay(me.profile.collectedAt))} says ${fmt(gv)}.`:''}${part==='building'&&gv&&after<gv?' Season buildings aren\'t on the Building List; add them under Seasons.':''}</p>`;
+    }
     return `<h2>${head}</h2>${body}${power}<div class="p-shot-actions">${changed.length?`<button class="btn primary" data-action="shot-apply">Save ticked changes</button>`:''}<button class="btn" data-action="shot-again">Pick other screenshots</button></div>`;
   }
   function applyShots(){
@@ -1096,8 +1160,8 @@
     const keys=new Set([...root.querySelectorAll('[data-shot-row]:checked')].map(x=>x.dataset.shotRow));
     const rows=r.rows.filter(x=>keys.has(x.key));if(!rows.length){closeDrawer();return;}
     checkpoint();
-    for(const x of rows){store.current[x.key]=x.to;if(x.key2)store.current[x.key2]=x.to2;}
-    if(save())message=r.kind==='plugins'?`Saved ${rows.length} plugin${rows.length>1?'s':''} for Formation ${ROMAN[r.formation]} from your screenshots. Undo puts back what you had.`:`Saved ${rows.length} building level${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`;
+    for(const x of rows){if(x.set){Object.assign(store.current,x.set);continue;}store.current[x.key]=x.to;if(x.key2)store.current[x.key2]=x.to2;}
+    if(save())message=r.kind==='heroes'?`Saved ${rows.length} hero${rows.length>1?'es':''} from your screenshots. Undo puts back what you had.`:r.kind==='plugins'?`Saved ${rows.length} plugin${rows.length>1?'s':''} for Formation ${ROMAN[r.formation]} from your screenshots. Undo puts back what you had.`:`Saved ${rows.length} building level${rows.length>1?'s':''} from your screenshots. Undo puts back what you had.`;
     shot=null;closeDrawer();render();
   }
   function closeDrawer() {root.querySelector('.p-drawer')?.close();}
@@ -1484,7 +1548,7 @@
     if (action === 'profile-hq') { const me = people && store.player && people.find(p => p.uid === store.player.uid), e = byKey.get('b:headquarters'); if (me && me.hq && e) { checkpoint(); store.current['b:headquarters'] = Math.min(e.max, me.hq); save(); message = `HQ ${me.hq} saved from the ${readDay(me.at)} read.`; render(); } return; }
     if (action === 'hide-appstrip') { try { localStorage.setItem(STRIP_KEY, String(Date.now())); } catch (_) {} render(); return; }
     if (action === 'import') { root.querySelector('[data-import]').click(); return; }
-    if (action === 'shot-open') { shot={kind:b.dataset.kind==='plugins'?'plugins':'buildings',formation:formation||0,result:null,busy:false,error:''}; drawer(shotView(),'shot-import'); return; }
+    if (action === 'shot-open') { shot={kind:['plugins','heroes'].includes(b.dataset.kind)?b.dataset.kind:'buildings',formation:formation||0,result:null,busy:false,error:''}; drawer(shotView(),'shot-import'); return; }
     if (action === 'shot-again') { if(shot){shot.result=null;shot.error='';drawer(shotView(),'shot-import');} return; }
     if (action === 'shot-apply') return applyShots();
     if (action === 'requirements') return includeRequirements();
