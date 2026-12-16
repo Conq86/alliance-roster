@@ -7,7 +7,7 @@
   "id": "fa79d643de2d4b62a8ebdd0898c16aba",
   "server": 713
  },
- "collectedAt": "2026-12-15T12:28:24Z",
+ "collectedAt": "2026-12-16T12:19:36Z",
  "source": {
   "request": "get.al.info",
   "args": [
@@ -17,15 +17,15 @@
  "info": {
   "tag": "P0WX",
   "name": "CLutcHMasTerZ",
-  "power": 20572166381,
-  "members": 100,
+  "power": 20517112258,
+  "members": 99,
   "maxMembers": 100,
   "leader": {
    "uid": "1311751339000713",
    "name": "『SYD』"
   },
   "giftLevel": 21,
-  "giftExp": 27152904,
+  "giftExp": 29879316,
   "giftMaxExp": 69200000,
   "powerRequirement": 185000000,
   "hqRequirement": 28,
@@ -51,13 +51,13 @@
     "name": "power",
     "ok": true,
     "blocking": true,
-    "detail": "power 20572166381"
+    "detail": "power 20517112258"
    },
    {
     "name": "members",
     "ok": true,
     "blocking": true,
-    "detail": "100 of 100 members"
+    "detail": "99 of 100 members"
    },
    {
     "name": "tag",

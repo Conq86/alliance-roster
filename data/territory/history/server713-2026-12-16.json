@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "server": 713,
+ "collectedAt": "2026-12-16T12:20:22Z",
+ "source": {
+  "request": "world.get.alliance.city.info",
+  "args": [
+   713
+  ],
+  "decoder": "protobuf.WorldAllAllianceCityInfo / AllianceCityOccupyInfo"
+ },
+ "cities": [
+  {
+   "cityId": 1,
+   "tag": "P0W",
+   "allianceId": "6e999ab705b6409b81d480b0b27c7718",
+   "state": 1,
+   "allianceName": "iCe",
+   "server": 713
+  }
+ ],
+ "validation": {
+  "ok": true
+ }
+}
