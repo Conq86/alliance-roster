@@ -1047,7 +1047,9 @@
       const gear=Imp.heroGear(white,img.width,img.height,pop?pl.top:Infinity),plus=[];
       // A Mythic "+N" counts only when two different cut-offs read the same digit.
       for(const g of gear){if(!g||g.covered){plus.push(null);continue;}const x=Imp.plusDigit(await ocrOnly(Imp.gearPlusImage(img,g.box,false),'+0123456')),y=Imp.plusDigit(await ocrOnly(Imp.gearPlusImage(img,g.box,true),'+0123456'));plus.push(x!=null&&x===y?x:null);}
-      const r=Imp.readHeroShot({width:img.width,height:img.height,name,dark,white,plus},combatData.heroes,img);
+      // Without the popup, the level bar under the power is read too.
+      const st=pop?null:Imp.heroScreenStats(white,img.width),level=st?await ocrText(Imp.heroLevelImage(img,st.box),'7'):'';
+      const r=Imp.readHeroShot({width:img.width,height:img.height,name,dark,white,plus,level},combatData.heroes,img);
       if(r.flag){bad.push(n+1);continue;}
       reads.push({...r,shot:n+1});
     }
@@ -1055,12 +1057,12 @@
     for(const [id,list] of Object.entries(by)){
       const raw=combatData.heroes.find(h=>h.key===id),shots=list.map(r=>r.shot),m=Imp.mergeHeroReads(list);
       if(m.flag){heroes.push({id,shots,flags:[{type:m.flag}],values:{},set:{}});continue;}
-      const s=Imp.solveHero(m,raw,gearIds,combatData.heroGates.gearCap,linesOf);
+      const s=m.lines?Imp.solveHero(m,raw,gearIds,combatData.heroGates.gearCap,linesOf):Imp.solveHeroScreen(m,raw,gearIds,combatData.heroGates.gearCap,h=>engine.hero(h,a,acc)||{power:0},a.owned[id]||null);
       const set=Object.fromEntries(Object.entries(s.values).filter(([k,v])=>byKey.has(k)&&current(k)!==v));
       const read=k=>k in s.values&&byKey.has(k)?s.values[k]:current(k),b=combatState(read),now=b.owned[id]&&engine.hero(b.owned[id],b,engine.account(b));
       // Lines that come from the account, not the hero: when they differ, the planner's account settings are off.
-      const mine=now?.lines||{},account=['structure','techs','vehicle'].filter(k=>m.lines[k]!=null&&Math.round(mine[k]||0)!==m.lines[k]).map(k=>({k,game:m.lines[k],planner:Math.round(mine[k]||0)}));
-      heroes.push({id,shots,flags:s.flags,values:s.values,set,total:m.total,after:Math.round(now?.power||0),before:Math.round(a.owned[id]&&engine.hero(a.owned[id],a,acc)?.power||0),account});
+      const mine=now?.lines||{},account=['structure','techs','vehicle'].filter(k=>m.lines&&m.lines[k]!=null&&Math.round(mine[k]||0)!==m.lines[k]).map(k=>({k,game:m.lines[k],planner:Math.round(mine[k]||0)}));
+      heroes.push({id,shots,flags:s.flags,values:s.values,set,total:m.total??m.screen?.power,screen:!m.lines,after:Math.round(now?.power||0),before:Math.round(a.owned[id]&&engine.hero(a.owned[id],a,acc)?.power||0),account});
     }
     const rows=heroes.filter(h=>Object.keys(h.set).length).map(h=>({key:'hero:'+h.id,set:h.set,hero:h,doubt:h.flags.some(f=>f.type==='hero-total'||f.type==='hero-gear-fixed')}));
     return {kind:'heroes',heroes,rows,flags:[],bad,files:files.length};
@@ -1266,7 +1268,9 @@
     if(t==='differ')return `Two popups for ${name} show different numbers, maybe because one is older, so nothing was taken.`;
     if(t==='total')return `${name}'s popup lines don't add up to the power shown, so a number was misread. Untick unless the rest looks right.`;
     if(t==='gear-fixed')return `One of ${name}'s gear tiles read differently from what the Equipment line allows, so the gear was worked out from the power alone. It starts unticked: check the gear before saving.`;
-    if(t==='gear-read')return `A gear level on ${name} didn't read, so the gear was left as it is.`;
+    if(t==='gear-read')return `A gear level on ${name} didn't read, so that tile was left as it is.`;
+    if(t==='level-read')return `${name}'s level didn't read, so it was left as it is.`;
+    if(t==='screen-gear'){const which=fl.tiles.map(i=>['weapon','helmet','armor','boots'][i]).join(', ');return fl.found>1?`The hero screen shows ${name}'s gear levels and Mythic, but the ${which} could have more than one promotion. Add the power popup (tap the power) to settle it.`:`The hero screen shows ${name}'s gear levels and Mythic, but no promotion for the ${which} brings the planner to the game's power, so ${name}'s stars, skills or other settings differ from the game. Those promotions were left as they are; add the power popup (tap the power) to settle them.`;}
     if(t==='exclusive'&&fl.found>1)return `Different exclusive weapon star and breakthrough mixes give ${name} the same power, so set those by hand.`;
     if(t==='gear'&&fl.found>1)return `More than one gear setup gives ${name}'s Equipment line, so the gear was left as it is. Adding a screenshot of the hero screen, where every gear tile shows, settles it.`;
     const w=heroWhat[t]||t;
@@ -1395,6 +1399,8 @@
     }else if(r.kind==='heroes'){
       const items=r.heroes.map(h=>{
         const name=hero(h.id)?.name||title(h.id),row=r.rows.find(x=>x.hero===h),notes=h.flags.map(f=>heroFlagText(f,name)).filter(Boolean);
+        // The hero screen alone gives the level and gear; the rest of the hero shows only in the power popup.
+        if(h.screen&&h.after!==h.total&&!h.flags.some(f=>f.type==='hero-screen-gear'))notes.push(`Only the hero screen was read, so ${name}'s level and gear were taken. Stars, skills, exclusive weapon and Hall of Honor show in the power popup (tap the power), so add it to match the game.`);
         for(const x of h.account||[])notes.push(`${name}'s popup shows ${heroLineName[x.k]} ${fmt(x.game)}; the planner gives ${fmt(x.planner)} from your account settings, so those settings are off, not ${name}.`);
         const check=h.total!=null?` Power in the game ${fmt(h.total)}, planner ${h.after===h.total?`<strong>${fmt(h.after)}, a match</strong>`:fmt(h.after)}${h.after!==h.before?` after saving (${fmt(h.before)} now)`:''}.`:'';
         const changes=row?Object.entries(row.set).map(([k,v])=>`${esc(byKey.get(k).name.slice(name.length+1))} ${fmt(current(k))} → ${fmt(v)}`).join(', '):'';
