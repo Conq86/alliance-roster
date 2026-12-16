@@ -1186,12 +1186,13 @@
   }
   /* Joins the reads of one or more Edit Troops screenshots. Each read is {shot, tab, squad, power, troops,
      tiles: [{badge, hero, ticked}] in reading order, capacity, rows: [{arm, line, tier, count}]}.
-     A squad's heroes are the tiles whose badge carries its number. The grid is sorted by squad, so a screenshot
-     shows a whole lineup when a later tile follows it (or it has 5); every face in it must have read.
+     A squad's heroes are the tiles whose badge carries its number, read on any of the screenshots. A squad
+     holds 5, and its heroes aren't always listed together, so a lineup is taken only once all 5 are named.
      Type and tier come from the Soldier tab; with rows of different troops, only what they share is set. */
   function mergeSquadReads(reads) {
     const out = {}, flags = [], badgeOf = {};
-    const sq = n => out[n] ||= {n, shots: [], power: null, lineup: null, seen: [], unread: false, rows: null, troops: null, capacity: null, flags: []};
+    let anyUnsure = false;
+    const sq = n => out[n] ||= {n, shots: [], power: null, lineup: null, seen: [], shown: 0, rows: null, troops: null, capacity: null, flags: []};
     for (const r of reads) {
       if (r.squad) {
         const s = sq(r.squad); s.shots.push(r.shot);
@@ -1206,33 +1207,32 @@
       if (r.tab !== 'heroes') continue;
       // A ticked tile is in the squad on screen, so its badge must carry that number.
       if (r.squad && r.tiles.some(t => t.ticked && t.badge != null && t.badge !== r.squad)) flags.push({type: 'squad-tick', shot: r.shot});
-      // Badge 0 is a hero in no squad; those come last. A badge that didn't read leaves its neighbours in doubt.
-      const key = b => b === 0 ? 5 : b, known = r.tiles.filter(t => t.badge != null).map(t => key(t.badge));
-      if (known.some((b, i) => i && b < known[i - 1])) { flags.push({type: 'squad-order', shot: r.shot}); continue; }
-      for (const n of [1, 2, 3, 4]) {
-        let lo = -1, hi = r.tiles.length;
-        r.tiles.forEach((t, i) => { if (t.badge != null && key(t.badge) < n) lo = i; if (t.badge != null && key(t.badge) > n && hi === r.tiles.length) hi = i; });
-        const span = r.tiles.slice(lo + 1, hi), mine = span.filter(t => t.badge === n);
-        if (!span.length) continue;
-        const s = sq(n), heroes = mine.map(t => t.hero).filter(Boolean);
-        for (const h of heroes) {
-          if (h in badgeOf && badgeOf[h] !== n) flags.push({type: 'squad-hero-differ', hero: h});
-          badgeOf[h] = n;
-          if (!s.seen.includes(h)) s.seen.push(h);
-        }
-        if (mine.length < span.length || heroes.length < mine.length) { s.unread = true; continue; }
-        if (!(mine.length >= 5 || hi < r.tiles.length)) continue;
-        if (s.lineup && s.lineup.slice().sort().join() !== heroes.slice().sort().join()) s.flags.push({type: 'squad-lineup-differ'});
-        s.lineup = heroes;
+      // The badge is what places a hero, not where its tile sits: the game doesn't always list a squad's heroes
+      // together (Shawn's Squad 4 has 4 heroes in row 4 and its 5th further down, after a hero in no squad).
+      // So a squad's lineup is only known once all 5 of its heroes have been seen, on any mix of screenshots.
+      const count = {};
+      for (const t of r.tiles) {
+        if (t.badge == null) { anyUnsure = true; continue; }
+        count[t.badge] = (count[t.badge] || 0) + 1;
+        if (!(t.badge >= 1 && t.badge <= 4)) continue;
+        const s = sq(t.badge);
+        s.shown = Math.max(s.shown || 0, count[t.badge]);
+        if (!t.hero) continue;
+        if (t.hero in badgeOf && badgeOf[t.hero] !== t.badge) flags.push({type: 'squad-hero-differ', hero: t.hero});
+        badgeOf[t.hero] = t.badge;
+        if (!s.seen.includes(t.hero)) s.seen.push(t.hero);
       }
     }
+    for (const s of Object.values(out)) if (s.seen.length === 5) s.lineup = s.seen.slice();
+      else if (s.seen.length > 5) s.flags.push({type: 'squad-lineup-differ'});
     const moved = new Set(flags.filter(f => f.type === 'squad-hero-differ').map(f => f.hero));
     for (const s of Object.values(out)) {
       if (s.lineup && s.lineup.some(h => moved.has(h))) s.flags.push({type: 'squad-lineup-differ'});
       if (s.rowsDiffer) { s.flags.push({type: 'squad-rows-differ'}); s.rows = null; }
-      if (s.lineup && s.seen.some(h => !s.lineup.includes(h))) s.flags.push({type: 'squad-lineup-differ'});
-      if (s.lineup && (s.lineup.length > 5 || s.flags.some(f => f.type === 'squad-lineup-differ'))) s.lineup = null;
-      if (!s.lineup && s.seen.length + (s.unread ? 1 : 0)) s.flags.push({type: s.unread ? 'squad-face' : 'squad-partial'});
+      if (s.lineup && s.flags.some(f => f.type === 'squad-lineup-differ')) s.lineup = null;
+      // Fewer than 5 seen: a hero whose face or badge didn't read may be one of them; otherwise the rest are further down the list.
+      // A ticked tile that didn't read is usually a hero already seen elsewhere, so it only counts when one screenshot shows more of the squad than were named.
+      if (!s.lineup && s.seen.length <= 5 && s.shown) s.flags.push({type: s.shown > s.seen.length || anyUnsure ? 'squad-face' : 'squad-partial', found: s.seen.length});
       if (s.rows) {
         const lines = new Set(s.rows.map(x => x.line)), tiers = new Set(s.rows.map(x => x.tier));
         s.type = lines.size === 1 ? ['shooters', 'assaulters', 'riders'][[...lines][0] - 1] : null;

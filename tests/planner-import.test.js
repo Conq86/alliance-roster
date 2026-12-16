@@ -512,8 +512,9 @@ test('squad header, badge, popup and Soldier rows read only when exact', () => {
   assert.strictEqual(I.troopCount('Berserk Shooter 3¥460', '38460'), null);
 });
 
-test('squad lineups come from badges, and only when every hero in the run read', () => {
+test('squad lineups come from badges, and only once all 5 heroes are named', () => {
   const row = (n, ids) => ids.map(h => ({badge: n, hero: h}));
+  // Squad 4's fifth hero sits further down the list, after a hero in no squad (as on Shawn's screenshots).
   const grid = [...row(1, ['nyx', 'scarlett', 'alma', 'laura', 'amelia']), ...row(2, ['bella', 'selena', 'oliveira', 'katrina', 'sophia']), ...row(4, ['vivian', 'fiona', 'christina', 'miranda']), {badge: 0, hero: 'maria'}];
   // Squad 1's own screenshot: its ticked heroes don't read; squad 4's screenshot shows them.
   const own = {shot: 1, tab: 'heroes', squad: 1, power: 160036811, tiles: grid.map(t => t.badge === 1 ? {...t, hero: null, ticked: true} : t)};
@@ -521,24 +522,26 @@ test('squad lineups come from badges, and only when every hero in the run read',
   const soldier = {shot: 3, tab: 'soldier', squad: 1, power: 160036811, troops: {now: 3460, cap: 3460}, rows: [{arm: '107008', line: 1, tier: 9, count: 3460}]};
   const m = I.mergeSquadReads([own, other, soldier]), by = n => m.squads.find(s => s.n === n);
   assert.deepStrictEqual(by(1).lineup, ['nyx', 'scarlett', 'alma', 'laura', 'amelia']);
-  assert.deepStrictEqual(by(4).lineup, ['vivian', 'fiona', 'christina', 'miranda']);
   assert.strictEqual(by(1).type, 'shooters');
   assert.strictEqual(by(1).tier, 9);
   assert.strictEqual(by(1).counted, true);
   assert.deepStrictEqual(m.flags, []);
-  // Squad 4 cut off at the bottom with no tile after it: not whole.
-  const cut = I.mergeSquadReads([{shot: 1, tab: 'heroes', squad: 1, tiles: grid.slice(0, 10)}]);
-  assert.strictEqual(cut.squads.find(s => s.n === 4), undefined);
-  const cut4 = I.mergeSquadReads([{shot: 1, tab: 'heroes', squad: 1, tiles: grid.slice(0, 12)}]).squads.find(s => s.n === 4);
-  assert.strictEqual(cut4.lineup, null);
-  assert.deepStrictEqual(cut4.flags.map(f => f.type), ['squad-partial']);
-  // A badge that didn't read leaves the squads beside it in doubt, never shorter.
+  // Four named and nothing unread: never taken as a 4-hero squad; the rest are further down.
+  assert.strictEqual(by(4).lineup, null);
+  assert.deepStrictEqual(by(4).flags, [{type: 'squad-partial', found: 4}]);
+  // A screenshot scrolled further down names the fifth, even with no badge 4 near the others.
+  const lower = {shot: 4, tab: 'heroes', squad: 2, tiles: [{badge: 0, hero: 'maria'}, {badge: 3, hero: 'mia'}, {badge: 4, hero: 'violet'}]};
+  const full = I.mergeSquadReads([own, other, lower]).squads.find(s => s.n === 4);
+  assert.deepStrictEqual(full.lineup, ['vivian', 'fiona', 'christina', 'miranda', 'violet']);
+  assert.deepStrictEqual(full.flags, []);
+  // More tiles of a squad on one screenshot than were named: a face that didn't read may be the missing one.
+  const blurred = grid.map(t => t.hero === 'miranda' ? {...t, hero: null} : t);
+  assert.deepStrictEqual(I.mergeSquadReads([{shot: 1, tab: 'heroes', squad: 1, tiles: blurred}]).squads.find(s => s.n === 4).flags, [{type: 'squad-face', found: 3}]);
+  // A badge that didn't read leaves short squads in doubt, never a full one.
   const unsure = grid.map((t, i) => i === 13 ? {...t, badge: null} : t), u = I.mergeSquadReads([{shot: 1, tab: 'heroes', squad: 1, tiles: unsure}]);
   assert.strictEqual(u.squads.find(s => s.n === 4).lineup, null);
+  assert.strictEqual(u.squads.find(s => s.n === 4).flags[0].type, 'squad-face');
   assert.deepStrictEqual(u.squads.find(s => s.n === 1).lineup, ['nyx', 'scarlett', 'alma', 'laura', 'amelia']);
-  // Badges out of order: the screenshot is left out.
-  const swapped = [grid[5], ...grid.slice(0, 5), ...grid.slice(6)];
-  assert.deepStrictEqual(I.mergeSquadReads([{shot: 1, tab: 'heroes', tiles: swapped}]).flags, [{type: 'squad-order', shot: 1}]);
   // The same hero in two squads on two screenshots: neither lineup is taken.
   const moved = grid.map(t => t.hero === 'amelia' ? {...t, hero: 'bella'} : t.hero === 'bella' ? {...t, hero: 'amelia'} : t);
   const d = I.mergeSquadReads([{shot: 1, tab: 'heroes', tiles: grid}, {shot: 2, tab: 'heroes', tiles: moved}]);

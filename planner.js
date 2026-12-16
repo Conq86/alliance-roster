@@ -1202,8 +1202,8 @@
   function squadFlagText(fl,q){
     const n=`Squad ${q.n}`;
     switch(fl.type){
-      case 'squad-face':return `Some of ${n}'s heroes didn't match clearly (ticked, covered or cut off) on every screenshot, so its heroes were left as they are. Another squad's screenshot, where they have no tick, reads them.`;
-      case 'squad-partial':return `${n}'s heroes run past the bottom of the screenshot, so they were left as they are. Scroll the list so the tile after its last hero shows.`;
+      case 'squad-face':return `Only ${fl.found} of ${n}'s 5 heroes read clearly (the others were ticked, covered or cut off), so its heroes were left as they are. Another squad's screenshot, where they have no tick, reads them.`;
+      case 'squad-partial':return `Only ${fl.found} of ${n}'s 5 heroes show on your screenshots, so its heroes were left as they are. The game doesn't always list a squad's heroes together, so the rest are further down: on another squad's Edit Troops screen, scroll the hero list down until they show, and add that screenshot.`;
       case 'squad-lineup-differ':return `Screenshots show ${n} with different heroes, maybe because one is older, so its heroes were left as they are.`;
       case 'squad-power-differ':return `Two screenshots of ${n} show different power, maybe because one is older.`;
       case 'squad-rows-differ':return `Two Soldier screenshots of ${n} show different troops, so troop type and tier were left as they are.`;
@@ -1231,7 +1231,6 @@
       case 'tree-differ':return `${treeName(fl.tree)} shows differently on two overview screenshots, so it was left as it is.`;
       case 'node-differ':return `${fl.node} in ${treeName(fl.tree)} reads differently on two screenshots, so it was left as it is.`;
       case 'max-differ':return `${treeName(fl.tree)} is MAX on the overview but ${fl.node} reads lower on its tree screen, so that node was left as it is.`;
-      case 'squad-order':return `Screenshot ${fl.shot}: the squad numbers on the hero badges didn't read in order, so its heroes were left out.`;
       case 'squad-tick':return `Screenshot ${fl.shot}: a ticked hero shows another squad's number, so check that screenshot.`;
       case 'squad-hero-differ':return `${hero(fl.hero)?.name||title(fl.hero)} shows in different squads on different screenshots, maybe because one is older, so those squads' heroes were left as they are.`;
       case 'slot':return `Two screenshots show a ${combatData.chipSlots[fl.slot+1]} for this formation, so neither was used.`;
@@ -1249,7 +1248,7 @@
         <p class="p-note">The choice here decides which formation they go to. A plugin is only taken when everything the popup shows (power, stats, next star-up and skill) fits one plugin at one exact star and grade.</p>`;
       if(s.kind==='research')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open Techs and screenshot the list of trees. Trees marked MAX are set from that alone.</li><li>For a tree that isn't MAX, open it and screenshot it from top to bottom. Each screenshot should show part of the last one.</li><li>Pick all of them here, in any order.</li></ol>${pick}
         <p class="p-note">A level is only taken when its row and its number fit the tree exactly. The tree's percent in the game is checked against the planner.</p>`;
-      if(s.kind==='squads')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open a squad's Edit Troops screen. On the Heroes tab, screenshot the hero list, scrolled so the squads' heroes show.</li><li>Do the same for each squad. Ticked heroes are hard to read, so each squad is read from another squad's screenshot.</li><li>Switch to the Soldier tab and screenshot it for each squad. That sets troop type and tier.</li><li>Pick all of them here, in any order.</li></ol>${pick}
+      if(s.kind==='squads')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open a squad's Edit Troops screen. On the Heroes tab, screenshot the hero list.</li><li>Do the same for each squad. Ticked heroes are hard to read, so each squad is read from another squad's screenshot.</li><li>A squad's heroes aren't always listed together. If one has fewer than 5 showing, scroll the list down on another squad's screen and screenshot the rest too.</li><li>Switch to the Soldier tab and screenshot it for each squad. That sets troop type and tier.</li><li>Pick all of them here, in any order.</li></ol>${pick}
         <p class="p-note">Heroes are matched by portrait, and a squad's lineup is only taken when every hero in it matched clearly. Squad power in the game is checked against the planner.</p>`;
       if(s.kind==='heroes')return `<h2>${head}</h2><ol class="p-shot-steps"><li>In the game, open a hero and screenshot the hero screen.</li><li>Tap the hero's power and screenshot the popup that opens.</li><li>Do the same for any other heroes, then pick all the screenshots here, in any order.</li></ol>${pick}
         <p class="p-note">The popup's power lines are exact, so a value is only taken when one setting gives that line. Anything that fits more than one way is listed and left as it is.</p>`;
