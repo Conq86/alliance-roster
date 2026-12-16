@@ -210,19 +210,24 @@
 
   /* Exterior module stats and power. mods.levels[L-1] is [power, slot %, main %, HP %, DMG %] at the start
      of level L. Inside the EXP bar (Lv.8 to 14) the slot and main stats grow in a straight line with the bar
-     percent the game shows; that matches the game's Tactical Radar Lv.8 at 66% exactly (33.2% and 26.6%).
-     How the third stat (HP or DMG) grows inside the bar is not confirmed, so it stays at the level-start value
-     and thirdExact is false. Power is 3,000 per slot %, 6,000 per main % and 30,000 per HP % (DEF modules)
-     or 12,000 per DMG % (ATK modules), which gives every power value in the table. */
+     percent the game shows, and the third stat (HP or DMG) steps up by a fifth of the way to the next level
+     at each 25% mark; the last fifth comes with the level. Power is 3,000 per slot %, 6,000 per main % and
+     30,000 per HP % (DEF modules) or 12,000 per DMG % (ATK modules), which gives every power value in the
+     table. Checked against the game on Dec 16, 2026, all six of Shawn's Lv.8 modules to the exact power:
+     Tactical Radar 68% 318,600 (HP 1.9%), Hubcap 39% 277,800 (1.7%), Hybrid Armor 44% 283,800 (1.7%),
+     Solar Cell 51% 298,200 (DMG 4.75%), Nitro Booster 61% 310,200 (4.75%), Mounted Cannon 12% 239,400
+     (3.75%). The third-stat steps are only checked at Lv.8 up to the 50% mark, so thirdExact is false past
+     those. */
   function moduleStats(mods, kind, level, pct) {
     var max = mods.levels.length, lv = Math.max(0, Math.min(max, Math.floor(level) || 0));
     if (!lv) return {level: 0, slot: 0, main: 0, third: 0, power: 0, thirdExact: true};
     var row = mods.levels[lv - 1], nxt = lv < max ? mods.levels[lv] : null, col = kind === 'atk' ? 4 : 3;
-    var f = nxt && lv >= 8 ? Math.max(0, Math.min(99, Math.floor(pct) || 0)) / 100 : 0;
-    var r1 = function (x) { return Math.round(x * 10) / 10; };
-    var slot = r1(row[1] + f * (nxt ? nxt[1] - row[1] : 0)), main = r1(row[2] + f * (nxt ? nxt[2] - row[2] : 0)), third = row[col];
+    var f = nxt && lv >= 8 ? Math.max(0, Math.min(99, Math.floor(pct) || 0)) / 100 : 0, marks = Math.floor(f * 100 / 25);
+    var r1 = function (x) { return Math.round(x * 10) / 10; }, r2 = function (x) { return Math.round(x * 100) / 100; };
+    var slot = r1(row[1] + f * (nxt ? nxt[1] - row[1] : 0)), main = r1(row[2] + f * (nxt ? nxt[2] - row[2] : 0));
+    var third = r2(row[col] + (nxt ? marks * (nxt[col] - row[col]) / 5 : 0));
     var per = mods.powerPer, power = f ? Math.round(slot * per.slot + main * per.main + third * (kind === 'atk' ? per.atk : per.def)) : row[0];
-    return {level: lv, slot: slot, main: main, third: third, power: power, thirdExact: !f || !nxt || nxt[col] === row[col]};
+    return {level: lv, slot: slot, main: main, third: third, power: power, thirdExact: !marks || !nxt || nxt[col] === row[col] || (lv === 8 && marks <= 2)};
   }
 
   /* Tactical Plugin power. table[quality] lists power at 0, 1, 2 ... stars; a plugin between stars

@@ -356,11 +356,35 @@
       }
       // The list runs from low levels to high, so pieces that don't join are put in that order and flagged.
       const firstLevel = ts => { for (const t of ts) if (t.level) return t.level; return 99; };
-      const pieces = comps.filter(Boolean).sort((x, y) => firstLevel(x) - firstLevel(y));
+      const pieces = joinByReads(comps.filter(Boolean).sort((x, y) => firstLevel(x) - firstLevel(y)));
       if (pieces.length > 1) flags.push({type: 'gap', tab, pieces: pieces.length});
       lists[tab] = [].concat(...pieces);
     }
     return {lists, flags};
+  }
+
+  /* Pieces the pixels couldn't place (a screenshot scaled or cropped differently) are joined where
+     the end of one shows exactly the same rows as the start of the next: same buildings, same
+     levels, in the same places. At least three tiles must match, so one common row can't join two
+     unrelated pages. */
+  function joinByReads(pieces) {
+    const rowsOf = ts => { const m = new Map(); for (const t of ts) (m.get(t.row) || m.set(t.row, []).get(t.row)).push(t); return [...m.values()]; };
+    const sameRow = (a, b) => a.length === b.length && a.every((t, i) => sameRead(t, b[i]) && t.col === b[i].col);
+    const out = [];
+    for (const p of pieces) {
+      const prev = out[out.length - 1];
+      if (prev) {
+        const A = rowsOf(prev), B = rowsOf(p);
+        let k = 0;
+        for (let n = Math.min(A.length, B.length); n >= 1; n--) {
+          const a = A.slice(-n), b = B.slice(0, n);
+          if (a.every((r, i) => sameRow(r, b[i])) && a.reduce((s, r) => s + r.length, 0) >= 3) { k = n; break; }
+        }
+        if (k) { out[out.length - 1] = prev.concat([].concat(...B.slice(k))); continue; }
+      }
+      out.push(p);
+    }
+    return out;
   }
 
   /* Turns the joined tiles into planner values. Copies of one building carry no number in the game,
@@ -383,6 +407,13 @@
     for (const [id, list] of Object.entries(byId)) {
       const count = copies[id] || 1;
       const numbered = list.filter(x => x.copy && x.copy <= count), plain = list.filter(x => !x.copy || x.copy > count);
+      // A one-of building seen more than once is the same building on two overlapping screenshots.
+      // It is taken when every sighting shows the same level; otherwise the levels go to the player.
+      if (count === 1 && list.length > 1) {
+        const levels = [...new Set(list.map(x => x.level))];
+        if (levels.length > 1 || list.some(x => x.tile.conflict)) { flags.push({type: 'differ', id, levels: levels.sort((a, b) => a - b)}); continue; }
+        list.splice(1);
+      }
       if (list.length > count) { flags.push({type: 'copies', id, found: list.length, count}); continue; }
       const free = new Set(Array.from({length: count}, (_, i) => i + 1));
       for (const x of numbered) { out[copyKey(id, x.copy)] = x.level; from[copyKey(id, x.copy)] = x.tile; free.delete(x.copy); }
@@ -567,6 +598,999 @@
     return {values, flags};
   }
 
-  return {whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
+  /* ---- Heroes: the hero screen with the power popup open ----
+     One screenshot per hero: the name, the four gear levels, the hexes under the top two gear icons and
+     the popup's power lines. Every value is then worked back from the game's own power lines, and is
+     only kept when exactly one setting gives that line. */
+  const HERO_LINES = [['level', /level\s*pow/], ['star', /star\s*pow/], ['skill', /skill\s*pow/], ['equip', /equip\w*\s*pow/],
+    ['vehicle', /vehicle/], ['structure', /structur/], ['techs', /^techs?$/], ['hoh', /hall\s*of\s*hon/], ['exclusive', /exclusive/],
+    ['outfit', /outfit|appearance|skin/]];
+  const plainNumber = t => { const m = String(t).replace(/[oO]/g, '0').match(/\d{1,3}(?:[,.]\d{3})+|\d+/g); return m ? +m[m.length - 1].replace(/[,.]/g, '') : null; };
+  /* The popup's grey print: each label with the number at the end of its row. */
+  function heroPowerLines(dark) {
+    const out = {}, used = new Set();
+    let total = null, top = Infinity;
+    for (const l of dark) {
+      const t = norm(l.t);
+      const key = /hero\s*pow/.test(t) ? 'total' : (HERO_LINES.find(([, re]) => re.test(t)) || [])[0];
+      if (!key) continue;
+      const h = l.b[3] - l.b[1], num = dark.filter(x => x !== l && Math.abs(midY(x) - midY(l)) < h * 0.6 && x.b[0] > l.b[2] && /\d/.test(x.t) && !/[a-z]{2}/i.test(x.t));
+      if (num.length !== 1 || used.has(key)) { out[key] = null; continue; }
+      used.add(key);
+      const v = plainNumber(num[0].t);
+      if (key === 'total') total = v; else out[key] = v;
+      top = Math.min(top, l.b[1]);
+    }
+    return {lines: out, total, top};
+  }
+  /* The four gear tiles: their "Lv.NN" is white print, top-left weapon, top-right helmet,
+     bottom-left armor, bottom-right boots. */
+  function heroGear(white, width, height, popupTop) {
+    const lv = white.map(l => ({l, m: String(l.t).replace(/[oO]/g, '0').match(/^\s*L\s*[vy]{0,2}\s*[.:,]?\s*(\d{2,3})\s*$/i)}))
+      .filter(x => x.m && midY(x.l) > height * 0.15 && midY(x.l) < height * 0.55);
+    const pick = (left, upper) => {
+      const hits = lv.filter(x => (midX(x.l) < width / 2) === left)
+        .filter(x => upper ? midY(x.l) < height * 0.33 : midY(x.l) >= height * 0.33);
+      return hits.length === 1 ? {level: +hits[0].m[1], box: hits[0].l.b, covered: popupTop < hits[0].l.b[1] + (hits[0].l.b[3] - hits[0].l.b[1]) * 4.5} : null;
+    };
+    return [pick(true, true), pick(false, true), pick(true, false), pick(false, false)];
+  }
+  /* Promotion hexes under a gear tile's "+N": each full hex is 6 promotions, and a part-filled hex
+     (yellow or a white sliver) means a few more. Returns null when the strip doesn't look right. */
+  function gearHexes(img, box) {
+    const u = img.width / 1054, x1 = box[2], y0 = box[1];
+    const X0 = Math.round(x1 - 150 * u), X1 = Math.round(x1 - 10 * u), Y0 = Math.round(y0 + 100 * u), Y1 = Math.round(y0 + 140 * u);
+    if (X0 < 0 || Y1 >= img.height) return null;
+    const yel = [], wht = [], d = img.data;
+    for (let x = X0; x < X1; x++) {
+      let ny = 0, nw = 0;
+      for (let y = Y0; y < Y1; y++) {
+        const j = (y * img.width + x) * 4, r = d[j], g = d[j + 1], b = d[j + 2];
+        if (r > 170 && g > 130 && b < 110 && r - b > 90) ny++;
+        else if (r > 200 && g > 200 && b > 200) nw++;
+      }
+      yel.push(ny >= 5 * u); wht.push(nw >= 3 * u);
+    }
+    const spans = flags => { const r = []; flags.forEach((f, i) => { if (!f) return; if (r.length && i <= r[r.length - 1][1] + 2) r[r.length - 1][1] = i; else r.push([i, i]); }); return r; };
+    const ys = spans(yel);
+    if (!ys.length) return {full: 0, partial: spans(wht).some(([a, b]) => a < 25 * u && b - a + 1 >= 3 * u)};
+    const pitch = 31 * u, main = ys[0];
+    if (main[0] > 10 * u) return null;
+    const len = main[1] - main[0] + 1, full = Math.round((len + 2 * u) / pitch);
+    if (Math.abs(full * pitch - len) > 6 * u) return null;
+    const end = main[1];
+    const partial = ys.slice(1).some(([a]) => a - end < 8 * u) || spans(wht).some(([a, b]) => a > end && a - end < 20 * u && b - a + 1 >= 3 * u);
+    return {full, partial};
+  }
+  /* The hero's name, top left in pale yellow, as black on white for the OCR. */
+  function heroNameImage(img) {
+    const W = img.width, x0 = Math.round(W * 0.17), x1 = Math.round(W * 0.62), y0 = Math.round(img.height * 0.035), y1 = Math.round(img.height * 0.072);
+    const w = x1 - x0, h = y1 - y0, out = new Uint8ClampedArray(w * h * 4).fill(255), d = img.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const j = ((y + y0) * W + x + x0) * 4, k = (y * w + x) * 4;
+      if (d[j] > 215 && d[j + 1] > 185 && d[j] - d[j + 2] > 40) out[k] = out[k + 1] = out[k + 2] = 0;
+    }
+    return {width: w, height: h, data: out};
+  }
+  /* The Mythic "+N" on a gear tile, yellow print just above the hexes, as black on white at 3x for
+     the OCR. Two cut-offs give two reads; a digit only counts when both agree. */
+  function gearPlusImage(img, box, strict) {
+    const u = img.width / 1054, S = 3, X0 = Math.round(box[2] - 162 * u), Y0 = Math.round(box[1] + 70 * u), w = Math.round(80 * u), h = Math.round(40 * u);
+    const W2 = w * S, H2 = h * S, out = new Uint8ClampedArray(W2 * H2 * 4).fill(255), d = img.data;
+    if (X0 < 0 || Y0 + h >= img.height) return null;
+    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) {
+      const j = ((Y0 + Math.floor(y / S)) * img.width + X0 + Math.floor(x / S)) * 4, k = (y * W2 + x) * 4;
+      const hit = strict ? d[j] > 220 && d[j + 1] > 205 && d[j + 2] < 120 : d[j] > 200 && d[j + 1] > 190 && d[j + 2] < 140;
+      if (hit) out[k] = out[k + 1] = out[k + 2] = 0;
+    }
+    return {width: W2, height: H2, data: out};
+  }
+  const plusDigit = t => { const m = String(t || '').replace(/\s/g, '').match(/^\+([0-6])$/); return m ? +m[1] : null; };
+  /* What one screenshot shows. ocr: {width, height, name, dark, white}. */
+  function readHeroShot(ocr, heroes, img) {
+    const pl = heroPowerLines(ocr.dark || []);
+    const names = heroes.map(h => ({id: h.key, name: h.name}));
+    const hit = matchName(ocr.name, names);
+    if (!hit) return {flag: 'hero-name', read: ocr.name};
+    const popup = Object.values(pl.lines).some(v => v != null);
+    const gear = heroGear(ocr.white || [], ocr.width, ocr.height, popup ? pl.top : Infinity);
+    if (img) gear.forEach(g => { if (g && !g.covered) g.hex = gearHexes(img, g.box); });
+    return {hero: hit.id, lines: popup ? pl.lines : null, total: pl.total, gear: gear.map((g, i) => g && {level: g.level, hex: g.hex || null, mythic: (ocr.plus || [])[i] ?? null, box: g.box, covered: g.covered})};
+  }
+  /* Several screenshots of one hero (the main screen and the popup): the popup gives the lines, and
+     each gear tile takes whatever any screenshot showed of it. Two that disagree drop that detail. */
+  function mergeHeroReads(reads) {
+    const withLines = reads.filter(r => r.lines);
+    if (!withLines.length) return {flag: 'hero-popup', hero: reads[0].hero};
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    if (withLines.some(r => !same(r.lines, withLines[0].lines))) return {flag: 'hero-differ', hero: reads[0].hero};
+    const gear = [0, 1, 2, 3].map(i => {
+      const seen = reads.map(r => r.gear?.[i]).filter(Boolean);
+      if (!seen.length) return null;
+      const pick = k => { const v = seen.map(g => g[k]).filter(v => v != null); return v.length && v.every(x => same(x, v[0])) ? v[0] : null; };
+      const lv = pick('level');
+      return lv == null ? null : {level: lv, hex: pick('hex'), mythic: pick('mythic')};
+    });
+    return {...withLines[0], gear};
+  }
+  /* Works each value back from its power line. linesOf(h) gives the planner's power lines for a hero
+     object. Returns {values, flags, account}. */
+  function solveHero(read, raw, gearIds, gearCap, linesOf) {
+    const L = read.lines, id = raw.key, flags = [], values = {}, P = `h:${id}:`;
+    const sum = Object.values(L).reduce((s, v) => s + (v || 0), 0);
+    if (read.total != null && sum !== read.total) flags.push({type: 'hero-total'});
+    const at = h => linesOf({heroId: id, level: 1, rank: 1, ...h});
+    const only = (list, what) => { if (list.length === 1) return list[0]; flags.push({type: 'hero-' + what, found: list.length}); return null; };
+    // Level, then stars: each line is one table lookup.
+    let level = null, rank = null;
+    if (L.level != null) level = only([...Array(175).keys()].map(i => i + 1).filter(n => at({level: n}).level === L.level), 'level');
+    if (level && L.star != null) rank = only([...Array(raw.maxRank).keys()].map(i => i + 1).filter(n => at({level, rank: n}).star === L.star), 'star');
+    if (level) values[P + 'level'] = level;
+    if (rank) values[P + 'rank'] = rank;
+    // Skills add up, so each skill's own steps are worked out and every mix that gives the line is counted.
+    if (level && rank && L.skill != null) {
+      const base = at({level, rank, skills: [1, 1, 1, 1]}).skill, n = raw.skills.length;
+      const steps = [...Array(n).keys()].map(i => { const row = []; for (let k = 1; k <= 60; k++) { const s = [1, 1, 1, 1]; s[i] = k; const v = at({level, rank, skills: s}).skill - base; if (row.length && v === row[row.length - 1].v) break; row.push({k, v}); } return row; });
+      const fits = [];
+      const walk = (i, left, pick) => { if (i === n) { if (left === 0) fits.push(pick); return; } for (const s of steps[i]) { if (fits.length > 1) return; walk(i + 1, left - s.v, [...pick, s.k]); } };
+      walk(0, L.skill - base, []);
+      const s = only(fits, 'skill');
+      if (s) s.forEach((k, i) => values[P + 'skill' + (i + 1)] = k);
+    }
+    // Gear: each tile's quality, promotion and Mythic, from the level read on it, its hexes and the line.
+    if (L.equip != null) {
+      const slots = ['weapon', 'helmet', 'armor', 'boots'];
+      // What the tiles show narrows the search; if a hex or a +N was misread and nothing fits, the power alone decides.
+      const search = trust => {
+        const opts = [0, 1, 2, 3].map(i => {
+          const g = read.gear[i], out = [];
+          if (!g) return null;
+          const hex = trust(i) ? g.hex : null, mythic = trust(i) ? g.mythic : null;
+          for (const [q, gid] of Object.entries(gearIds[i])) {
+            const qn = +q, base = gearCap.base[qn] || 0;
+            const prs = qn === 5 ? (hex ? (hex.partial ? [1, 2, 3, 4, 5].map(k => 6 * hex.full + k) : [6 * hex.full]) : [...Array(31).keys()]) : [0];
+            const mys = qn === 5 ? (mythic != null ? [mythic] : [0, 1, 2, 3, 4, 5, 6]) : [0];
+            for (const pr of prs) for (const my of mys) {
+              if (pr > 30) continue;
+              const cap = base + (qn === 5 ? (gearCap.promoteBonus[pr] || 0) + (gearCap.mythicBonus[my] || 0) : 0);
+              if (g.level > cap) continue;
+              out.push({q: qn, pr, my, p: at({gear: [{id: gid, level: g.level, promote: pr, mythic: my}]}).equip});
+            }
+          }
+          return out;
+        });
+        if (opts.some(o => !o)) return null;
+        const half = new Map();
+        for (const a of opts[0]) for (const b of opts[1]) { const v = a.p + b.p; (half.get(v) || half.set(v, []).get(v)).push([a, b]); }
+        const fits = [];
+        for (const c of opts[2]) for (const d of opts[3]) { const m = half.get(L.equip - c.p - d.p); if (m) for (const [a, b] of m) { fits.push([a, b, c, d]); if (fits.length > 1) break; } if (fits.length > 1) break; }
+        return fits;
+      };
+      let fits = search(() => true);
+      // Nothing fits, so a tile was misread. Try each tile as the misread one: one answer across all of them is
+      // taken, but flagged, since it rests on the other tiles reading right.
+      if (fits && !fits.length) {
+        const seen = new Map();
+        for (let t = 0; t < 4; t++) for (const f of search(i => i !== t) || []) seen.set(JSON.stringify(f.map(x => [x.q, x.pr, x.my])), f);
+        fits = [...seen.values()];
+        if (fits.length === 1) flags.push({type: 'hero-gear-fixed'});
+      }
+      if (!fits) flags.push({type: 'hero-gear-read'});
+      else {
+        const g = only(fits, 'gear');
+        if (g) g.forEach((x, i) => { const s = slots[i]; values[P + s] = read.gear[i].level; values[P + s + 'Quality'] = x.q; if (x.q === 5) { values[P + s + 'Promotion'] = x.pr; values[P + s + 'Mythic'] = x.my; } });
+      }
+    }
+    // Exclusive weapon stars and breakthrough, Hall of Honor, outfits.
+    if (L.exclusive != null || raw.ex?.star) {
+      const want = L.exclusive || 0, st = raw.ex?.star?.length || 0, bt = raw.ex?.bt?.length || 0, fits = [];
+      for (let s = 0; s <= st; s++) for (let b = 0; b <= bt; b++) if (at({level: level || 1, rank: rank || 1, ex: {star: s, bt: b}}).exclusive === want) fits.push([s, b]);
+      const x = only(fits, 'exclusive');
+      if (x) { values[P + 'exclusive'] = x[0]; if (bt) values[P + 'breakthrough'] = x[1]; }
+    }
+    {
+      const want = L.hoh || 0, fits = [];
+      for (let n = 0; n <= 500; n++) { const v = at({intensify: n}).hoh; if (v === want) fits.push(n); if (v > want) break; }
+      const x = only(fits.slice(0, 2), 'honor');
+      if (x != null) values[P + 'honor'] = x;
+    }
+    {
+      const want = L.outfit || 0, own = (raw.outfits || []).filter(o => !o.default), fits = [];
+      for (let m = 0; m < 1 << own.length; m++) { const set = own.filter((_, i) => m >> i & 1).map(o => o.key); if (at({outfits: set}).outfit === want) fits.push(set); }
+      const x = only(fits, 'outfit');
+      if (x) own.forEach(o => values[P + 'outfit-' + o.key] = x.includes(o.key) ? 1 : 0);
+    }
+    return {values, flags, account: {structure: L.structure, techs: L.techs, vehicle: L.vehicle}};
+  }
+
+
+  /* ---- Research: the Techs overview and the tree screens. ---- */
+  // Labels on these screens are drawn in one flat colour each: green MAX and white "7/10" under tree nodes,
+  // yellow MAX and white "82%" on the overview. Each is found as a run of letter-sized blobs of that colour.
+  const RESEARCH_INK = {
+    white: (r, g, b) => r > 215 && g > 215 && b > 215,
+    green: (r, g, b) => g > 170 && g - r > 60 && g - b > 60,
+    yellow: (r, g, b) => r > 225 && g > 150 && g < 225 && b < 130
+  };
+  function colorWords(img, ink) {
+    const W = img.width, H = img.height, u = W / 1054, d = img.data, seen = new Uint8Array(W * H), comps = [];
+    const on = i => ink(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+    const y0 = Math.round(H * 0.09), y1 = Math.round(H * 0.93);
+    for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (seen[i] || !on(i)) continue;
+      const c = {x0: x, x1: x, y0: y, y1: y}, stack = [i];
+      seen[i] = 1;
+      while (stack.length) {
+        const j = stack.pop(), jx = j % W, jy = (j - jx) / W;
+        if (jx < c.x0) c.x0 = jx; if (jx > c.x1) c.x1 = jx; if (jy < c.y0) c.y0 = jy; if (jy > c.y1) c.y1 = jy;
+        for (const [k, kx, ky] of [[j - 1, jx - 1, jy], [j + 1, jx + 1, jy], [j - W, jx, jy - 1], [j + W, jx, jy + 1]]) {
+          if (kx < 0 || kx >= W || ky < y0 || ky >= y1 || seen[k] || !on(k)) continue;
+          seen[k] = 1; stack.push(k);
+        }
+      }
+      comps.push(c);
+    }
+    const glyphs = comps.filter(c => { const h = c.y1 - c.y0 + 1, w = c.x1 - c.x0 + 1; return h >= 18 * u && h <= 42 * u && w >= 2 * u && w <= 34 * u; }).sort((a, b) => a.x0 - b.x0);
+    const words = [];
+    for (const g of glyphs) {
+      const w = words.find(w => Math.abs((w.y0 + w.y1) / 2 - (g.y0 + g.y1) / 2) < 10 * u && g.x0 - w.x1 < 14 * u && g.x0 >= w.x0);
+      if (w) { w.x1 = Math.max(w.x1, g.x1); w.y0 = Math.min(w.y0, g.y0); w.y1 = Math.max(w.y1, g.y1); w.n++; }
+      else words.push({x0: g.x0, x1: g.x1, y0: g.y0, y1: g.y1, n: 1});
+    }
+    return words.filter(w => w.n >= 2 && w.x1 - w.x0 >= 30 * u && w.x1 - w.x0 <= 140 * u);
+  }
+  // A crop of one word, the ink black on white and scaled up, for the OCR.
+  function inkImage(img, x0, y0, w, h, ink, scale = 2) {
+    x0 = Math.round(x0); y0 = Math.round(y0); w = Math.round(w); h = Math.round(h);
+    const W = w * scale, H = h * scale, out = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const sx = x0 + Math.floor(x / scale), sy = y0 + Math.floor(y / scale), o = (y * W + x) * 4;
+      let v = 255;
+      if (sx >= 0 && sy >= 0 && sx < img.width && sy < img.height) { const i = (sy * img.width + sx) * 4; if (ink(img.data[i], img.data[i + 1], img.data[i + 2])) v = 0; }
+      out[o] = out[o + 1] = out[o + 2] = v; out[o + 3] = 255;
+    }
+    return {width: W, height: H, data: out};
+  }
+  function wordImage(img, w, ink) { const u = img.width / 1054; return inkImage(img, w.x0 - 12 * u, w.y0 - 8 * u, w.x1 - w.x0 + 24 * u, w.y1 - w.y0 + 16 * u, ink); }
+  const strictInk = {
+    white: (r, g, b) => r > 235 && g > 235 && b > 235,
+    green: (r, g, b) => g > 190 && g - r > 70 && g - b > 70,
+    yellow: (r, g, b) => r > 235 && g > 160 && g < 215 && b < 110
+  };
+  // What a label says: MAX, a level such as 7/10, or a tree's percent.
+  function researchLabel(t) {
+    t = String(t || '').replace(/\s/g, '');
+    if (/^M[A4]X$/i.test(t)) return {max: true};
+    let m = t.match(/^(\d{1,2})\/(\d{1,2})$/);
+    if (m && +m[1] <= +m[2]) return {level: +m[1], of: +m[2]};
+    m = t.match(/^(\d{1,3})%$/);
+    if (m && +m[1] <= 100) return {pct: +m[1]};
+    return null;
+  }
+  /* The game's digits, read against the same templates as building levels, settle what the OCR is unsure
+     of between 1 and 7 or 5 and 8. A label is taken only when one OCR read fits those digits. */
+  function labelGlyphs(img, w, ink, templates) {
+    const u = img.width / 1054, x0 = Math.round(w.x0 - 4 * u), y0 = Math.round(w.y0 - 4 * u), W = Math.round(w.x1 - w.x0 + 8 * u), H = Math.round(w.y1 - w.y0 + 8 * u), m = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const sx = x0 + x, sy = y0 + y;
+      if (sx < 0 || sy < 0 || sx >= img.width || sy >= img.height) continue;
+      const i = (sy * img.width + sx) * 4;
+      m[y * W + x] = ink(img.data[i], img.data[i + 1], img.data[i + 2]) ? 1 : 0;
+    }
+    return glyphs({w: W, h: H, m}).map(g => classifyDigit(g.vec, templates));
+  }
+  function confirmLabel(texts, digits) {
+    const fits = new Map();
+    for (const t of texts) {
+      const v = researchLabel(t);
+      if (!v || v.max) continue;
+      const parts = v.pct != null ? [String(v.pct), null] : [String(v.level), String(v.of)];
+      const want = v.pct != null ? parts[0].length + 1 : parts[0].length + 1 + parts[1].length;
+      if (digits.length !== want) continue;
+      const pos = v.pct != null ? [...parts[0]].map((d, i) => [i, d]) : [...[...parts[0]].map((d, i) => [i, d]), ...[...parts[1]].map((d, i) => [parts[0].length + 1 + i, d])];
+      if (pos.every(([i, d]) => digits[i].digit === +d && digits[i].margin >= 1.2)) fits.set(JSON.stringify(v), v);
+    }
+    return fits.size === 1 ? [...fits.values()][0] : null;
+  }
+  // Tree screens: the title at the top names the tree.
+  function treeTitleImage(img) {
+    const W = img.width, u = W / 1054;
+    return inkImage(img, 120 * u, 100 * u, 814 * u, 80 * u, (r, g, b) => r > 200 && g > 180 && b > 150, 1);
+  }
+  /* Places the labels read on one tree screenshot onto the tree's rows. Rows in the data are 120 apart,
+     and on screen evenly spaced too, so a gap of two spacings is a row with nothing read on it. A row holds
+     at most one node left of centre, one in the centre and one right of it, so each label goes to the node on
+     its side. A label can be missing (something drawn over it, or a read that wasn't sure), and that node is
+     just left unread. A "7/10" must be on a node that goes to 10. Exactly one place in the tree must fit, or
+     nothing is taken from the screenshot. */
+  function placeTreeShot(labels, tree, width) {
+    const u = width / 1054, rows = [];
+    for (const l of [...labels].sort((a, b) => a.y - b.y)) {
+      const r = rows.find(r => Math.abs(r.y - l.y) < 25 * u);
+      if (r) r.labels.push(l); else rows.push({y: l.y, labels: [l]});
+    }
+    if (!rows.length) return {flag: 'tree-empty'};
+    const gaps = rows.slice(1).map((r, i) => r.y - rows[i].y), step = gaps.length ? Math.min(...gaps) : 0;
+    if (step && gaps.some(g => Math.abs(g / step - Math.round(g / step)) > 0.15)) return {flag: 'tree-rows'};
+    const side = l => Math.abs(l.x - width / 2) < 60 * u ? 0 : Math.sign(l.x - width / 2);
+    for (const r of rows) {
+      r.at = step ? Math.round((r.y - rows[0].y) / step) : 0;
+      if (new Set(r.labels.map(side)).size !== r.labels.length) return {flag: 'tree-rows'};
+    }
+    const ys = [...new Set(tree.nodes.map(n => n.position.y))].sort((a, b) => a - b);
+    const layout = ys.map(y => tree.nodes.filter(n => n.position.y === y));
+    const nodeAt = (L, l) => L.find(n => Math.sign(n.position.x) === side(l));
+    const fits = [];
+    for (let o = 0; o + rows[rows.length - 1].at < layout.length; o++) {
+      const ok = rows.every(r => r.labels.every(l => { const n = nodeAt(layout[o + r.at], l); return n && (l.value.max || l.value.of === n.maxLevel); }));
+      if (ok) fits.push(o);
+    }
+    if (fits.length !== 1) return {flag: fits.length ? 'tree-place' : 'tree-fit', found: fits.length};
+    const values = {};
+    for (const r of rows) for (const l of r.labels) { const n = nodeAt(layout[fits[0] + r.at], l); values[n.id] = l.value.max ? n.maxLevel : l.value.level; }
+    return {values, rows: rows.map(r => fits[0] + r.at)};
+  }
+  /* Overview: each tree's tile shows its name over MAX or a percent. Names are pale text with a dark
+     edge on a pale picture, so several crops of the edge are read and the best match kept. */
+  function overviewNameImages(img, box) {
+    const u = img.width / 1054, cx = (box.x0 + box.x1) / 2, out = [];
+    for (const th of [150, 250]) for (const [dy, h] of [[-80, 76], [-140, 136], [-70, 60]]) out.push(inkImage(img, cx - 172 * u, box.y0 + dy * u, 344 * u, h * u, (r, g, b) => r + g + b < th, 1));
+    return out;
+  }
+  function treeNameCost(text, name) {
+    const t = norm(text).replace(/ /g, ''), k = norm(name).replace(/ /g, '');
+    if (t.length < 3) return 1;
+    let s = lev(t, k) / Math.max(k.length, t.length);
+    if (t.length >= 6 && k.length > t.length) s = Math.min(s, lev(t, k.slice(-t.length)) / t.length + 0.1, lev(t, k.slice(0, t.length)) / t.length + 0.1);
+    if (t.length > k.length) for (let i = 0; i + k.length <= t.length; i++) s = Math.min(s, lev(t.slice(i, i + k.length), k) / k.length + 0.05);
+    return s;
+  }
+  /* Tiles are in the game's tree order, missing the trees a player hasn't opened. So the trees are given to
+     the tiles in that order, best total match first, and a tile is only named when its own read is clear. */
+  function assignTrees(tiles, trees) {
+    const T = [...trees].sort((a, b) => a.order - b.order), n = tiles.length, m = T.length;
+    const cost = tiles.map(t => T.map(tr => Math.min(1, ...t.texts.map(x => treeNameCost(x, tr.name)))));
+    const SKIP = 0.6, best = Array.from({length: n + 1}, () => new Array(m + 1).fill(Infinity)), how = best.map(r => r.map(() => null));
+    for (let j = 0; j <= m; j++) best[0][j] = 0;
+    for (let i = 1; i <= n; i++) for (let j = 0; j <= m; j++) {
+      if (best[i - 1][j] + SKIP < best[i][j]) { best[i][j] = best[i - 1][j] + SKIP; how[i][j] = ['skip', j]; }
+      if (j > 0) {
+        if (best[i][j - 1] < best[i][j]) { best[i][j] = best[i][j - 1]; how[i][j] = ['left', j - 1]; }
+        const v = best[i - 1][j - 1] + cost[i - 1][j - 1];
+        if (v < best[i][j]) { best[i][j] = v; how[i][j] = ['take', j - 1]; }
+      }
+    }
+    const pick = new Array(n).fill(null);
+    for (let i = n, j = m; i > 0;) {
+      const h = how[i][j];
+      if (h[0] === 'left') { j = h[1]; continue; }
+      if (h[0] === 'take') pick[i - 1] = h[1];
+      i--; j = h[1];
+    }
+    // A tile keeps its tree only when the read is clear of every other tree its place allows.
+    return pick.map((j, i) => {
+      if (j == null || cost[i][j] > 0.34) return null;
+      const lo = pick.slice(0, i).filter(x => x != null).pop() ?? -1, hi = pick.slice(i + 1).find(x => x != null) ?? m;
+      for (let k = lo + 1; k < hi; k++) if (k !== j && cost[i][k] - cost[i][j] < 0.12) return null;
+      return T[j].id;
+    });
+  }
+
+  /* Edit Troops screen (field squads). The Heroes tab shows a grid of hero tiles: an orange badge holds the number
+     of the squad a hero is in, and a green tick marks the heroes of the squad on screen. The header shows that
+     squad's number, its power and its troops ("3,460 / 3,460"); tapping the troops opens a popup that splits the
+     troop capacity into lines. The Soldier tab lists the squad's troops, one row per kind, with the count.
+     Positions are in 1054-wide units, like the other screens. */
+  const TAB_INK = (r, g, b) => Math.abs(r - 247) < 14 && Math.abs(g - 194) < 16 && Math.abs(b - 102) < 24;
+  // The Heroes / Soldier switch at the bottom: the picked side is one long orange run.
+  function squadTab(img) {
+    const W = img.width, H = img.height, d = img.data;
+    for (let y = Math.floor(H * 0.55); y < H; y++) {
+      let run = 0, best = 0, end = 0;
+      for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (TAB_INK(d[i], d[i + 1], d[i + 2])) { if (++run > best) { best = run; end = x; } } else run = 0; }
+      if (best > 0.35 * W && best < 0.6 * W) return {tab: end - best / 2 < W / 2 ? 'heroes' : 'soldier', y};
+    }
+    return {tab: null, y: H};
+  }
+  const BADGE_INK = (r, g, b) => r > 225 && g > 160 && g < 215 && b > 50 && b < 140;
+  // Squad badges: solid orange blocks about 30 x 40 at a tile's top right. Columns sit 208 apart from x 145.
+  function squadBadges(img, bottom = img.height) {
+    const W = img.width, H = Math.min(img.height, Math.round(bottom)), u = W / 1054, d = img.data, bm = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) bm[i] = BADGE_INK(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) ? 1 : 0;
+    const S = new Int32Array((W + 1) * (H + 1));
+    for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += bm[y * W + x]; S[(y + 1) * (W + 1) + x + 1] = S[y * (W + 1) + x + 1] + row; } }
+    const R = Math.max(2, Math.round(8 * u)), core = new Uint8Array(W * H);
+    for (let y = R; y < H - R; y++) for (let x = R; x < W - R; x++) {
+      const s = S[(y + R + 1) * (W + 1) + x + R + 1] - S[(y - R) * (W + 1) + x + R + 1] - S[(y + R + 1) * (W + 1) + x - R] + S[(y - R) * (W + 1) + x - R];
+      if (s >= 0.85 * (2 * R + 1) ** 2) core[y * W + x] = 1;
+    }
+    const seen = new Uint8Array(W * H), out = [];
+    for (let i = 0; i < W * H; i++) {
+      if (!core[i] || seen[i]) continue;
+      const st = [i]; seen[i] = 1; let x0 = W, x1 = 0, y0 = H, y1 = 0;
+      while (st.length) {
+        const p = st.pop(), x = p % W, y = (p - x) / W;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (const q of [p - 1, p + 1, p - W, p + W]) if (q >= 0 && q < W * H && core[q] && !seen[q]) { seen[q] = 1; st.push(q); }
+      }
+      x0 -= R; x1 += R; y0 -= R; y1 += R;
+      const w = (x1 - x0) / u, h = (y1 - y0) / u;
+      if (w < 15 || w > 45 || h < 22 || h > 55) continue;
+      const col = (x0 / u - 145) / 208, c = Math.round(col) + 0;
+      if (c < 0 || c > 4 || Math.abs(col - c) * 208 > 12) continue;
+      out.push({x0, y0, col: c});
+    }
+    // Rows top to bottom; a row is the badges within half a tile of each other.
+    out.sort((a, b) => a.y0 - b.y0);
+    let row = -1, top = -Infinity;
+    for (const b of out) { if (b.y0 - top > 100 * u) { row++; top = b.y0; } b.row = row; }
+    return out.sort((a, b) => a.row - b.row || a.col - b.col);
+  }
+  // Every tile in the badged rows: a column with no badge holds a hero in no squad, unless it shows only the grid's grey.
+  const GRID_GREY = (r, g, b) => Math.abs(r - 197) < 14 && Math.abs(g - 192) < 14 && Math.abs(b - 186) < 14;
+  function squadTiles(img, bottom = img.height) {
+    const u = img.width / 1054, badges = squadBadges(img, bottom), out = [];
+    for (const row of [...new Set(badges.map(b => b.row))]) {
+      const mine = badges.filter(b => b.row === row), y0 = Math.round(mine.reduce((a, b) => a + b.y0, 0) / mine.length);
+      for (let c = 0; c < 5; c++) {
+        const b = mine.find(x => x.col === c);
+        if (b) { out.push({...b, badged: true}); continue; }
+        const x0 = Math.round((145 + 208 * c) * u), tx = x0 - 133 * u, ty = y0 - 9 * u;
+        let n = 0, grey = 0;
+        for (let y = 20; y < 110; y += 6) for (let x = 20; x < 180; x += 6) {
+          const px = Math.round(tx + x * u), py = Math.round(ty + y * u);
+          if (py >= bottom || py >= img.height) continue;
+          const i = (py * img.width + px) * 4; n++; if (GRID_GREY(img.data[i], img.data[i + 1], img.data[i + 2])) grey++;
+        }
+        if (n > 20 && grey < 0.3 * n) out.push({x0, y0, col: c, row, badged: false});
+      }
+    }
+    return out;
+  }
+  // A badge's number counts when at least two of its reads give it and none gives another.
+  function badgeDigit(texts) {
+    const ds = texts.map(t => String(t || '').replace(/\s/g, '')).filter(Boolean);
+    if (ds.length < 2 || ds.some(d => d !== ds[0])) return null;
+    return /^[1-4]$/.test(ds[0]) ? +ds[0] : null;
+  }
+  // A tile's face: grey samples every 3 units, leaving out the green tick drawn over a picked hero.
+  function squadFace(img, b) {
+    const u = img.width / 1054, x = b.x0 - 133 * u, y = b.y0 - 9 * u, d = img.data, W = img.width, H = img.height, pts = [];
+    for (let ty = 25; ty < 110; ty += 3) for (let tx = 45; tx < 150; tx += 3) {
+      const px = Math.round(x + tx * u), py = Math.round(y + ty * u);
+      if (px < 0 || py < 0 || px >= W || py >= H) return null;
+      const i = (py * W + px) * 4, r = d[i], g = d[i + 1], bb = d[i + 2];
+      if (g > 140 && g - r > 50 && g - bb > 50) continue;
+      pts.push({tx, ty, v: 0.299 * r + 0.587 * g + 0.114 * bb});
+    }
+    return pts;
+  }
+  // The bottom edge a tile's face needs, so a tile cut off by the tab bar is not matched.
+  const faceBottom = (img, b) => b.y0 + 101 * img.width / 1054;
+  // A hero's icon art as grey values, its see-through parts on mid grey.
+  function iconGray(icon) {
+    const {width: w, height: h, data: d} = icon, g = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) { const a = d[i * 4 + 3] / 255; g[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) * a + 128 * (1 - a); }
+    return {w, h, g};
+  }
+  function iconAt(ic, x, y) {
+    if (x < 0 || y < 0 || x > ic.w - 1 || y > ic.h - 1) return null;
+    const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(x0 + 1, ic.w - 1), y1 = Math.min(y0 + 1, ic.h - 1), fx = x - x0, fy = y - y0, g = ic.g, w = ic.w;
+    return (g[y0 * w + x0] * (1 - fx) + g[y0 * w + x1] * fx) * (1 - fy) + (g[y1 * w + x0] * (1 - fx) + g[y1 * w + x1] * fx) * fy;
+  }
+  // How well a face fits one icon (correlation, -1 to 1). The game draws the icon art about 1.7 to 1.9 times
+  // its 106-pixel size with its corner near the tile's, so that window is searched, then refined.
+  function faceScore(pts, ic) {
+    const k = ic.w / 106;
+    const at = (s, ox, oy) => {
+      let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+      for (const p of pts) { const v = iconAt(ic, (p.tx - ox) / s * k, (p.ty - oy) / s * k); if (v == null) continue; n++; sa += p.v; sb += v; saa += p.v * p.v; sbb += v * v; sab += p.v * v; }
+      if (n < pts.length * 0.8) return -1;
+      const cov = sab - sa * sb / n, va = saa - sa * sa / n, vb = sbb - sb * sb / n;
+      return cov / Math.sqrt(va * vb + 1e-6);
+    };
+    // The wide search uses every other sample; the fine one all of them.
+    const all = pts, half = pts.filter((_, i) => i % 2 === 0);
+    let best = {score: -1, s: 1.75, ox: 0, oy: 0};
+    pts = half;
+    for (let s = 1.6; s <= 1.951; s += 0.05) for (let ox = -8; ox <= 16; ox += 4) for (let oy = -6; oy <= 18; oy += 4) { const v = at(s, ox, oy); if (v > best.score) best = {score: v, s, ox, oy}; }
+    pts = all; best.score = at(best.s, best.ox, best.oy);
+    const c = best;
+    for (let s = c.s - 0.025; s <= c.s + 0.026; s += 0.025) for (let ox = c.ox - 2; ox <= c.ox + 2; ox++) for (let oy = c.oy - 2; oy <= c.oy + 2; oy++) { const v = at(s, ox, oy); if (v > best.score) best = {score: v, s, ox, oy}; }
+    return best.score;
+  }
+  // The hero on a tile is taken only when its icon fits clearly and clearly better than any other hero's.
+  const FACE_MIN = 0.72, FACE_GAP = 0.08;
+  function matchFace(pts, icons) {
+    if (!pts || pts.length < 300) return {id: null};
+    const r = Object.entries(icons).map(([id, ic]) => ({id, score: faceScore(pts, ic)})).sort((a, b) => b.score - a.score);
+    const [a, b] = r, gap = a.score - (b ? b.score : -1);
+    return {id: a.score >= FACE_MIN && gap >= FACE_GAP ? a.id : null, best: a.id, score: +a.score.toFixed(3), gap: +gap.toFixed(3)};
+  }
+  const isTicked = (img, b) => { const u = img.width / 1054, x0 = b.x0 - 133 * u, y0 = b.y0 - 9 * u, d = img.data; let n = 0;
+    for (let ty = 30; ty < 110; ty += 4) for (let tx = 50; tx < 150; tx += 4) { const px = Math.round(x0 + tx * u), py = Math.round(y0 + ty * u), i = (py * img.width + px) * 4; if (d[i + 1] > 140 && d[i + 1] - d[i] > 50 && d[i + 1] - d[i + 2] > 50) n++; }
+    return n > 40; };
+  const CREAM = (r, g, b) => r > 235 && g > 220 && b > 190, WHITE_200 = (r, g, b) => r > 200 && g > 200 && b > 200, WHITE_215 = (r, g, b) => r > 215 && g > 215 && b > 215;
+  // The squad number on a badge, light on orange, cut off two ways.
+  const LIGHT = (r, g, b) => r > 230 && g > 215 && b > 170;
+  const badgeImages = (img, b) => { const u = img.width / 1054; return [CREAM, LIGHT].map(ink => inkImage(img, b.x0, b.y0 - 6 * u, 62 * u, 56 * u, ink, 3)); };
+  // The header: the squad number by the flag, the power, and the troops "now / capacity".
+  function squadHeaderImages(img) {
+    const u = img.width / 1054;
+    return {squad: inkImage(img, 80 * u, 160 * u, 80 * u, 65 * u, WHITE_200), power: inkImage(img, 420 * u, 160 * u, 320 * u, 65 * u, WHITE_215), troops: inkImage(img, 380 * u, 1250 * u, 320 * u, 70 * u, WHITE_200)};
+  }
+  const squadDigit = t => { const m = String(t || '').replace(/\s/g, '').match(/^([1-4])$/); return m ? +m[1] : null; };
+  const squadPower = t => { const m = String(t || '').replace(/\s/g, '').match(/^(\d{1,3}(?:,\d{3})+)$/); return m ? +m[1].replace(/,/g, '') : null; };
+  function squadTroops(t) {
+    const m = String(t || '').replace(/\s/g, '').match(/^(\d{1,3}(?:,\d{3})*)\/(\d{1,3}(?:,\d{3})*)$/);
+    return m ? {now: +m[1].replace(/,/g, ''), cap: +m[2].replace(/,/g, '')} : null;
+  }
+  // Light cards: the troop capacity popup, and each row of the Soldier tab.
+  const CARD_INK = (r, g, b) => r > 205 && r < 238 && g > 200 && b > 190 && b < 228 && r - b < 22 && r >= b;
+  function lightCards(img, bottom = img.height) {
+    const W = img.width, H = Math.min(img.height, Math.round(bottom)), u = W / 1054, d = img.data, step = Math.max(1, Math.round(4 * u)), gw = Math.ceil(W / step), gh = Math.ceil(H / step), m = new Uint8Array(gw * gh);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const i = ((y * step) * W + x * step) * 4; m[y * gw + x] = CARD_INK(d[i], d[i + 1], d[i + 2]) ? 1 : 0; }
+    const seen = new Uint8Array(gw * gh), out = [];
+    for (let i = 0; i < gw * gh; i++) {
+      if (!m[i] || seen[i]) continue;
+      const st = [i]; seen[i] = 1; let x0 = gw, x1 = 0, y0 = gh, y1 = 0, n = 0;
+      while (st.length) { const p = st.pop(), x = p % gw, y = (p - x) / gw; n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; for (const q of [p - 1, p + 1, p - gw, p + gw]) if (q >= 0 && q < gw * gh && m[q] && !seen[q]) { seen[q] = 1; st.push(q); } }
+      const w = (x1 - x0 + 1) * step, h = (y1 - y0 + 1) * step;
+      if (w / u > 300 && h / u > 80 && n * step * step > 0.4 * w * h) out.push({x: x0 * step, y: y0 * step, w, h});
+    }
+    return out.sort((a, b) => a.y - b.y);
+  }
+  const cardImage = (img, c) => inkImage(img, c.x, c.y, c.w, c.h, (r, g, b) => r + g + b < 330, 2);
+  // The count at the right of a line of a card, read again on its own with digits only.
+  // The count is white with a dark edge on the light card; its fill is read. Commas are dropped (any mark less
+  // than half a digit's height), since OCR reads them as digits.
+  const cardNumberImage = (img, c, line) => { const s = 2, y0 = c.y + line.b[1] / s, y1 = c.y + line.b[3] / s, pad = (y1 - y0) * 0.3; return dropSmall(inkImage(img, c.x + c.w * 0.62, y0 - pad, c.w * 0.38, y1 - y0 + 2 * pad, (r, g, b) => Math.min(r, g, b) > 238 && Math.max(r, g, b) - Math.min(r, g, b) < 12, 2)); };
+  function dropSmall(im) {
+    const W = im.width, H = im.height, d = im.data, seen = new Uint8Array(W * H), parts = [];
+    for (let i = 0; i < W * H; i++) {
+      if (seen[i] || d[i * 4]) continue;
+      const st = [i], px = []; seen[i] = 1; let y0 = H, y1 = 0;
+      while (st.length) { const p = st.pop(), y = Math.floor(p / W); px.push(p); if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (const q of [p - 1, p + 1, p - W, p + W]) if (q >= 0 && q < W * H && !seen[q] && !d[q * 4] && Math.abs((q % W) - (p % W)) <= 1) { seen[q] = 1; st.push(q); } }
+      parts.push({px, h: y1 - y0 + 1});
+    }
+    const top = Math.max(0, ...parts.map(p => p.h));
+    for (const p of parts) if (p.h < top * 0.5) for (const q of p.px) d[q * 4] = d[q * 4 + 1] = d[q * 4 + 2] = 255;
+    return im;
+  }
+  // "Hero Level 1,900": a label and a number. The popup's first line is the total.
+  function capacityLines(lines) {
+    const parts = {}; let total = null, head = false;
+    for (const t of lines) {
+      const m = String(t).match(/^([A-Za-z][A-Za-z ]*?)\s*[:.]?\s*(\d{1,3}(?:,\d{3})*)\s*$/), label = norm(m ? m[1] : t);
+      if (/troop capacity/.test(label)) { head = true; if (m) total = +m[2].replace(/,/g, ''); continue; }
+      if (m && label) parts[label] = +m[2].replace(/,/g, '');
+    }
+    if (!head || !Object.keys(parts).length) return null;
+    return {total, parts, sum: Object.values(parts).reduce((a, b) => a + b, 0)};
+  }
+  // A Soldier tab row: the troop's name, matched to the game's troop list (which gives type and tier), and the count.
+  function troopRow(text, arms) {
+    const m = String(text || '').match(/^(.*?[A-Za-z])\W*\s+(\d[\d,.\s¥]*)$/) || [null, text, ''];
+    const hit = matchName(m[1], arms.map(a => ({id: a.id, name: a.name})));
+    if (!hit) return null;
+    const a = arms.find(x => x.id === hit.id);
+    return {arm: a.id, name: a.name, line: a.line, tier: a.tier};
+  }
+  // A row's count, read twice: in the line (its comma may read as another mark) and on its own as digits only.
+  // It counts only when both give the same digits.
+  function troopCount(line, digits) {
+    const a = (String(line || '').match(/(\d[\d,.\s¥']*)$/) || ['', ''])[1].replace(/\D/g, ''), b = String(digits || '').replace(/\s/g, '');
+    return a && a === b ? +a : null;
+  }
+  /* Joins the reads of one or more Edit Troops screenshots. Each read is {shot, tab, squad, power, troops,
+     tiles: [{badge, hero, ticked}] in reading order, capacity, rows: [{arm, line, tier, count}]}.
+     A squad's heroes are the tiles whose badge carries its number, read on any of the screenshots. A squad
+     holds 5, and its heroes aren't always listed together, so a lineup is taken only once all 5 are named.
+     Type and tier come from the Soldier tab; with rows of different troops, only what they share is set. */
+  function mergeSquadReads(reads) {
+    const out = {}, flags = [], badgeOf = {};
+    let anyUnsure = false;
+    const sq = n => out[n] ||= {n, shots: [], power: null, lineup: null, seen: [], shown: 0, rows: null, troops: null, capacity: null, flags: []};
+    for (const r of reads) {
+      if (r.squad) {
+        const s = sq(r.squad); s.shots.push(r.shot);
+        if (r.power != null) { if (s.power != null && s.power !== r.power) s.flags.push({type: 'squad-power-differ'}); s.power = r.power; }
+        if (r.troops) s.troops = r.troops;
+        if (r.capacity) s.capacity = r.capacity;
+        if (r.tab === 'soldier' && r.rows) {
+          if (s.rows !== null && s.rows.map(x => x.arm).join() !== r.rows.map(x => x.arm).join()) s.rowsDiffer = true;
+          s.rows = r.rows;
+        }
+      }
+      if (r.tab !== 'heroes') continue;
+      // A ticked tile is in the squad on screen, so its badge must carry that number.
+      if (r.squad && r.tiles.some(t => t.ticked && t.badge != null && t.badge !== r.squad)) flags.push({type: 'squad-tick', shot: r.shot});
+      // The badge is what places a hero, not where its tile sits: the game doesn't always list a squad's heroes
+      // together (Shawn's Squad 4 has 4 heroes in row 4 and its 5th further down, after a hero in no squad).
+      // So a squad's lineup is only known once all 5 of its heroes have been seen, on any mix of screenshots.
+      const count = {};
+      for (const t of r.tiles) {
+        if (t.badge == null) { anyUnsure = true; continue; }
+        count[t.badge] = (count[t.badge] || 0) + 1;
+        if (!(t.badge >= 1 && t.badge <= 4)) continue;
+        const s = sq(t.badge);
+        s.shown = Math.max(s.shown || 0, count[t.badge]);
+        if (!t.hero) continue;
+        if (t.hero in badgeOf && badgeOf[t.hero] !== t.badge) flags.push({type: 'squad-hero-differ', hero: t.hero});
+        badgeOf[t.hero] = t.badge;
+        if (!s.seen.includes(t.hero)) s.seen.push(t.hero);
+      }
+    }
+    for (const s of Object.values(out)) if (s.seen.length === 5) s.lineup = s.seen.slice();
+      else if (s.seen.length > 5) s.flags.push({type: 'squad-lineup-differ'});
+    const moved = new Set(flags.filter(f => f.type === 'squad-hero-differ').map(f => f.hero));
+    for (const s of Object.values(out)) {
+      if (s.lineup && s.lineup.some(h => moved.has(h))) s.flags.push({type: 'squad-lineup-differ'});
+      if (s.rowsDiffer) { s.flags.push({type: 'squad-rows-differ'}); s.rows = null; }
+      if (s.lineup && s.flags.some(f => f.type === 'squad-lineup-differ')) s.lineup = null;
+      // Fewer than 5 seen: a hero whose face or badge didn't read may be one of them; otherwise the rest are further down the list.
+      // A ticked tile that didn't read is usually a hero already seen elsewhere, so it only counts when one screenshot shows more of the squad than were named.
+      if (!s.lineup && s.seen.length <= 5 && s.shown) s.flags.push({type: s.shown > s.seen.length || anyUnsure ? 'squad-face' : 'squad-partial', found: s.seen.length});
+      if (s.rows) {
+        const lines = new Set(s.rows.map(x => x.line)), tiers = new Set(s.rows.map(x => x.tier));
+        s.type = lines.size === 1 ? ['shooters', 'assaulters', 'riders'][[...lines][0] - 1] : null;
+        s.tier = lines.size === 1 && tiers.size === 1 ? [...tiers][0] : null;
+        if (s.rows.length > 1) s.flags.push({type: 'squad-mixed'});
+        const counted = s.rows.every(x => x.count != null) ? s.rows.reduce((a, x) => a + x.count, 0) : null;
+        s.counted = counted != null && s.troops ? counted === s.troops.now : null;
+      }
+      if (s.capacity && s.troops) s.capacityOk = s.capacity.sum === s.troops.cap;
+    }
+    return {squads: Object.values(out).sort((a, b) => a.n - b.n), flags: [...new Map(flags.map(f => [JSON.stringify(f), f])).values()]};
+  }
+
+  // A grey copy of part of a screenshot, light text made dark (the vehicle screens are light on dark).
+  function invertImage(img, x0, y0, w, h, scale = 2) {
+    x0 = Math.round(x0); y0 = Math.round(y0); w = Math.round(w); h = Math.round(h);
+    const W = w * scale, H = h * scale, out = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const sx = x0 + Math.floor(x / scale), sy = y0 + Math.floor(y / scale), o = (y * W + x) * 4;
+      let v = 255;
+      if (sx >= 0 && sy >= 0 && sx < img.width && sy < img.height) { const i = (sy * img.width + sx) * 4; v = 255 - (img.data[i] + img.data[i + 1] + img.data[i + 2]) / 3; }
+      out[o] = out[o + 1] = out[o + 2] = v; out[o + 3] = 255;
+    }
+    return {width: W, height: H, data: out};
+  }
+  // The parts of a vehicle screen that are read: the panel in the lower middle (every screen), the modifier
+  // rank under the badge top left, and the level badge (Upgrade screen).
+  function vehicleImages(img) {
+    const W = img.width, H = img.height;
+    return {main: invertImage(img, 0, H * 0.56, W, H * 0.30), rank: invertImage(img, 0, H * 0.17, W * 0.3, H * 0.11),
+      level: inkImage(img, W * 0.02, H * 0.785, W * 0.22, H * 0.04, (r, g, b) => Math.min(r, g, b) > 200, 2)};
+  }
+
+  /* ---- Refugees: the Refugee List and a refugee's own popup ----
+     Cards sit in four columns on the list's light grey panel. A card's grade shows in the colour of the strip
+     under its name, a blue house badge top right means the refugee works in a building, and its stars sit in
+     a row above the name: gold, grey, or a half-gold star while pieces are part way to the next one. */
+  const REF_GRADE = {S: (r, g, b) => r > 235 && g > 185 && g < 228 && b < 175, A: (r, g, b) => b > 238 && r > 200 && g < 200,
+    B: (r, g, b) => b > 238 && g > 205 && r < 210, C: (r, g, b) => g > 228 && r < 205 && b < 215};
+  function refugeeCards(img) {
+    const W = img.width, H = img.height, px = (x, y) => { const i = (y * W + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+    const panel = ([r, g, b]) => Math.abs(r - 219) < 9 && Math.abs(g - 216) < 9 && Math.abs(b - 209) < 11;
+    const cw = Math.round(0.214 * W), out = [];
+    for (const [col, f] of [0.043, 0.275, 0.507, 0.74].entries()) {
+      const x = Math.round((f + 0.02) * W);
+      let top = -1, run = 0;
+      for (let y = Math.round(0.07 * H); y < H * 0.85; y++) {
+        const bg = panel(px(x, y));
+        if (top < 0) { if (!bg) { top = y; run = 0; } continue; }
+        if (!bg) { run = 0; continue; }
+        if (++run > 6) {
+          const bot = y - run;
+          // A card cut off by the top or bottom of the list is left for the screenshot that shows it whole.
+          if (bot - top > 1.4 * cw && bot - top < 1.6 * cw) out.push({col, x0: Math.round(f * W), y0: top, y1: bot, w: cw});
+          top = -1;
+        }
+      }
+    }
+    return out.sort((a, b) => a.y0 - b.y0 > 20 ? 1 : b.y0 - a.y0 > 20 ? -1 : a.col - b.col);
+  }
+  function refugeeCard(img, c) {
+    const W = img.width, px = (x, y) => { const i = (Math.round(y) * W + Math.round(x)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+    const box = (x0, y0, x1, y1, test) => { let n = 0; for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) if (test(...px(x, y))) n++; return n; };
+    // The strip is read at both ends, since a "Text Rating" stamp can cover one of them.
+    let grade = null;
+    for (const [a, b] of [[0.02, 0.12], [0.86, 0.96]]) {
+      const votes = Object.entries(REF_GRADE).map(([g, t]) => [g, box(c.x0 + a * c.w, c.y0 + 1.33 * c.w, c.x0 + b * c.w, c.y0 + 1.45 * c.w, t)]).sort((x, y) => y[1] - x[1]);
+      if (votes[0][1] > 20 && votes[0][1] > 3 * votes[1][1]) { if (grade && grade !== votes[0][0]) { grade = null; break; } grade = votes[0][0]; }
+    }
+    // The badge's ring is a dark navy that no card frame uses (a blue card's frame is lighter).
+    // On the samples a badge gives 89 to 106 such points and a card without one 27 at most.
+    const badge = box(c.x0 + 0.78 * c.w, c.y0, c.x0 + c.w, c.y0 + 0.2 * c.w, (r, g, b) => r < 80 && b > 90 && b < 140 && b - r > 40) > 60;
+    // Star gold is brighter than the orange card behind it; grey stars are near neutral.
+    const gold = (r, g, b) => r > 225 && g > 140 && (b < 46 || (g > 195 && b < 110)), grey = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) < 25 && r > 105 && r < 175;
+    let marks = '';
+    for (let i = 0; i < 5; i++) {
+      // A star part way filled is grey with a little gold (on Eric's card, only its top point), so any gold in a
+      // grey star counts as part way.
+      const cx = c.x0 + (0.168 + 0.177 * i) * c.w, r = 0.08 * c.w, y0 = c.y0 + 0.88 * c.w, y1 = c.y0 + 1.03 * c.w;
+      const a = box(cx - r, y0, cx + r, y1, gold), b = box(cx - r, y0, cx + r, y1, grey), f = a / Math.max(1, a + b);
+      marks += a + b < 12 ? '?' : f > 0.6 ? 'g' : a <= 1 ? 'o' : a >= 3 && f < 0.5 ? 'h' : '?';
+    }
+    // Gold fills from the left: whole stars, then at most one half star, then grey.
+    const m = marks.match(/^(g*)(h?)(o*)$/);
+    const stars = m ? {full: m[1].length, half: !!m[2]} : null;
+    return {grade, badge, stars, marks};
+  }
+  // True when the list's first row sits at the top of the panel and empty panel follows its last row, so
+  // nothing is scrolled out of sight.
+  function refugeeListWhole(img, cards) {
+    if (!cards.length) return false;
+    const top = Math.min(...cards.map(c => c.y0)), bottom = Math.max(...cards.map(c => c.y1)), W = img.width;
+    if (top > 0.115 * img.height) return false;
+    // A card cut off by the bottom of the list means more below.
+    for (const f of [0.063, 0.295, 0.527, 0.76]) for (let y = Math.round(bottom + 0.03 * W); y < 0.79 * img.height; y += 3) {
+      const i = (y * W + Math.round(f * W)) * 4;
+      if (Math.abs(img.data[i] - 219) > 10 || Math.abs(img.data[i + 1] - 216) > 10 || Math.abs(img.data[i + 2] - 209) > 12) return false;
+    }
+    return true;
+  }
+  // The Refugee List's light grey panel shows at its left edge; a popup darkens it.
+  function isRefugeeList(img) {
+    const i = (Math.round(img.height * 0.5) * img.width + Math.round(img.width * 0.015)) * 4;
+    return Math.abs(img.data[i] - 219) < 10 && Math.abs(img.data[i + 1] - 216) < 10 && Math.abs(img.data[i + 2] - 209) < 12;
+  }
+  // The name (white, outlined) and job (dark, on the grade strip) of a card.
+  function refugeeCardImages(img, c) {
+    return {name: inkImage(img, c.x0 + 0.02 * c.w, c.y0 + 1.09 * c.w, 0.96 * c.w, 0.18 * c.w, (r, g, b) => Math.min(r, g, b) > 215, 3),
+      job: inkImage(img, c.x0 + 0.02 * c.w, c.y0 + 1.31 * c.w, 0.96 * c.w, 0.15 * c.w, (r, g, b) => r + g + b < 420, 3)};
+  }
+  // A card's job. The "Text Rating" stamp can cover the end of one, so a first word that reads cleanly and
+  // starts exactly one job's name is enough. jobs: [{id, name}].
+  function refugeeJob(text, jobs) {
+    const hit = matchName(String(text || '').trim(), jobs);
+    if (hit) return hit.id;
+    const first = norm(text).split(' ')[0];
+    if (first.length < 5) return null;
+    const starts = jobs.filter(j => norm(j.name).split(' ')[0] === first);
+    return starts.length === 1 ? starts[0].id : null;
+  }
+  /* A refugee's popup (tap a card): name, job, the building and its level, and the bonus now -> next, which
+     belongs to one star and piece step only. The header's colour is the grade. */
+  function refugeePopupImages(img) {
+    const u = img.width / 1054, at = (x, y, w, h, ink) => inkImage(img, x * u, y * u, w * u, h * u, ink, 2);
+    return {name: at(70, 1120, 260, 70, (r, g, b) => r > 215 && g > 140 && b < 150), job: at(70, 1185, 200, 40, (r, g, b) => Math.min(r, g, b) > 200),
+      stat: at(680, 1262, 320, 52, (r, g, b) => Math.min(r, g, b) > 238), label: invertImage(img, 90 * u, 1258 * u, 500 * u, 56 * u),
+      building: at(760, 1005, 240, 100, (r, g, b) => Math.min(r, g, b) > 200)};
+  }
+  function refugeePopupGrade(img) {
+    const u = img.width / 1054, i = (Math.round(1200 * u) * img.width + Math.round(75 * u)) * 4, [r, g, b] = [img.data[i], img.data[i + 1], img.data[i + 2]];
+    return r > 150 && r > g + 60 && g > b + 30 ? 'S' : b > g + 40 && r > g + 20 ? 'A' : b > r + 40 && b > g ? 'B' : g > r + 30 && g > b ? 'C' : null;
+  }
+  const refNum = t => { const m = String(t || '').replace(/,/g, '').match(/[\d.]+/); return m ? +m[0] : null; };
+  /* roles: extras.refugees.roles keyed by building id. Returns the job's building and the exact step. */
+  function readRefugeePopup(t, roles) {
+    const flags = [], out = {kind: 'popup', name: null, job: null, building: null, grade: t.grade || null, code: null, flags};
+    out.name = (String(t.name || '').match(/[A-Za-z][A-Za-z'-]+/) || [])[0] || null;
+    const jobs = Object.entries(roles).map(([id, r]) => ({id, name: r.job}));
+    const id = refugeeJob(t.job, jobs);
+    if (!id) { flags.push({type: 'ref-job'}); return out; }
+    const job = {id}; out.building = id; out.job = roles[id].job;
+    const lv = String(t.building || '').match(/Lv\.?\s*(\d{1,2})/i); if (lv) out.level = +lv[1];
+    const nums = String(t.stat || '').replace(/,/g, '').match(/\d+(?:\.\d+)?/g) || [], now = nums.length ? +nums[0] : null, next = nums.length > 1 ? +nums[1] : null;
+    const role = roles[job.id], start = {C: 1, B: 2, A: 3, S: 29}, fits = [];
+    for (const [g, tables] of Object.entries(role.grades)) {
+      if (out.grade && g !== out.grade) continue;
+      // Each bonus line has its own table; a line with one value doesn't move with stars, so says nothing.
+      for (const tb of tables) if (tb && tb.length > 1)
+        for (let s = 0; s < tb.length; s++) if (tb[s] === now && (next == null ? s === tb.length - 1 : tb[s + 1] === next) && !fits.includes(start[g] + s)) fits.push(start[g] + s);
+    }
+    if (fits.length === 1) out.code = fits[0]; else flags.push({type: fits.length ? 'ref-step-many' : 'ref-step'});
+    return out;
+  }
+  const refCode = (grade, stars) => ({C: 1, B: 2}[grade] || (grade === 'A' ? 3 : 29) + stars.full * 5);
+  /* Joins list cards and popups. Only refugees with a house badge work in a building. The list shows whole stars
+     and half stars, not pieces: a half star needs the refugee's popup for its exact step. A job is set only when
+     every one of its refugees is exact and the list is known to be whole: every slot in its buildings full, or
+     a list that starts and ends on one screenshot. o.copies[building] lists the planner keys of the copies built,
+     in order, and o.slotKey(copyKey, slot) names a slot. */
+  function mergeRefugeeReads(reads, roles, o) {
+    const flags = [], byJob = {}, jobOf = {};
+    for (const [id, r] of Object.entries(roles)) jobOf[norm(r.job).replace(/ /g, '')] = id;
+    const pops = reads.filter(r => r.kind === 'popup' && r.code != null);
+    for (const r of reads.filter(x => x.kind === 'list')) {
+      const here = {};
+      for (const c of r.cards) {
+        if (c.badge && !c.building) flags.push({type: 'ref-unread', shot: r.shot, name: c.name});
+        if (!c.badge || !c.building) continue;
+        const key = [c.building, c.name, c.grade].join('|');
+        (here[key] ||= []).push(c);
+      }
+      for (const [key, list] of Object.entries(here)) {
+        const b = list[0].building, j = byJob[b] ||= {seen: {}, ended: false, shots: []};
+        if (!j.shots.includes(r.shot)) j.shots.push(r.shot);
+        const prev = j.seen[key];
+        if (!prev || list.length > prev.length) j.seen[key] = list;
+      }
+      // A list that starts and ends on one screenshot shows every refugee of the jobs on it.
+      if (r.whole) for (const b of Object.keys(here).map(k => k.split('|')[0])) byJob[b].ended = true;
+    }
+    const values = {}, jobs = [];
+    for (const [b, j] of Object.entries(byJob)) {
+      const people = Object.values(j.seen).flat(), codes = [], unsure = [];
+      for (const c of people) {
+        const pop = pops.find(p => p.building === b && p.name && c.name && norm(p.name) === norm(c.name) && (!p.grade || p.grade === c.grade));
+        if (pop && (c.grade === 'S' || c.grade === 'A') && c.stars && Math.floor((pop.code - (c.grade === 'S' ? 29 : 3)) / 5) !== c.stars.full) { flags.push({type: 'ref-popup-differ', name: c.name}); unsure.push(c.name); continue; }
+        if (pop) codes.push(pop.code);
+        else if (c.grade === 'C' || c.grade === 'B') codes.push(refCode(c.grade));
+        else if (!c.stars) unsure.push(c.name);
+        else if (c.stars.half) { flags.push({type: 'ref-half', name: c.name, building: b}); unsure.push(c.name); }
+        else codes.push(refCode(c.grade, c.stars));
+      }
+      const keys = o.copies[b] || [], slots = 4 * keys.length, job = {building: b, job: roles[b].job, count: people.length, slots, codes, unsure, shots: j.shots};
+      jobs.push(job);
+      if (people.length > slots) { flags.push({type: 'ref-too-many', building: b, count: people.length, slots}); continue; }
+      if (unsure.length) continue;
+      job.whole = people.length === slots || j.ended;
+      // The game doesn't say which copy of a building a refugee works in, so the best go to the first copies.
+      codes.sort((a, b2) => b2 - a);
+      if (!job.whole) { flags.push({type: 'ref-part', building: b, count: people.length, slots}); continue; }
+      for (let i = 0; i < slots; i++) values[o.slotKey(keys[Math.floor(i / 4)], i % 4)] = codes[i] || 0;
+      job.set = true;
+    }
+    return {values, flags, jobs};
+  }
+
+  /* ---- Vehicle: the Upgrade screen, the Modify screen and the Exterior Module popups ----
+     Each reader takes the text lines OCR found on its screen (planner.js does the OCR) and returns only what
+     it can pin down; everything else is a flag. */
+  const digitsOf = t => String(t || '').replace(/[^\d]/g, '');
+  const bigNumber = t => { const m = String(t || '').match(/\d{1,3}(?:[,.]\d{3})+/g); return m ? +digitsOf(m[m.length - 1]) : null; };
+  function vehicleShotKind(texts) {
+    const t = texts.join('\n');
+    if (/EXP\s*[\d,.]+\s*\/\s*[\d,.]+/i.test(t)) return 'module';
+    if (/Phase\s*\d+\s*:/i.test(t)) return 'modify';
+    if (/\d{3,6}\D{1,6}\d{3,6}/.test(t) && bigNumber(t)) return 'upgrade';
+    return null;
+  }
+  /* Upgrade screen: the form's name, vehicle power, the ATK and DEF now and next (they belong to one level
+     only, so they check the level badge), and the modifier rank under the badge top left. */
+  function readVehicleUpgrade(main, rank, levelText, o) {
+    const flags = [], out = {kind: 'upgrade', level: null, power: null, form: null, rank: null, flags};
+    for (const l of main) { const f = matchName(l, o.forms.map(n => ({id: n, name: n}))); if (f) { out.form = f.id; break; } }
+    out.power = bigNumber(main.find(l => /\d{1,3}(?:[,.]\d{3}){2,}/.test(l)));
+    // A grouped number like 11,731,047 is the power, never a now -> next pair.
+    const pairs = main.map(l => String(l).replace(/\d{1,3}(?:[,.]\d{3})+/g, ' ').match(/(\d{3,6})\D{1,6}(\d{3,6})/)).filter(Boolean).map(m => [+m[1], +m[2]]);
+    const lv = (String(levelText || '').match(/Lv\.?\s*(\d{1,3})/i) || [])[1];
+    const fits = n => pairs.length >= 2 && o.levels[n] && o.levels[n + 1] && o.levels[n][0] === pairs[0][0] && o.levels[n][1] === pairs[1][0] && o.levels[n + 1][0] === pairs[0][1] && o.levels[n + 1][1] === pairs[1][1];
+    if (lv && +lv <= o.maxLevel) {
+      out.level = +lv;
+      if (pairs.length >= 2 && !fits(+lv)) { flags.push({type: 'vehicle-level'}); out.level = null; }
+    } else if (pairs.length >= 2) {
+      const all = Object.keys(o.levels).map(Number).filter(fits);
+      if (all.length === 1) out.level = all[0]; else flags.push({type: 'vehicle-level'});
+    } else flags.push({type: 'vehicle-level'});
+    // The rank sits under a percentage and the badge, which OCR also returns; only the word lines are its name.
+    // "Master Modifier" is the tail of "Grandmaster Modifier", so a name read in full wins outright.
+    const rt = rank.filter(l => /^[A-Za-z][A-Za-z ]+$/.test(String(l).trim())).join(' '), rk = norm(rt).replace(/ /g, '');
+    const exact = o.ranks.findIndex(n => norm(n).replace(/ /g, '') === rk);
+    const r = exact >= 0 ? {id: String(exact)} : matchName(rt, o.ranks.map((n, i) => ({id: String(i), name: n})));
+    if (r) out.rank = +r.id; else flags.push({type: 'vehicle-rank'});
+    return out;
+  }
+  /* The Modify screen's progress bar: one segment per phase, orange when done and grey when not. */
+  function modBar(img) {
+    const W = img.width, H = img.height, px = (x, y) => { const i = (y * W + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+    const kind = ([r, g, b]) => r > 200 && g > 100 && g < 190 && b < 90 ? 'o' : Math.max(r, g, b) - Math.min(r, g, b) < 25 && r > 90 ? 'g' : '.';
+    for (let y = Math.round(H * 0.6); y < Math.round(H * 0.85); y += 2) {
+      const runs = [];
+      let x = 0;
+      while (x < W) {
+        const k = kind(px(x, y)); let e = x;
+        while (e < W && kind(px(e, y)) === k) e++;
+        if (k !== '.' && e - x >= W * 0.04) runs.push({k, x0: x, x1: e});
+        x = e;
+      }
+      if (runs.length < 3) continue;
+      const w = runs.map(r => r.x1 - r.x0).sort((a, b) => a - b), mid = w[w.length >> 1];
+      if (runs.some(r => Math.abs(r.x1 - r.x0 - mid) > mid * 0.15) || runs.some((r, i) => i && r.x0 - runs[i - 1].x1 > W * 0.012)) continue;
+      const k = runs.map(r => r.k).join('');
+      if (!/^o*g*$/.test(k) || (runs[runs.length - 1].x1 - runs[0].x0) < W * 0.6) continue;
+      return {filled: k.split('o').length - 1, total: runs.length};
+    }
+    return null;
+  }
+  /* Modify screen. The node is found from what the screen shows: its phase count (bar segments), the hero
+     ATK or DEF now and next (which also gives the phases done), and the troop bonuses listed by phase.
+     When several nodes fit, the title, the form named in [brackets] or the vehicle form from the Upgrade
+     screen decides; otherwise it's flagged. Nodes unlock one after another, so every earlier node is done. */
+  function readModify(lines, bar, o) {
+    const flags = [], out = {kind: 'modify', node: null, done: null, flags};
+    const text = lines.join('\n'), title = lines.find(l => /[A-Za-z]{3}/.test(l)) || '';
+    const hero = text.match(/\b(ATK|DEF)\b\D{0,6}?(\d+)\D{1,6}(\d+)/i);
+    const phases = [...text.matchAll(/Phase\s*(\d+)\s*:\s*([A-Za-z' ]+?)\s*(\d+(?:\.\d+)?)\s*%/gi)].map(m => ({phase: +m[1], name: m[2].trim().toLowerCase(), gain: +m[3]}));
+    const brackets = [...text.matchAll(/\[([^\]]+)\]/g)].map(m => m[1].trim());
+    const effId = name => Object.keys(o.effectNames).find(id => o.effectNames[id][0].toLowerCase() === name);
+    let fits = o.nodes.map(n => {
+      if (bar && n.max !== bar.total) return null;
+      let done = bar ? bar.filled : null;
+      if (hero) {
+        const i = hero[1].toUpperCase() === 'ATK' ? 0 : 1, a = +hero[2], b = +hero[3];
+        const ds = []; for (let d = 0; d < n.max; d++) if ((d ? n.v[d - 1][i] : 0) === a && n.v[d][i] === b) ds.push(d);
+        if (done == null) { if (ds.length !== 1) return null; done = ds[0]; } else if (!ds.includes(done)) return null;
+      }
+      if (done == null) return null;
+      const rewards = o.phaseRewards(n.st, done);
+      for (const p of phases) if (!rewards.some(r => r.phase === p.phase && Math.abs(r.gain - p.gain) < 1e-6 && r.id === effId(p.name))) return null;
+      return {n, done};
+    }).filter(Boolean);
+    if (!hero && !phases.length) fits = [];
+    const pick = test => { const f = fits.filter(test); if (f.length === 1) fits = f; };
+    if (fits.length > 1) pick(f => matchName(title, [{id: 'x', name: f.n.name}]));
+    if (fits.length > 1 && brackets.length) pick(f => f.n.name === brackets[brackets.length - 1]);
+    if (fits.length > 1 && o.after != null) pick(f => f.n.order > o.after.from && f.n.order <= o.after.to);
+    if (fits.length === 1) { out.node = fits[0].n.node; out.done = fits[0].done; }
+    else flags.push({type: fits.length ? 'modify-many' : 'modify-none'});
+    return out;
+  }
+  /* Exterior Module popup: the module's name and power, its three stats, Lv and the EXP bar. The slot stat
+     (ATK or DEF, in the field or in siege attacks or defense) names the module on its own as well. The level
+     and EXP are taken only when the model gives exactly the power and stats shown. */
+  const slotPlace = t => /field/i.test(t) ? 'field' : /siege\s*att/i.test(t) ? 'attack' : /siege\s*def/i.test(t) ? 'defense' : null;
+  function readModule(lines, o) {
+    const flags = [], out = {kind: 'module', id: null, level: null, exp: null, power: null, flags};
+    const titleLine = lines.find(l => /\d{1,3}(?:[,.]\d{3})+\s*$/.test(l) && /[A-Za-z]{3}/.test(l) && !/EXP/i.test(l));
+    out.power = titleLine ? bigNumber(titleLine) : null;
+    const byName = titleLine ? matchName(titleLine.replace(/[\d,.]+\s*$/, '').replace(/^[^A-Za-z]*\W\s*/, ''), o.parts) : null;
+    const stats = lines.map(l => String(l).match(/^(.*?(?:Troop|ATK|DEF|HP|DMG).*?)\s(\d+(?:\.\d+)?)\s*%\s*$/i)).filter(Boolean).map(m => ({label: m[1], value: +m[2]}));
+    const slot = stats.find(st => slotPlace(st.label));
+    const bySlot = slot ? o.parts.find(p => p.kind === (/ATK/i.test(slot.label) ? 'atk' : 'def') && slotPlace(p.slot) === slotPlace(slot.label)) : null;
+    if (byName && bySlot && byName.id !== bySlot.id) flags.push({type: 'module-name'});
+    else out.id = (bySlot || byName || {}).id || null;
+    if (!out.id) { flags.push({type: 'module-name'}); return out; }
+    const kind = o.parts.find(p => p.id === out.id).kind;
+    const e = lines.join(' ').match(/EXP\s*([\d,.]+)\s*\/\s*([\d,.]+)/i), have = e ? +digitsOf(e[1]) : null, need = e ? +digitsOf(e[2]) : null;
+    const vals = stats.map(st => st.value), fits = [];
+    for (let lv = 1; lv <= o.mods.levels.length; lv++) {
+      if (need != null && o.pool[lv - 1] !== need) continue;
+      const pct = need ? Math.floor(have / need * 100) : 0, m = o.moduleStats(o.mods, kind, lv, pct);
+      if (out.power != null && m.power !== out.power) continue;
+      if (vals.length === 3 && (vals[0] !== m.slot || vals[1] !== m.main || vals[2] !== m.third)) continue;
+      if (out.power == null && vals.length < 3) continue;
+      fits.push(lv);
+    }
+    if (fits.length === 1) { out.level = fits[0]; out.exp = need ? have : 0; }
+    else flags.push({type: fits.length ? 'module-many' : 'module-fit'});
+    return out;
+  }
+  /* Joins the vehicle reads into planner values. o.nodes is every Modify node in game order. */
+  function mergeVehicleReads(reads, o) {
+    const values = {}, flags = [], settings = {}, seen = {};
+    const put = (k, v, type) => { if (k in seen && seen[k] !== v) { flags.push({type, key: k}); delete values[k]; seen[k] = NaN; return; } if (Number.isNaN(seen[k])) return; seen[k] = v; values[k] = v; };
+    const ups = reads.filter(r => r.kind === 'upgrade'), mods = reads.filter(r => r.kind === 'modify' && r.node != null);
+    for (const r of ups) { if (r.level != null) put('v:level', r.level, 'vehicle-differ'); if (r.rank != null) { if ('vehicleRank' in settings && settings.vehicleRank !== r.rank) flags.push({type: 'vehicle-differ', key: 'rank'}); settings.vehicleRank = r.rank; } }
+    if (mods.length) {
+      const cur = mods.reduce((a, r) => { const n = o.nodes.find(x => x.node === r.node); return !a || n.order > a.n.order || (n.order === a.n.order && r.done > a.done) ? {n, done: r.done} : a; }, null);
+      if (mods.some(r => r.node === cur.n.node && r.done !== cur.done)) flags.push({type: 'modify-differ'});
+      // The game opens Modify on the node being worked on. A full node may be an earlier one the player
+      // tapped back to, so the nodes after it are left as they are and flagged, not set to 0.
+      const full = cur.done >= cur.n.maxLevel && o.nodes.some(n => n.order > cur.n.order);
+      if (full) flags.push({type: 'modify-later', node: cur.n.node});
+      for (const n of o.nodes) if (!full || n.order <= cur.n.order) values['m:' + n.node] = n.order < cur.n.order ? n.maxLevel : n.order === cur.n.order ? cur.done : 0;
+      const form = ups.find(r => r.form)?.form;
+      if (form) {
+        let made = '';
+        for (const n of o.nodes) if (o.forms.includes(n.name) && values['m:' + n.node] >= n.maxLevel) made = n.name;
+        if (made !== form) flags.push({type: 'vehicle-form', form, made});
+      }
+    }
+    for (const r of reads.filter(x => x.kind === 'module' && x.level != null)) {
+      const i = o.parts.findIndex(p => p.id === r.id);
+      put('part:' + i, r.level, 'module-differ'); put('cfg:partexp:' + i, r.exp, 'module-differ');
+    }
+    const power = ups.map(r => r.power).filter(x => x != null);
+    return {values, settings, flags, power: power.length ? Math.max(...power) : null, modules: reads.filter(x => x.kind === 'module' && x.id).map(r => ({id: r.id, power: r.power, level: r.level}))};
+  }
+
+  return {refugeeJob, refugeeListWhole, isRefugeeList, refugeeCards, refugeeCard, refugeeCardImages, refugeePopupImages, refugeePopupGrade, readRefugeePopup, mergeRefugeeReads, invertImage, vehicleImages, vehicleShotKind, readVehicleUpgrade, modBar, readModify, readModule, mergeVehicleReads, squadTab, squadBadges, squadTiles, badgeDigit, squadFace, faceBottom, iconGray, faceScore, matchFace, isTicked, badgeImages, squadHeaderImages, squadDigit, squadPower, squadTroops, lightCards, cardImage, cardNumberImage, capacityLines, troopRow, troopCount, mergeSquadReads,
+    inkImage, labelGlyphs, confirmLabel, colorWords, RESEARCH_INK, strictInk, wordImage, researchLabel, treeTitleImage, placeTreeShot, overviewNameImages, treeNameCost, assignTrees, gearPlusImage, plusDigit, mergeHeroReads, heroNameImage, heroPowerLines, heroGear, gearHexes, readHeroShot, solveHero, whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
     buildingNames, matchName, findGrid, slotTiles, grayOf, slotDiff, alignShots, joinShots, assign, orderFlags, pluginParts, matchPlugin, pluginLevels, readPlugin, assignPlugins, isStarUp, skillSlots, powerReads, statValue, readStarUp, GW, GH};
 });
