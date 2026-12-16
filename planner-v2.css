@@ -646,7 +646,8 @@
 /* Screenshot import */
 .pow-planner .p-group-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .pow-planner .p-group-row .p-group-title{margin-inline-end:auto}
-.pow-planner .p-shot-open{white-space:nowrap}
+/* Read screenshots: the planner's own button, a size down so it sits beside headings and totals. */
+.pow-planner button.p-shot-open{white-space:nowrap;font-size:12px;padding:6px 11px;flex:none}
 .pow-planner .p-form-power:has(.p-shot-open){justify-content:flex-start;flex-wrap:wrap}
 .pow-planner .p-form-power:has(.p-shot-open) strong{margin-inline-start:auto}
 .pow-planner .p-shot-steps{margin:8px 0 14px;padding-left:22px;line-height:1.5}
