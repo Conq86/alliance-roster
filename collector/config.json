@@ -29,6 +29,8 @@
     "launch_wait_s": 180,
     "launch_settle_s": 30,
     "ready_timeout_s": 600,
+    "login_wait_s": 120,
+    "restart_if_logged_out": true,
     "close_if_launched": true,
     "observer_uid": null,
     "max_game_attempts_per_day": 3
