@@ -120,6 +120,10 @@ The daily script (`windows/run-daily.ps1`) first pulls `main` when the checkout 
    ```
    Don't point `game.launch` at `Game\Survival.exe`. Started directly, the game quits itself about 10 seconds in, at its update check (`[CDN] init`, then `app quit real begin` in `Player.log`); that is why the 2026-12-14 run failed. The stub runs that check and then starts `Survival.exe`, with no click. A start only counts once `Survival.exe` has stayed up for `game.launch_settle_s` (30) seconds; if it quits sooner the run fails with exit code `2`, records why, and the next hourly try starts it again.
 
+## A game left open that logged out
+
+"Ready" (network module, message names and reply handler loaded) doesn't mean a player is in the game: those load before login. On 2026-12-18 the PC's client, open since Dec 14, was disconnected back to its login screen and never logged in again by itself, and every hourly run failed for two days. So each run now also waits for a logged-in player (`game.login_wait_s`, 120 seconds, for a game it didn't start; `game.ready_timeout_s` for one it did), reading the player ID from the client with no request. If the open game still has no player, a run with `--launch` (the scheduled one) closes it and starts it again through `game.launch` once; a fresh start logs in by itself. It never restarts a game with a player logged in, and never restarts twice in one run. Set `game.restart_if_logged_out` to `false` to stop that. Either way nothing is sent until a player is logged in, and a failure is recorded with the reason (exit code `2`). `check` reports a logged-out client as NOT READY.
+
 ## Which account is read
 
 The collector only reads with the spare observer account. Before sending anything, each run reads the logged-in account from the client (no request). With `game.observer_uid` set, the player ID must match it. Without it, an account that is a member of P0W or P0WX is refused, because the only such account on the PC is a real member's. Either way the run stops with exit code `2`, sends nothing and records why. If the spare account ever joins P0W, `observer_uid` must be set.

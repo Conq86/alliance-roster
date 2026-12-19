@@ -101,3 +101,44 @@ def test_popen_error_is_not_ready(world, monkeypatch):
 ])
 def test_direct_start_detection(launch, direct):
     assert game_mod._starts_game_directly(launch, "Survival.exe") is direct
+
+
+class Link:
+    def __init__(self, uids):
+        self.uids = list(uids)
+
+    def own_account(self):
+        uid = self.uids.pop(0) if len(self.uids) > 1 else self.uids[0]
+        if isinstance(uid, Exception):
+            raise uid
+        return {"uid": uid}
+
+
+def test_wait_until_logged_in_waits_for_the_player(world):
+    assert game_mod.wait_until_logged_in(Link(["", RuntimeError("Player is nil"), "1638345312000864"]), 60) == "1638345312000864"
+
+
+def test_wait_until_logged_in_gives_up_with_the_reason(world):
+    with pytest.raises(game_mod.NotLoggedIn) as err:
+        game_mod.wait_until_logged_in(Link([""]), 30)
+    assert "no player is logged in" in str(err.value)
+    assert isinstance(err.value, game_mod.GameNotReady)
+
+
+def test_close_waits_until_the_process_is_gone(world, monkeypatch):
+    import sys, types
+    killed = []
+    fake_frida = types.SimpleNamespace(get_local_device=lambda: types.SimpleNamespace(kill=killed.append))
+    monkeypatch.setitem(sys.modules, "frida", fake_frida)
+    world["pids"] = lambda t: 20116 if t < 3 else None
+    game_mod.close({"process": "Survival.exe"})
+    assert killed == [20116] and world["clock"].now >= 3
+
+
+def test_close_that_never_finishes_is_not_ready(world, monkeypatch):
+    import sys, types
+    monkeypatch.setitem(sys.modules, "frida", types.SimpleNamespace(
+        get_local_device=lambda: types.SimpleNamespace(kill=lambda pid: None)))
+    world["pids"] = lambda t: 20116
+    with pytest.raises(game_mod.GameNotReady):
+        game_mod.close({"process": "Survival.exe"}, wait_s=10)

@@ -118,9 +118,16 @@ def cmd_check(cfg: dict, args) -> int:
                 account[name] = f"unreadable: {exc}"
         print(json.dumps({"status": status, "account": account, "agent": link.agent_stats(),
                           "defines": link.eval('__pow.defines({"AlRank", "AllianceRankLimit"})')}, indent=1))
-        ready = status.get("network") and status.get("msgDefines") and status.get("handler")
-        print("READY: the collector can run." if ready else "NOT READY: log in and wait for the city view, then retry.")
-        return 0 if ready else 2
+        loaded = status.get("network") and status.get("msgDefines") and status.get("handler")
+        logged_in = bool(game.logged_in_uid(link))
+        if loaded and logged_in:
+            print("READY: the collector can run.")
+        elif loaded:
+            print("NOT READY: the game is loaded but no player is logged in (login screen or disconnected). "
+                  "A scheduled run with --launch restarts it; by hand, close Last Z and open it again.")
+        else:
+            print("NOT READY: log in and wait for the city view, then retry.")
+        return 0 if loaded and logged_in else 2
     finally:
         link.close()
 
@@ -252,8 +259,24 @@ def _collect(cfg: dict, args) -> int:
     link: Optional[GameLink] = None
     try:
         ready_timeout = float(cfg["game"]["ready_timeout_s"])
+        login_wait = float(cfg["game"].get("login_wait_s", 120))
         link = connect(cfg, timeout=ready_timeout if launched else 60)
         wait_until_ready(link, ready_timeout if launched else 60)
+        try:
+            game.wait_until_logged_in(link, ready_timeout if launched else login_wait)
+        except game.NotLoggedIn as exc:
+            # A game left open can be disconnected back to its login screen and never log in again
+            # by itself. Restart it once through game.launch; a fresh start logs in on its own.
+            if launched or not args.launch or not cfg["game"].get("restart_if_logged_out", True):
+                raise
+            log.warning("%s Restarting the game.", exc)
+            link.close()
+            link = None
+            game.close(cfg["game"])
+            launched = game.ensure_running(cfg["game"], allow_launch=True)
+            link = connect(cfg, timeout=ready_timeout)
+            wait_until_ready(link, ready_timeout)
+            game.wait_until_logged_in(link, ready_timeout)
         game.check_account(link, cfg["game"], [a.get("id") for a in cfg["alliances"]])
         # Every alliance's last good list, not just this run's: an alliance found by its tag
         # keeps its ID, and a player who moved between alliances keeps their profile.
@@ -264,7 +287,7 @@ def _collect(cfg: dict, args) -> int:
                        alliance_info=not args.no_alliance_reads, alliance_tech=not args.no_alliance_reads,
                        tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]})
         collection = run_collection(link, cfg, opts)
-    except game.WrongAccount as exc:
+    except (game.WrongAccount, game.GameNotReady) as exc:
         return fail(str(exc), EXIT_NOT_READY)
     except LinkError as exc:
         # Attaching failed (no game, game closing, still loading): nothing reached the server.
