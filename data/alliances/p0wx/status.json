@@ -1,5 +1,5 @@
 {
- "lastAttemptAt": "2026-12-19T01:02:40Z",
+ "lastAttemptAt": "2026-12-19T12:35:31Z",
  "result": "failed",
  "reason": "could not read the logged-in player ID to compare with game.observer_uid; nothing was sent. Run `python -m pow_collector check` to see what the client reports.",
  "lastGoodCollectedAt": "2026-12-17T12:08:55Z",
