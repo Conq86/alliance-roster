@@ -53,7 +53,7 @@ class FakeGame(BaseLink):
         self.replies: List[Reply] = []
         self.defines = {"AlRank": "al.rank", "AllianceRankLimit": "alliance.rank.limit"}
         self.own_alliance = ""  # the observer account's own alliance; "" = in none of ours (the real case)
-        self.own_uid = ""  # the logged-in player ID the client reports; "" = not readable
+        self.own_uid = "1638000000000864"  # the logged-in player ID the client reports; "" = no player logged in
         self.tech_table_rows: List[dict] = []
         self.evals: List[str] = []
 

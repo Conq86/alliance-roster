@@ -15,6 +15,11 @@ class GameNotReady(RuntimeError):
     """The game is not running and could not be started. Nothing was sent to the game server."""
 
 
+class NotLoggedIn(GameNotReady):
+    """The game is running and its network module is loaded, but no player is logged in (the
+    client is at its login screen or was disconnected). Nothing was sent to the game server."""
+
+
 class WrongAccount(RuntimeError):
     """The game is logged in to an account other than the spare observer account. Nothing was sent."""
 
@@ -91,13 +96,47 @@ def ensure_running(game_cfg: dict, allow_launch: bool) -> bool:
     return True
 
 
-def close(game_cfg: dict) -> None:
+def close(game_cfg: dict, wait_s: float = 30.0) -> None:
+    """Close the game and wait until its process is gone, so a start right after is a real start."""
     import frida
 
     pid = find_pid(game_cfg["process"])
-    if pid is not None:
-        log.info("closing the game (pid %s)", pid)
-        frida.get_local_device().kill(pid)
+    if pid is None:
+        return
+    log.info("closing the game (pid %s)", pid)
+    frida.get_local_device().kill(pid)
+    deadline = time.monotonic() + wait_s
+    while find_pid(game_cfg["process"]) is not None:
+        if time.monotonic() >= deadline:
+            raise GameNotReady(f"{game_cfg['process']} (pid {pid}) did not close within {wait_s:.0f}s")
+        time.sleep(1)
+
+
+def logged_in_uid(link) -> str:
+    """The logged-in player's ID, or "" when the client has no player logged in. Sends nothing."""
+    try:
+        return str(link.own_account().get("uid") or "")
+    except Exception as exc:  # an unreadable player object is what a logged-out client looks like
+        log.info("player not readable yet: %s", exc)
+        return ""
+
+
+def wait_until_logged_in(link, timeout: float) -> str:
+    """Wait until a player is logged in and return its ID. The network module, message names and
+    reply handler load before login, so "ready" alone doesn't mean a player is in the game: on
+    2026-12-18 the client was disconnected back to its login screen and stayed there for days
+    while every hourly run found it "ready". Raises NotLoggedIn; nothing is sent either way."""
+    deadline = time.monotonic() + timeout
+    while True:
+        uid = logged_in_uid(link)
+        if uid:
+            return uid
+        if time.monotonic() >= deadline:
+            raise NotLoggedIn(
+                f"Last Z is open but no player is logged in after {timeout:.0f}s (the client is at its "
+                "login screen or was disconnected); nothing was sent."
+            )
+        time.sleep(5)
 
 
 def check_account(link, game_cfg: dict, alliance_ids: Iterable[str]) -> dict:

@@ -204,6 +204,7 @@ def run_cli(tmp_path, monkeypatch, g, argv=("collect",), game_cfg=None):
     g.close = lambda: None
     c = load_config(local=False)
     c["rankings"] = []
+    c["game"]["login_wait_s"] = 0  # a logged-out client fails at once instead of waiting
     c["game"].update(game_cfg or {})
     args = cli.build_parser().parse_args(list(argv))
     return cli.cmd_collect(c, args)

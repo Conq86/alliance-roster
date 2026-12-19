@@ -56,8 +56,90 @@ def test_pinned_observer_uid_must_match(tmp_path, monkeypatch):
 
 def test_pinned_observer_uid_unreadable_fails_closed(tmp_path, monkeypatch):
     g = game()
+    g.own_uid = ""
     assert run_cli(tmp_path, monkeypatch, g, game_cfg={"observer_uid": "222"}) == cli.EXIT_NOT_READY
     assert g.sent == []
+
+
+# -- a game left open and logged out (2026-12-18 to 12-19) ---------------------------------------
+
+def test_open_game_at_login_screen_without_launch_fails_with_the_reason(tmp_path, monkeypatch):
+    # The PC's client was disconnected back to its login screen on Dec 18 and stayed there; its
+    # network module still counted as "ready", and every hourly run failed on the account check.
+    g = game()
+    g.own_uid = ""
+    assert run_cli(tmp_path, monkeypatch, g, game_cfg={"observer_uid": "1638000000000864"}) == cli.EXIT_NOT_READY
+    assert g.sent == []
+    assert "no player is logged in" in status(tmp_path)["reason"]
+
+
+def _restart_world(monkeypatch, first, second, launch_result=True):
+    calls = {"closed": 0, "ensure": [], "connects": 0}
+    links = [first, second]
+
+    def connect(cfg, timeout):
+        calls["connects"] += 1
+        return links[min(calls["connects"], 2) - 1]
+
+    def ensure(gcfg, allow_launch):
+        calls["ensure"].append(allow_launch)
+        return len(calls["ensure"]) > 1 and launch_result
+
+    def close(gcfg, wait_s=30.0):
+        calls["closed"] += 1
+
+    for g in links:
+        g.close = lambda: None
+    return calls, connect, ensure, close
+
+
+def _run_with(tmp_path, monkeypatch, connect, ensure, close, argv, game_cfg):
+    monkeypatch.setattr(config_mod, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(cli, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(cli, "connect", connect)
+    monkeypatch.setattr(cli, "wait_until_ready", lambda link, timeout: {})
+    monkeypatch.setattr(cli, "update_art_links", lambda cfg, snap: [])
+    real_run = cli.run_collection
+    monkeypatch.setattr(cli, "run_collection", lambda link, cfg, opts: real_run(link, cfg, opts, sleep=lambda s: None))
+    monkeypatch.setattr(game_mod, "ensure_running", ensure)
+    monkeypatch.setattr(game_mod, "close", close)
+    c = config_mod.load_config(local=False)
+    c["rankings"] = []
+    c["game"].update({"login_wait_s": 0, "ready_timeout_s": 0}, **game_cfg)
+    return cli.cmd_collect(c, cli.build_parser().parse_args(list(argv)))
+
+
+def test_open_game_at_login_screen_is_restarted_once_and_read(tmp_path, monkeypatch):
+    stuck, fresh = game(), game()
+    stuck.own_uid = ""
+    calls, connect, ensure, close = _restart_world(monkeypatch, stuck, fresh)
+    code = _run_with(tmp_path, monkeypatch, connect, ensure, close, ("collect", "--launch"),
+                     {"observer_uid": "1638000000000864"})
+    assert code == cli.EXIT_OK
+    assert stuck.sent == [] and fresh.sent  # nothing went through the logged-out client
+    # closed the stuck game, started it again, and closed the one it started after the read
+    assert calls["ensure"] == [True, True] and calls["closed"] == 2
+    assert status(tmp_path)["result"] == "ok"
+
+
+def test_restart_can_be_switched_off(tmp_path, monkeypatch):
+    stuck, fresh = game(), game()
+    stuck.own_uid = ""
+    calls, connect, ensure, close = _restart_world(monkeypatch, stuck, fresh)
+    code = _run_with(tmp_path, monkeypatch, connect, ensure, close, ("collect", "--launch"),
+                     {"restart_if_logged_out": False})
+    assert code == cli.EXIT_NOT_READY and calls["closed"] == 0 and calls["ensure"] == [True]
+
+
+def test_a_restarted_game_that_never_logs_in_is_not_restarted_again(tmp_path, monkeypatch):
+    stuck, still_stuck = game(), game()
+    stuck.own_uid = still_stuck.own_uid = ""
+    calls, connect, ensure, close = _restart_world(monkeypatch, stuck, still_stuck)
+    code = _run_with(tmp_path, monkeypatch, connect, ensure, close, ("collect", "--launch"), {})
+    assert code == cli.EXIT_NOT_READY
+    assert calls["ensure"] == [True, True]  # one restart, no loop
+    assert stuck.sent == [] and still_stuck.sent == []
+    assert "no player is logged in" in status(tmp_path)["reason"]
 
 
 def test_observer_outside_our_alliances_is_accepted(tmp_path, monkeypatch):
