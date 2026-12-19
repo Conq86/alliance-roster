@@ -23,6 +23,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "8gCzHO1guGs",
+          "title": "State 726 vs 725 – All That Talk, Just to Lose | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-19",
+          "duration": 252,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "p6KhqZyVOO4",
           "title": "Fel vs Helena  Saved Just in Time (ENG SUB) | Last Z: Survival Shooter",
           "format": "video",
