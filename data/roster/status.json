@@ -1,8 +1,8 @@
 {
- "lastAttemptAt": "2026-12-19T19:35:26Z",
- "result": "failed",
- "reason": "could not read the logged-in player ID to compare with game.observer_uid; nothing was sent. Run `python -m pow_collector check` to see what the client reports.",
- "lastGoodCollectedAt": "2026-12-17T12:08:47Z",
+ "lastAttemptAt": "2026-12-19T20:43:59Z",
+ "result": "ok",
+ "reason": null,
+ "lastGoodCollectedAt": "2026-12-19T20:39:52Z",
  "completeness": "verified",
  "members": 99
 }
