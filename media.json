@@ -23,6 +23,24 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "sml7y6SYFAM",
+          "title": "What If Last Z Was an Anime? 🔥 Livia vs. Domeki | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-20",
+          "duration": 145,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
+          "youtubeId": "GsMWnTDUiss",
+          "title": "The Last Christmas Gift 🎄 | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-20",
+          "duration": 39,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "8gCzHO1guGs",
           "title": "State 726 vs 725 – All That Talk, Just to Lose | Last Z: Survival Shooter",
           "format": "video",
