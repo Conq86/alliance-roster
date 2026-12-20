@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "server": 713,
- "collectedAt": "2026-12-19T20:43:58Z",
+ "collectedAt": "2026-12-20T12:43:45Z",
  "source": {
   "request": "world.get.alliance.city.info",
   "args": [
@@ -16,6 +16,171 @@
    "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
    "state": 1,
    "allianceName": "ZeroPhux",
+   "server": 713
+  },
+  {
+   "cityId": 5,
+   "tag": "PLHU",
+   "allianceId": "fef95967709348219cad18bd84d7c9e5",
+   "name": "Grunwald",
+   "state": 1,
+   "allianceName": "Poland Husaria",
+   "server": 713
+  },
+  {
+   "cityId": 9,
+   "tag": "ZRPX",
+   "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
+   "state": 1,
+   "allianceName": "ZeroPhux",
+   "server": 713
+  },
+  {
+   "cityId": 10,
+   "tag": "GAR",
+   "allianceId": "e8f30038f5a0489b9ec9bb05cad4f806",
+   "state": 1,
+   "allianceName": "The Gardennn",
+   "server": 713
+  },
+  {
+   "cityId": 11,
+   "tag": "P0W",
+   "allianceId": "6e999ab705b6409b81d480b0b27c7718",
+   "state": 1,
+   "allianceName": "iCe",
+   "server": 713
+  },
+  {
+   "cityId": 12,
+   "tag": "V0LF",
+   "allianceId": "f603cd90b02a4e779da246fe0b30708c",
+   "state": 1,
+   "allianceName": "°°Wolf°°",
+   "server": 713
+  },
+  {
+   "cityId": 13,
+   "tag": "TGS1",
+   "allianceId": "2fa5027d575a48e19a6d636fa333d6c2",
+   "name": "Dino Land",
+   "state": 1,
+   "allianceName": "TUGA SURVIVORS",
+   "server": 713
+  },
+  {
+   "cityId": 17,
+   "tag": "0RIN",
+   "allianceId": "339585f04ead4b4fa61af7ce21fc9a48",
+   "state": 1,
+   "allianceName": "0RION",
+   "server": 713
+  },
+  {
+   "cityId": 19,
+   "tag": "DFMB",
+   "allianceId": "58af209fb6c6494095bc1f98182a26e3",
+   "state": 1,
+   "allianceName": "DontFarmMeBro",
+   "server": 713
+  },
+  {
+   "cityId": 21,
+   "tag": "WaR5",
+   "allianceId": "1b46dee5a7a749ebb77abee1188fbe2d",
+   "state": 1,
+   "allianceName": "YOUNGS",
+   "server": 713
+  },
+  {
+   "cityId": 26,
+   "tag": "TAC0",
+   "allianceId": "46316a1fc7b64268825b02f9e4b68aec",
+   "state": 1,
+   "allianceName": "THE ACADEMY",
+   "server": 713
+  },
+  {
+   "cityId": 27,
+   "tag": "PNEM",
+   "allianceId": "a07901c969b141ad841d9f05bb17b3a1",
+   "state": 1,
+   "allianceName": "Pirate Nemesis",
+   "server": 713
+  },
+  {
+   "cityId": 29,
+   "tag": "GAR2",
+   "allianceId": "c88efafcc78b4ff7bac7727a189c5ebb",
+   "name": "Alejndria",
+   "state": 1,
+   "allianceName": "The Garden 2",
+   "server": 713
+  },
+  {
+   "cityId": 31,
+   "tag": "LoJ",
+   "allianceId": "124ccb656bef4c7ca505d4613a6387ba",
+   "state": 1,
+   "allianceName": "ReBornLoJ",
+   "server": 713
+  },
+  {
+   "cityId": 33,
+   "tag": "UBRK",
+   "allianceId": "d807994e286944cc8d5f3867bc5325ce",
+   "name": "Egypt",
+   "state": 1,
+   "allianceName": "UNBROKEN TEAM",
+   "server": 713
+  },
+  {
+   "cityId": 43,
+   "tag": "LyNx",
+   "allianceId": "820f89992a6c4728855b95b52c70db5c",
+   "name": "NEW MOON ",
+   "state": 1,
+   "allianceName": "LyNx Imperium",
+   "server": 713
+  },
+  {
+   "cityId": 45,
+   "tag": "MSYN",
+   "allianceId": "831072ec9c1143769731fbf36e60824e",
+   "state": 1,
+   "allianceName": "MisfitSyndicate",
+   "server": 713
+  },
+  {
+   "cityId": 47,
+   "tag": "ObH",
+   "allianceId": "da479517b37a4daa9bc10b04a2c38845",
+   "state": 1,
+   "allianceName": "OutbreakHunters",
+   "server": 713
+  },
+  {
+   "cityId": 95,
+   "tag": "P0WX",
+   "allianceId": "fa79d643de2d4b62a8ebdd0898c16aba",
+   "state": 1,
+   "allianceName": "CLutcHMasTerZ",
+   "server": 713
+  },
+  {
+   "cityId": 98,
+   "tag": "IRCW",
+   "allianceId": "006a74e3948e44888519cfb8948bd987",
+   "state": 1,
+   "allianceName": "Iron Claw",
+   "server": 713
+  },
+  {
+   "cityId": 100,
+   "tag": "ObH2",
+   "allianceId": "7c75363d050441549b693721ac85b2d6",
+   "state": 1,
+   "allianceName": "OBH x BGT1",
    "server": 713
   },
   {

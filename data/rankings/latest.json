@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "collectedAt": "2026-12-19T20:43:59Z",
+ "collectedAt": "2026-12-20T12:43:47Z",
  "boards": {
   "server713-power": {
    "cmd": "server.rank",
-   "receivedAt": "2026-12-19T20:43:05Z",
+   "receivedAt": "2026-12-20T12:42:55Z",
    "data": {
     "server": 713,
     "coverage": "top-150",
@@ -13,7 +13,7 @@
       "uid": "1601671101000713",
       "name": "Arkyngl",
       "rank": 1,
-      "power": 620886698,
+      "power": 620912735,
       "abbr": "P0W",
       "serverId": 713
      },
@@ -21,71 +21,71 @@
       "uid": "2030893170000713",
       "name": "Staton",
       "rank": 2,
-      "power": 488123903,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1703227458000713",
-      "name": "xD3V3LOP3Rx",
-      "rank": 3,
-      "power": 487086251,
+      "power": 483540682,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1400867696000713",
       "name": "No-Bubbar",
-      "rank": 4,
-      "power": 451210806,
+      "rank": 3,
+      "power": 449699566,
       "abbr": "ZRPX",
       "serverId": 713
      },
      {
       "uid": "1541523012000713",
       "name": "x  Q  x",
-      "rank": 5,
-      "power": 438819564,
+      "rank": 4,
+      "power": 444408364,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1710576364000713",
       "name": "Trip2ER",
-      "rank": 6,
-      "power": 413144853,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "2057246819000713",
-      "name": "HeBeezy",
-      "rank": 7,
-      "power": 365170566,
+      "rank": 5,
+      "power": 409973444,
       "abbr": "ZRPX",
       "serverId": 713
      },
      {
       "uid": "1604592962000713",
       "name": "guardianx91",
-      "rank": 8,
-      "power": 360324795,
+      "rank": 6,
+      "power": 354755826,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1270055129000713",
       "name": "PixelWarlord",
-      "rank": 9,
-      "power": 352505821,
+      "rank": 7,
+      "power": 351713612,
       "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1703227458000713",
+      "name": "xD3V3LOP3Rx",
+      "rank": 8,
+      "power": 348252401,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "2057246819000713",
+      "name": "HeBeezy",
+      "rank": 9,
+      "power": 347989198,
+      "abbr": "ZRPX",
       "serverId": 713
      },
      {
       "uid": "1172409312000713",
       "name": "DaWG",
       "rank": 10,
-      "power": 347430707,
+      "power": 340302296,
       "abbr": "P0W",
       "serverId": 713
      },
@@ -93,7 +93,7 @@
       "uid": "1550731409000718",
       "name": "Hende36",
       "rank": 11,
-      "power": 345407825,
+      "power": 338289921,
       "abbr": "P0WX",
       "serverId": 713
      },
@@ -101,63 +101,63 @@
       "uid": "1167476734000713",
       "name": "RuthlessX",
       "rank": 12,
-      "power": 340419946,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1748614667000716",
-      "name": "MrStealYaGrl",
-      "rank": 13,
-      "power": 326710500,
+      "power": 324238214,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1772809811000713",
       "name": "•COCO•",
-      "rank": 14,
-      "power": 313087201,
+      "rank": 13,
+      "power": 313581357,
       "abbr": "TAC0",
       "serverId": 713
      },
      {
-      "uid": "1641192314000713",
-      "name": "ŁIØN",
-      "rank": 15,
-      "power": 310798605,
+      "uid": "1748614667000716",
+      "name": "MrStealYaGrl",
+      "rank": 14,
+      "power": 300651795,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1553144871000713",
       "name": "Kedwaven",
-      "rank": 16,
-      "power": 309899370,
+      "rank": 15,
+      "power": 299339705,
       "abbr": "ZRPX",
       "serverId": 713
      },
      {
-      "uid": "2019754798000713",
-      "name": "Jsurvivor1975",
-      "rank": 17,
-      "power": 298994391,
-      "abbr": "TAC0",
+      "uid": "1832744126000713",
+      "name": "galekb",
+      "rank": 16,
+      "power": 289135625,
+      "abbr": "ZRPX",
       "serverId": 713
      },
      {
-      "uid": "1883099784000713",
-      "name": "Kumud",
-      "rank": 18,
-      "power": 285766191,
-      "abbr": "P0W",
+      "uid": "1068955351000718",
+      "name": "JohnDoeBoe",
+      "rank": 17,
+      "power": 287337876,
+      "abbr": "P0WX",
       "serverId": 713
      },
      {
       "uid": "1409607120000713",
       "name": "PRIDE9",
+      "rank": 18,
+      "power": 285750700,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1641192314000713",
+      "name": "ŁIØN",
       "rank": 19,
-      "power": 285638790,
+      "power": 285439383,
       "abbr": "P0W",
       "serverId": 713
      },
@@ -165,686 +165,622 @@
       "uid": "1132105745000713",
       "name": "KelGris",
       "rank": 20,
-      "power": 282997821,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "2058812775000713",
-      "name": "-Ninefingers-",
-      "rank": 21,
-      "power": 281567912,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1311751339000713",
-      "name": "『SYD』",
-      "rank": 22,
-      "power": 281363971,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1068955351000718",
-      "name": "JohnDoeBoe",
-      "rank": 23,
-      "power": 279681652,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1119387746000713",
-      "name": "HD4U",
-      "rank": 24,
-      "power": 279603671,
+      "power": 283028554,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "2059058408000713",
       "name": "Db66",
-      "rank": 25,
-      "power": 278907025,
+      "rank": 21,
+      "power": 278736614,
       "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "2019754798000713",
+      "name": "Jsurvivor1975",
+      "rank": 22,
+      "power": 277671477,
+      "abbr": "TAC0",
       "serverId": 713
      },
      {
       "uid": "1871970987000713",
       "name": "Conq86",
-      "rank": 26,
-      "power": 274738405,
+      "rank": 23,
+      "power": 274515240,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1297131399000713",
       "name": "LastEinherjar",
-      "rank": 27,
-      "power": 273362600,
+      "rank": 24,
+      "power": 271654508,
       "abbr": "TAC0",
       "serverId": 713
      },
      {
-      "uid": "1474296931000713",
-      "name": "Ace ¥",
-      "rank": 28,
-      "power": 270953136,
+      "uid": "1119387746000713",
+      "name": "HD4U",
+      "rank": 25,
+      "power": 271650679,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1087387956000713",
       "name": "M-K85",
-      "rank": 29,
-      "power": 267935055,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1103580256000713",
-      "name": "AllFatherFalcon",
-      "rank": 30,
-      "power": 267169617,
+      "rank": 26,
+      "power": 270639200,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1448693698000718",
       "name": "LaTitania",
-      "rank": 31,
-      "power": 266288237,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1204060114000718",
-      "name": "TheBlackForest",
-      "rank": 32,
-      "power": 264774234,
+      "rank": 27,
+      "power": 268372840,
       "abbr": "P0WX",
       "serverId": 713
      },
      {
       "uid": "1494743192000713",
       "name": "бляха",
-      "rank": 33,
-      "power": 264447136,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1840706824000711",
-      "name": "eL KuSh",
-      "rank": 34,
-      "power": 263404037,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1607778981000713",
-      "name": "KTBEEzer",
-      "rank": 35,
-      "power": 260652641,
-      "abbr": "PNEM",
-      "serverId": 713
-     },
-     {
-      "uid": "1832744126000713",
-      "name": "galekb",
-      "rank": 36,
-      "power": 259488938,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1236107649000713",
-      "name": "TRX-KSA",
-      "rank": 37,
-      "power": 259045934,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1534123880000713",
-      "name": "Mandel 웃",
-      "rank": 38,
-      "power": 258939945,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1477812914000713",
-      "name": "AJS30",
-      "rank": 39,
-      "power": 257057665,
+      "rank": 28,
+      "power": 266367565,
       "abbr": "ZRPX",
       "serverId": 713
      },
      {
       "uid": "1755757646000713",
       "name": "Lospollos",
-      "rank": 40,
-      "power": 256979007,
+      "rank": 29,
+      "power": 264334541,
       "abbr": "ObH",
       "serverId": 713
      },
      {
-      "uid": "1523270269000713",
-      "name": "SofaKingFast",
-      "rank": 41,
-      "power": 254529875,
+      "uid": "1534123880000713",
+      "name": "Mandel 웃",
+      "rank": 30,
+      "power": 261564043,
       "abbr": "P0W",
       "serverId": 713
      },
      {
-      "uid": "1200646249000713",
-      "name": "OGLegaCyMo",
-      "rank": 42,
-      "power": 253595379,
-      "abbr": "ZRPX",
+      "uid": "1840706824000711",
+      "name": "eL KuSh",
+      "rank": 31,
+      "power": 260708593,
+      "abbr": "P0WX",
       "serverId": 713
      },
      {
-      "uid": "1279805622000718",
-      "name": "Coleman221983",
-      "rank": 43,
-      "power": 253484622,
+      "uid": "1311751339000713",
+      "name": "『SYD』",
+      "rank": 32,
+      "power": 260169323,
       "abbr": "P0WX",
       "serverId": 713
      },
      {
       "uid": "1382139464000713",
       "name": "ROoKs",
-      "rank": 44,
-      "power": 253359283,
+      "rank": 33,
+      "power": 256821701,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "2058812775000713",
+      "name": "-Ninefingers-",
+      "rank": 34,
+      "power": 254975375,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1351735643000713",
       "name": "Gepetto",
-      "rank": 45,
-      "power": 253001651,
+      "rank": 35,
+      "power": 254965995,
       "abbr": "ZRPX",
       "serverId": 713
      },
      {
-      "uid": "1645543006000718",
-      "name": "Afrõ",
-      "rank": 46,
-      "power": 250249183,
+      "uid": "1200646249000713",
+      "name": "OGLegaCyMo",
+      "rank": 36,
+      "power": 254529453,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1477812914000713",
+      "name": "AJS30",
+      "rank": 37,
+      "power": 254404960,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1279805622000718",
+      "name": "Coleman221983",
+      "rank": 38,
+      "power": 253813408,
       "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "1236107649000713",
+      "name": "TRX-KSA",
+      "rank": 39,
+      "power": 253745821,
+      "abbr": "ZRPX",
       "serverId": 713
      },
      {
       "uid": "1674051478000713",
       "name": "Just Ghost",
-      "rank": 47,
-      "power": 248512314,
+      "rank": 40,
+      "power": 252496694,
       "abbr": "ZRPX",
       "serverId": 713
      },
      {
       "uid": "1000483316000716",
       "name": "TyIer",
-      "rank": 48,
-      "power": 248357115,
+      "rank": 41,
+      "power": 249996657,
+      "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "1645543006000718",
+      "name": "Afrõ",
+      "rank": 42,
+      "power": 249738902,
+      "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "1901249387000713",
+      "name": "StetsonSuave",
+      "rank": 43,
+      "power": 248225243,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1631214233000718",
+      "name": "『Angie』〆",
+      "rank": 44,
+      "power": 247979792,
       "abbr": "P0WX",
       "serverId": 713
      },
      {
       "uid": "1147543497000713",
       "name": "Creeping-Death",
-      "rank": 49,
-      "power": 248257660,
+      "rank": 45,
+      "power": 247040266,
       "abbr": "P0W",
       "serverId": 713
      },
      {
-      "uid": "1224002376000713",
-      "name": "MED    ㅤ",
-      "rank": 50,
-      "power": 248149647,
+      "uid": "1103580256000713",
+      "name": "AllFatherFalcon",
+      "rank": 46,
+      "power": 245015076,
       "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1901249387000713",
-      "name": "StetsonSuave",
-      "rank": 51,
-      "power": 247565744,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1265729085000713",
-      "name": "dupidupiduuuu",
-      "rank": 52,
-      "power": 245340131,
-      "abbr": "TAC0",
       "serverId": 713
      },
      {
       "uid": "1570044561000718",
       "name": "Roadblock10",
-      "rank": 53,
+      "rank": 47,
       "power": 244806927,
       "abbr": "P0WX",
       "serverId": 713
      },
      {
-      "uid": "1977425477000713",
-      "name": "KSteee2",
-      "rank": 54,
-      "power": 243746864,
-      "abbr": "TAC0",
-      "serverId": 713
-     },
-     {
-      "uid": "1779861844000713",
-      "name": "B0WSER",
-      "rank": 55,
-      "power": 243743186,
+      "uid": "1607778981000713",
+      "name": "KTBEEzer",
+      "rank": 48,
+      "power": 244665195,
       "abbr": "PNEM",
       "serverId": 713
      },
      {
-      "uid": "1165412357000713",
-      "name": "RD5002",
-      "rank": 56,
-      "power": 243718079,
+      "uid": "1474296931000713",
+      "name": "Ace ¥",
+      "rank": 49,
+      "power": 243998224,
       "abbr": "P0W",
       "serverId": 713
      },
      {
-      "uid": "1914817945000713",
-      "name": "Ðinero",
-      "rank": 57,
-      "power": 243204455,
+      "uid": "1575996811000713",
+      "name": "Jorndn",
+      "rank": 50,
+      "power": 243951921,
       "abbr": "ZRPX",
       "serverId": 713
      },
      {
-      "uid": "1924880446000713",
-      "name": "R4CH33NG3L",
-      "rank": 58,
-      "power": 243065695,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1088076454000713",
-      "name": "Kunfayakun",
-      "rank": 59,
-      "power": 242373393,
+      "uid": "1523270269000713",
+      "name": "SofaKingFast",
+      "rank": 51,
+      "power": 243790569,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1287254043000714",
       "name": "MESSII",
-      "rank": 60,
-      "power": 242073660,
+      "rank": 52,
+      "power": 243733008,
       "abbr": "ZRPX",
       "serverId": 713
      },
      {
-      "uid": "2059317760000713",
-      "name": "Hotchoclat",
-      "rank": 61,
-      "power": 241941293,
+      "uid": "1977425477000713",
+      "name": "KSteee2",
+      "rank": 53,
+      "power": 243388571,
+      "abbr": "TAC0",
+      "serverId": 713
+     },
+     {
+      "uid": "1924880446000713",
+      "name": "R4CH33NG3L",
+      "rank": 54,
+      "power": 243379389,
       "abbr": "P0W",
       "serverId": 713
      },
      {
-      "uid": "1306655933000713",
-      "name": "Farut",
-      "rank": 62,
-      "power": 241299762,
+      "uid": "1883099784000713",
+      "name": "Kumud",
+      "rank": 55,
+      "power": 242963261,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1779861844000713",
+      "name": "B0WSER",
+      "rank": 56,
+      "power": 242593165,
+      "abbr": "PNEM",
+      "serverId": 713
+     },
+     {
+      "uid": "1165412357000713",
+      "name": "RD5002",
+      "rank": 57,
+      "power": 241993049,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1188285064000713",
       "name": "MØRAX",
-      "rank": 63,
-      "power": 241191065,
+      "rank": 58,
+      "power": 241814776,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1306655933000713",
+      "name": "Farut",
+      "rank": 59,
+      "power": 240956541,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1178521379000705",
       "name": "EL PEKAS",
-      "rank": 64,
-      "power": 237704131,
+      "rank": 60,
+      "power": 240256693,
       "abbr": "ZRPX",
       "serverId": 713
      },
      {
-      "uid": "1536043356000713",
-      "name": "ИоТメDзаd",
-      "rank": 65,
-      "power": 236463447,
-      "abbr": "MSYN",
-      "serverId": 713
-     },
-     {
-      "uid": "1575996811000713",
-      "name": "Jorndn",
-      "rank": 66,
-      "power": 236283444,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1763672294000716",
-      "name": "XDeathPunisherX",
-      "rank": 67,
-      "power": 236106875,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1204153852000713",
-      "name": "jeje624",
-      "rank": 68,
-      "power": 235901294,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1416568609000718",
-      "name": "Artemis IV",
-      "rank": 69,
-      "power": 235242407,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1514187304000713",
-      "name": "Burak1071",
-      "rank": 70,
-      "power": 235082197,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1838277973000718",
-      "name": "Mac8800",
-      "rank": 71,
-      "power": 234997401,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1262105356000713",
-      "name": "makola",
-      "rank": 72,
-      "power": 234856126,
-      "abbr": "0RIN",
-      "serverId": 713
-     },
-     {
-      "uid": "1509555202000713",
-      "name": "Dewor",
-      "rank": 73,
-      "power": 234716855,
-      "abbr": "ObH",
-      "serverId": 713
-     },
-     {
-      "uid": "1421840653000714",
-      "name": "Dany Manga",
-      "rank": 74,
-      "power": 234311761,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1057715148000713",
-      "name": "DANI MIRZA",
-      "rank": 75,
-      "power": 233627462,
+      "uid": "1088076454000713",
+      "name": "Kunfayakun",
+      "rank": 61,
+      "power": 240075815,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1997554356000713",
       "name": "Dontbotherme",
-      "rank": 76,
-      "power": 233149809,
+      "rank": 62,
+      "power": 239001435,
       "abbr": "P0W",
       "serverId": 713
      },
      {
-      "uid": "1087526795000713",
-      "name": "Medium Pace",
-      "rank": 77,
-      "power": 232508974,
+      "uid": "1416568609000718",
+      "name": "Artemis IV",
+      "rank": 63,
+      "power": 236369790,
       "abbr": "P0WX",
       "serverId": 713
      },
      {
-      "uid": "1126185153000713",
-      "name": "KICKERS7",
-      "rank": 78,
-      "power": 231868632,
+      "uid": "1763672294000716",
+      "name": "XDeathPunisherX",
+      "rank": 64,
+      "power": 236238481,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1434192026000713",
+      "name": "Nez1234",
+      "rank": 65,
+      "power": 236174658,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1204153852000713",
+      "name": "jeje624",
+      "rank": 66,
+      "power": 235901294,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1262105356000713",
+      "name": "makola",
+      "rank": 67,
+      "power": 235187178,
+      "abbr": "0RIN",
+      "serverId": 713
+     },
+     {
+      "uid": "2059317760000713",
+      "name": "Hotchoclat",
+      "rank": 68,
+      "power": 235159845,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1421840653000714",
+      "name": "Dany Manga",
+      "rank": 69,
+      "power": 234943744,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1057715148000713",
+      "name": "DANI MIRZA",
+      "rank": 70,
+      "power": 234757240,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1838277973000718",
+      "name": "Mac8800",
+      "rank": 71,
+      "power": 234614785,
+      "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "1556899860000718",
+      "name": "Redrum38 愛",
+      "rank": 72,
+      "power": 234308478,
+      "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "1514187304000713",
+      "name": "Burak1071",
+      "rank": 73,
+      "power": 234007997,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1631704833000713",
+      "name": "ʚ nily ɞ",
+      "rank": 74,
+      "power": 233520801,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1800834086000713",
+      "name": "JOe Cr7",
+      "rank": 75,
+      "power": 233199093,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1028574237000705",
+      "name": "JohnSteel",
+      "rank": 76,
+      "power": 232549040,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "2005627937000713",
       "name": "KainMely",
-      "rank": 79,
-      "power": 231670373,
+      "rank": 77,
+      "power": 232461531,
       "abbr": "P0W",
       "serverId": 713
      },
      {
-      "uid": "1822542812000713",
-      "name": "Radi DE",
+      "uid": "1126185153000713",
+      "name": "KICKERS7",
+      "rank": 78,
+      "power": 232400273,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1204060114000718",
+      "name": "TheBlackForest",
+      "rank": 79,
+      "power": 231227192,
+      "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "1307972991000713",
+      "name": "•VaLLewyN•",
       "rank": 80,
-      "power": 231398413,
-      "abbr": "ZRPX",
+      "power": 231147097,
+      "abbr": "P0WX",
       "serverId": 713
      },
      {
       "uid": "1900144753000713",
       "name": "Ninna",
       "rank": 81,
-      "power": 231396718,
+      "power": 229465513,
       "abbr": "ObH",
       "serverId": 713
      },
      {
-      "uid": "1645122904000705",
-      "name": "Koan Unit-01",
+      "uid": "1087526795000713",
+      "name": "Medium Pace",
       "rank": 82,
-      "power": 231209547,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1165175815000713",
-      "name": "JUDYZ",
-      "rank": 83,
-      "power": 230256064,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1556899860000718",
-      "name": "Redrum38 愛",
-      "rank": 84,
-      "power": 230253960,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1631704833000713",
-      "name": "ʚ nily ɞ",
-      "rank": 85,
-      "power": 229678420,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1576864281000718",
-      "name": "ChuckOfWar",
-      "rank": 86,
-      "power": 229567816,
+      "power": 229413869,
       "abbr": "P0WX",
       "serverId": 713
      },
      {
       "uid": "1318714865000713",
       "name": "Momma Z 2026",
-      "rank": 87,
-      "power": 229194875,
+      "rank": 83,
+      "power": 229249536,
       "abbr": "PNEM",
-      "serverId": 713
-     },
-     {
-      "uid": "1800834086000713",
-      "name": "JOe Cr7",
-      "rank": 88,
-      "power": 228391390,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1366201812000713",
-      "name": "War Angel",
-      "rank": 89,
-      "power": 228280498,
-      "abbr": "MSYN",
       "serverId": 713
      },
      {
       "uid": "1932495922000713",
       "name": "Buckythe weasel",
-      "rank": 90,
-      "power": 228220585,
+      "rank": 84,
+      "power": 228149905,
       "abbr": "TAC0",
-      "serverId": 713
-     },
-     {
-      "uid": "1954132817000713",
-      "name": "SpeedB",
-      "rank": 91,
-      "power": 228154542,
-      "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1779286803000713",
       "name": "Rāvyn",
-      "rank": 92,
+      "rank": 85,
       "power": 228062276,
       "abbr": "P0WX",
       "serverId": 713
      },
      {
-      "uid": "1724450044000713",
-      "name": "NishXReign",
-      "rank": 93,
-      "power": 227473483,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1027487504000713",
-      "name": "MTK1928",
-      "rank": 94,
-      "power": 227145752,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1503067334000713",
-      "name": "StarryKauri",
-      "rank": 95,
-      "power": 226518478,
-      "abbr": "TAC0",
-      "serverId": 713
-     },
-     {
       "uid": "2023696765000713",
       "name": "Sofia-saurus",
-      "rank": 96,
-      "power": 225979019,
+      "rank": 86,
+      "power": 227886780,
       "abbr": "P0WX",
       "serverId": 713
      },
      {
-      "uid": "1141304414000713",
-      "name": "WoT",
-      "rank": 97,
-      "power": 225910647,
-      "abbr": "P0W",
+      "uid": "1576864281000718",
+      "name": "ChuckOfWar",
+      "rank": 87,
+      "power": 227516031,
+      "abbr": "P0WX",
       "serverId": 713
      },
      {
-      "uid": "1434192026000713",
-      "name": "Nez1234",
-      "rank": 98,
-      "power": 225823573,
-      "abbr": "P0W",
+      "uid": "1366201812000713",
+      "name": "War Angel",
+      "rank": 88,
+      "power": 227457444,
+      "abbr": "MSYN",
       "serverId": 713
      },
      {
-      "uid": "1851732090000713",
-      "name": "DarkVIKP",
-      "rank": 99,
-      "power": 225722714,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1155993824000713",
-      "name": "NIN89",
-      "rank": 100,
-      "power": 225672440,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1397058078000713",
-      "name": "Jessylvs",
-      "rank": 101,
-      "power": 225613699,
+      "uid": "1954132817000713",
+      "name": "SpeedB",
+      "rank": 89,
+      "power": 227455802,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1746576145000713",
       "name": "ZeYnA",
-      "rank": 102,
-      "power": 225256928,
+      "rank": 90,
+      "power": 227329697,
       "abbr": "PNEM",
       "serverId": 713
      },
      {
-      "uid": "1245178697000713",
-      "name": "Selby2026",
-      "rank": 103,
-      "power": 225126554,
-      "abbr": "PNEM",
+      "uid": "1914817945000713",
+      "name": "Ðinero",
+      "rank": 91,
+      "power": 226961046,
+      "abbr": "ZRPX",
       "serverId": 713
      },
      {
-      "uid": "1041891992000713",
-      "name": "ceinna",
-      "rank": 104,
-      "power": 224852445,
+      "uid": "1503067334000713",
+      "name": "StarryKauri",
+      "rank": 92,
+      "power": 226501447,
+      "abbr": "TAC0",
+      "serverId": 713
+     },
+     {
+      "uid": "1165175815000713",
+      "name": "JUDYZ",
+      "rank": 93,
+      "power": 226499545,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1310520892000716",
+      "name": "Dr RequiemX",
+      "rank": 94,
+      "power": 226293129,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1155993824000713",
+      "name": "NIN89",
+      "rank": 95,
+      "power": 225632234,
       "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1311504724000713",
+      "name": "Haithaḿ",
+      "rank": 96,
+      "power": 225175290,
+      "abbr": "TAC0",
       "serverId": 713
      },
      {
       "uid": "1664304683000713",
       "name": "Mr EL Chapo",
-      "rank": 105,
+      "rank": 97,
       "power": 224725134,
       "abbr": "P0W",
       "serverId": 713
@@ -852,361 +788,425 @@
      {
       "uid": "1057740319000713",
       "name": "HellKat5",
-      "rank": 106,
+      "rank": 98,
       "power": 224692667,
       "abbr": "IRCW",
       "serverId": 713
      },
      {
-      "uid": "1361636480000713",
-      "name": "MiMi-ReapeR",
-      "rank": 107,
-      "power": 224609678,
-      "abbr": "ObH",
-      "serverId": 713
-     },
-     {
-      "uid": "1501876154000713",
-      "name": "KILIÇ 10",
-      "rank": 108,
-      "power": 224291683,
-      "abbr": "TAC0",
-      "serverId": 713
-     },
-     {
-      "uid": "1939776475000713",
-      "name": "FearTheNorm69",
-      "rank": 109,
-      "power": 224278185,
-      "abbr": "TAC0",
-      "serverId": 713
-     },
-     {
-      "uid": "1095831031000713",
-      "name": "Wassssabii",
-      "rank": 110,
-      "power": 224263995,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1805666020000713",
-      "name": "DiPassion",
-      "rank": 111,
-      "power": 223071580,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1226277399000713",
-      "name": "Mino345",
-      "rank": 112,
-      "power": 222903145,
-      "abbr": "ObH",
-      "serverId": 713
-     },
-     {
-      "uid": "1514112062000713",
-      "name": "Cabrerete",
-      "rank": 113,
-      "power": 222620400,
+      "uid": "1245178697000713",
+      "name": "Selby2026",
+      "rank": 99,
+      "power": 224648929,
       "abbr": "PNEM",
       "serverId": 713
      },
      {
-      "uid": "1319014653000713",
-      "name": "N8Gris",
-      "rank": 114,
-      "power": 222490272,
+      "uid": "1724450044000713",
+      "name": "NishXReign",
+      "rank": 100,
+      "power": 224347096,
       "abbr": "P0W",
       "serverId": 713
      },
      {
-      "uid": "1114187450000713",
-      "name": "Venwinkle",
-      "rank": 115,
-      "power": 222273042,
-      "abbr": "MSYN",
-      "serverId": 713
-     },
-     {
-      "uid": "1865405117000713",
-      "name": "4ever LFG",
-      "rank": 116,
-      "power": 222175169,
-      "abbr": "MSYN",
-      "serverId": 713
-     },
-     {
-      "uid": "1307972991000713",
-      "name": "•VaLLewyN•",
-      "rank": 117,
-      "power": 222062707,
+      "uid": "1548837461000718",
+      "name": "JMilo",
+      "rank": 101,
+      "power": 223840947,
       "abbr": "P0WX",
       "serverId": 713
      },
      {
       "uid": "1386661369000713",
       "name": "salem232",
-      "rank": 118,
-      "power": 222045404,
+      "rank": 102,
+      "power": 223739658,
       "abbr": "P0W",
       "serverId": 713
      },
      {
-      "uid": "1097389332000713",
-      "name": "Darkest Hour",
-      "rank": 119,
-      "power": 221936450,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1311504724000713",
-      "name": "Haithaḿ",
-      "rank": 120,
-      "power": 221863840,
-      "abbr": "TAC0",
-      "serverId": 713
-     },
-     {
-      "uid": "1839887097000713",
-      "name": "Pr1Mex",
-      "rank": 121,
-      "power": 221694559,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1893741971000718",
-      "name": "daní",
-      "rank": 122,
-      "power": 221689240,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1563121077000713",
-      "name": "DYNO",
-      "rank": 123,
-      "power": 221437176,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1481458058000718",
-      "name": "『MOHAMMED〆",
-      "rank": 124,
-      "power": 221386021,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1548837461000718",
-      "name": "JMilo",
-      "rank": 125,
-      "power": 221183109,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1843029025000713",
-      "name": "leito shell",
-      "rank": 126,
-      "power": 220887928,
-      "abbr": "TAC0",
-      "serverId": 713
-     },
-     {
-      "uid": "2023027745000713",
-      "name": "SophieLestrange",
-      "rank": 127,
-      "power": 220670214,
+      "uid": "1805666020000713",
+      "name": "DiPassion",
+      "rank": 103,
+      "power": 223297005,
       "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1682503107000713",
-      "name": "Limburg",
-      "rank": 128,
-      "power": 220065866,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1044566316000713",
-      "name": "-Darknor-",
-      "rank": 129,
-      "power": 219953355,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1504242842000713",
-      "name": "Zenobiâ",
-      "rank": 130,
-      "power": 219930648,
-      "abbr": "PNEM",
-      "serverId": 713
-     },
-     {
-      "uid": "1315906536000713",
-      "name": "Mada12",
-      "rank": 131,
-      "power": 219900919,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1112574529000713",
-      "name": "Kope God",
-      "rank": 132,
-      "power": 219615502,
-      "abbr": "ZRPX",
-      "serverId": 713
-     },
-     {
-      "uid": "1810617178000713",
-      "name": "gladiator •",
-      "rank": 133,
-      "power": 219531691,
-      "abbr": "IRCW",
       "serverId": 713
      },
      {
       "uid": "1888845426000713",
       "name": "Hobie888",
-      "rank": 134,
-      "power": 219402164,
+      "rank": 104,
+      "power": 223134564,
       "abbr": "P0WX",
       "serverId": 713
      },
      {
-      "uid": "1173176963000713",
-      "name": "Luieee",
-      "rank": 135,
-      "power": 219395856,
+      "uid": "1226277399000713",
+      "name": "Mino345",
+      "rank": 105,
+      "power": 222993079,
+      "abbr": "ObH",
+      "serverId": 713
+     },
+     {
+      "uid": "1265729085000713",
+      "name": "dupidupiduuuu",
+      "rank": 106,
+      "power": 222681291,
+      "abbr": "TAC0",
+      "serverId": 713
+     },
+     {
+      "uid": "1027487504000713",
+      "name": "MTK1928",
+      "rank": 107,
+      "power": 222679406,
       "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1361636480000713",
+      "name": "MiMi-ReapeR",
+      "rank": 108,
+      "power": 222560664,
+      "abbr": "ObH",
+      "serverId": 713
+     },
+     {
+      "uid": "1319014653000713",
+      "name": "N8Gris",
+      "rank": 109,
+      "power": 222512647,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "2040579006000713",
+      "name": "Badrr",
+      "rank": 110,
+      "power": 222143458,
+      "abbr": "TAC0",
+      "serverId": 713
+     },
+     {
+      "uid": "1645122904000705",
+      "name": "Koan Unit-01",
+      "rank": 111,
+      "power": 221819868,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1843029025000713",
+      "name": "leito shell",
+      "rank": 112,
+      "power": 221764210,
+      "abbr": "TAC0",
+      "serverId": 713
+     },
+     {
+      "uid": "1041891992000713",
+      "name": "ceinna",
+      "rank": 113,
+      "power": 221646204,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1114187450000713",
+      "name": "Venwinkle",
+      "rank": 114,
+      "power": 221622496,
+      "abbr": "MSYN",
+      "serverId": 713
+     },
+     {
+      "uid": "1682503107000713",
+      "name": "Limburg",
+      "rank": 115,
+      "power": 221574022,
+      "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "1397058078000713",
+      "name": "Jessylvs",
+      "rank": 116,
+      "power": 221114270,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1481458058000718",
+      "name": "『MOHAMMED〆",
+      "rank": 117,
+      "power": 220733375,
+      "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "2023027745000713",
+      "name": "SophieLestrange",
+      "rank": 118,
+      "power": 220583754,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1003705992000713",
+      "name": "VALKYRION28",
+      "rank": 119,
+      "power": 219901674,
+      "abbr": "WaR5",
+      "serverId": 713
+     },
+     {
+      "uid": "1514112062000713",
+      "name": "Cabrerete",
+      "rank": 120,
+      "power": 219696482,
+      "abbr": "PNEM",
       "serverId": 713
      },
      {
       "uid": "1662157040000713",
       "name": "sniper09",
-      "rank": 136,
-      "power": 219258941,
+      "rank": 121,
+      "power": 219324089,
       "abbr": "TAC0",
       "serverId": 713
      },
      {
-      "uid": "1133174586000713",
-      "name": "Aj5022",
-      "rank": 137,
-      "power": 219041504,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1173124648000705",
-      "name": "『 AZOOZ 』",
-      "rank": 138,
-      "power": 218439631,
-      "abbr": "ObH",
-      "serverId": 713
-     },
-     {
-      "uid": "1631214233000718",
-      "name": "『Angie』〆",
-      "rank": 139,
-      "power": 217840443,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1747235042000713",
-      "name": "Alp0628",
-      "rank": 140,
-      "power": 217812866,
-      "abbr": "P0WX",
-      "serverId": 713
-     },
-     {
-      "uid": "1115603392000713",
-      "name": "BlackBeard 413",
-      "rank": 141,
-      "power": 217756243,
-      "abbr": "PNEM",
-      "serverId": 713
-     },
-     {
-      "uid": "1310520892000716",
-      "name": "Dr RequiemX",
-      "rank": 142,
-      "power": 217390483,
+      "uid": "1822542812000713",
+      "name": "Radi DE",
+      "rank": 122,
+      "power": 219257294,
       "abbr": "ZRPX",
       "serverId": 713
      },
      {
       "uid": "1897871860000713",
       "name": "BiggJohn",
-      "rank": 143,
-      "power": 217333898,
-      "abbr": "P0W",
-      "serverId": 713
-     },
-     {
-      "uid": "1169195803000713",
-      "name": "Soyi",
-      "rank": 144,
-      "power": 217319024,
+      "rank": 123,
+      "power": 219238242,
       "abbr": "P0W",
       "serverId": 713
      },
      {
       "uid": "1531391538000713",
       "name": "Fawaz O",
-      "rank": 145,
-      "power": 217186978,
+      "rank": 124,
+      "power": 219146369,
       "abbr": "P0W",
       "serverId": 713
      },
      {
-      "uid": "1375310129000713",
-      "name": "Adrres",
-      "rank": 146,
-      "power": 217101787,
-      "abbr": "TGS1",
+      "uid": "1224002376000713",
+      "name": "MED    ㅤ",
+      "rank": 125,
+      "power": 218710210,
+      "abbr": "P0W",
       "serverId": 713
      },
      {
-      "uid": "1351328112000713",
-      "name": "KrampuZ",
-      "rank": 147,
-      "power": 217090677,
+      "uid": "1582252038000713",
+      "name": "BlackGrinch",
+      "rank": 126,
+      "power": 218668397,
+      "abbr": "TAC0",
+      "serverId": 713
+     },
+     {
+      "uid": "1747235042000713",
+      "name": "Alp0628",
+      "rank": 127,
+      "power": 218434018,
+      "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "1169195803000713",
+      "name": "Soyi",
+      "rank": 128,
+      "power": 218429221,
       "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1141304414000713",
+      "name": "WoT",
+      "rank": 129,
+      "power": 218173459,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1839887097000713",
+      "name": "Pr1Mex",
+      "rank": 130,
+      "power": 218100465,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1233519884000713",
+      "name": "Elghaly21",
+      "rank": 131,
+      "power": 218024755,
+      "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "1536043356000713",
+      "name": "ИоТメDзаd",
+      "rank": 132,
+      "power": 217574789,
+      "abbr": "MSYN",
+      "serverId": 713
+     },
+     {
+      "uid": "1501876154000713",
+      "name": "KILIÇ 10",
+      "rank": 133,
+      "power": 217493038,
+      "abbr": "TAC0",
       "serverId": 713
      },
      {
       "uid": "1268323150000713",
       "name": "VikThorka",
-      "rank": 148,
-      "power": 216984383,
+      "rank": 134,
+      "power": 217241150,
       "abbr": "ZRPX",
       "serverId": 713
      },
      {
-      "uid": "1320996821000715",
-      "name": "spiderpig69",
-      "rank": 149,
-      "power": 216790980,
+      "uid": "1448951991000718",
+      "name": "ShinmonBenimaru",
+      "rank": 135,
+      "power": 217230076,
       "abbr": "P0WX",
       "serverId": 713
      },
      {
       "uid": "1267875660000713",
       "name": "NITE NITE",
-      "rank": 150,
-      "power": 216787845,
+      "rank": 136,
+      "power": 217119050,
       "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1481110399000713",
+      "name": "Concrete Col",
+      "rank": 137,
+      "power": 217066943,
+      "abbr": "WaR5",
+      "serverId": 713
+     },
+     {
+      "uid": "1315906536000713",
+      "name": "Mada12",
+      "rank": 138,
+      "power": 216444010,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1375310129000713",
+      "name": "Adrres",
+      "rank": 139,
+      "power": 216344711,
+      "abbr": "TGS1",
+      "serverId": 713
+     },
+     {
+      "uid": "1133174586000713",
+      "name": "Aj5022",
+      "rank": 140,
+      "power": 215648096,
+      "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "1320996821000715",
+      "name": "spiderpig69",
+      "rank": 141,
+      "power": 215627924,
+      "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "1959618688000716",
+      "name": "Tx Mama",
+      "rank": 142,
+      "power": 215493368,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1351328112000713",
+      "name": "KrampuZ",
+      "rank": 143,
+      "power": 215301893,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1707906954000713",
+      "name": "Donjohnson",
+      "rank": 144,
+      "power": 214517346,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1442249126000718",
+      "name": "Rafa1eo",
+      "rank": 145,
+      "power": 214328459,
+      "abbr": "P0WX",
+      "serverId": 713
+     },
+     {
+      "uid": "1327060122000713",
+      "name": "D-DAY01",
+      "rank": 146,
+      "power": 214257057,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1719773606000713",
+      "name": "LongOak",
+      "rank": 147,
+      "power": 214209487,
+      "abbr": "P0W",
+      "serverId": 713
+     },
+     {
+      "uid": "1939375960000713",
+      "name": "BLAZIN MELONS",
+      "rank": 148,
+      "power": 214153251,
+      "abbr": "IRCW",
+      "serverId": 713
+     },
+     {
+      "uid": "1322042501000713",
+      "name": "x BLUE EYE",
+      "rank": 149,
+      "power": 214114998,
+      "abbr": "ZRPX",
+      "serverId": 713
+     },
+     {
+      "uid": "1285743269000713",
+      "name": "MoDeVino",
+      "rank": 150,
+      "power": 213544021,
+      "abbr": "PNEM",
       "serverId": 713
      }
     ]
@@ -1214,7 +1214,7 @@
   },
   "server713-kills": {
    "cmd": "kill.rank",
-   "receivedAt": "2026-12-19T20:43:22Z",
+   "receivedAt": "2026-12-20T12:43:16Z",
    "data": {
     "server": 713,
     "coverage": "top-150",
@@ -1226,7 +1226,7 @@
       "uid": "1710576364000713",
       "serverId": 713,
       "rank": 1,
-      "armyKill": 19890208
+      "armyKill": 19899007
      },
      {
       "name": "Arkyngl",
@@ -1258,7 +1258,7 @@
       "uid": "2057246819000713",
       "serverId": 713,
       "rank": 5,
-      "armyKill": 11812663
+      "armyKill": 11848103
      },
      {
       "name": "MrStealYaGrl",
@@ -1266,7 +1266,7 @@
       "uid": "1748614667000716",
       "serverId": 713,
       "rank": 6,
-      "armyKill": 11794758
+      "armyKill": 11816327
      },
      {
       "name": "Staton",
@@ -1274,7 +1274,7 @@
       "uid": "2030893170000713",
       "serverId": 713,
       "rank": 7,
-      "armyKill": 11525757
+      "armyKill": 11550071
      },
      {
       "name": "No-Bubbar",
@@ -1282,7 +1282,7 @@
       "uid": "1400867696000713",
       "serverId": 713,
       "rank": 8,
-      "armyKill": 10073436
+      "armyKill": 10185478
      },
      {
       "name": "•COCO•",
@@ -1290,7 +1290,7 @@
       "uid": "1772809811000713",
       "serverId": 713,
       "rank": 9,
-      "armyKill": 8550446
+      "armyKill": 8567160
      },
      {
       "name": "x  Q  x",
@@ -1306,7 +1306,7 @@
       "uid": "1172409312000713",
       "serverId": 713,
       "rank": 11,
-      "armyKill": 7349407
+      "armyKill": 7362008
      },
      {
       "name": "-Ninefingers-",
@@ -1314,7 +1314,7 @@
       "uid": "2058812775000713",
       "serverId": 713,
       "rank": 12,
-      "armyKill": 7293851
+      "armyKill": 7326756
      },
      {
       "name": "PRIDE9",
@@ -1370,15 +1370,15 @@
       "uid": "1883099784000713",
       "serverId": 713,
       "rank": 19,
-      "armyKill": 5888712
+      "armyKill": 5919993
      },
      {
-      "name": "Abelda34",
-      "abbr": "ObH2",
+      "name": "¥-AB-¥",
+      "abbr": "MSYN",
       "uid": "1405201761000713",
       "serverId": 713,
       "rank": 20,
-      "armyKill": 5787483
+      "armyKill": 5866571
      },
      {
       "name": "RuthlessX",
@@ -1386,7 +1386,7 @@
       "uid": "1167476734000713",
       "serverId": 713,
       "rank": 21,
-      "armyKill": 5781007
+      "armyKill": 5803684
      },
      {
       "name": "ŁIØN",
@@ -1394,31 +1394,31 @@
       "uid": "1641192314000713",
       "serverId": 713,
       "rank": 22,
-      "armyKill": 5435705
-     },
-     {
-      "name": "TyIer",
-      "abbr": "P0WX",
-      "uid": "1000483316000716",
-      "serverId": 713,
-      "rank": 23,
-      "armyKill": 5404718
-     },
-     {
-      "name": "M-K85",
-      "abbr": "P0W",
-      "uid": "1087387956000713",
-      "serverId": 713,
-      "rank": 24,
-      "armyKill": 5397218
+      "armyKill": 5471501
      },
      {
       "name": "DarkVIKP",
       "abbr": "ZRPX",
       "uid": "1851732090000713",
       "serverId": 713,
+      "rank": 23,
+      "armyKill": 5449662
+     },
+     {
+      "name": "TyIer",
+      "abbr": "P0WX",
+      "uid": "1000483316000716",
+      "serverId": 713,
+      "rank": 24,
+      "armyKill": 5405463
+     },
+     {
+      "name": "M-K85",
+      "abbr": "P0W",
+      "uid": "1087387956000713",
+      "serverId": 713,
       "rank": 25,
-      "armyKill": 5370667
+      "armyKill": 5397218
      },
      {
       "name": "бляха",
@@ -1426,7 +1426,7 @@
       "uid": "1494743192000713",
       "serverId": 713,
       "rank": 26,
-      "armyKill": 5103718
+      "armyKill": 5104766
      },
      {
       "name": "メJudgeメ",
@@ -1434,7 +1434,7 @@
       "uid": "1925998241000713",
       "serverId": 713,
       "rank": 27,
-      "armyKill": 5053064
+      "armyKill": 5073075
      },
      {
       "name": "Kunfayakun",
@@ -1442,7 +1442,7 @@
       "uid": "1088076454000713",
       "serverId": 713,
       "rank": 28,
-      "armyKill": 4877743
+      "armyKill": 4882857
      },
      {
       "name": "DYNO",
@@ -1450,7 +1450,7 @@
       "uid": "1563121077000713",
       "serverId": 713,
       "rank": 29,
-      "armyKill": 4843797
+      "armyKill": 4844344
      },
      {
       "name": "Ðinero",
@@ -1458,7 +1458,7 @@
       "uid": "1914817945000713",
       "serverId": 713,
       "rank": 30,
-      "armyKill": 4761836
+      "armyKill": 4774595
      },
      {
       "name": "Badrr",
@@ -1474,7 +1474,7 @@
       "uid": "1800834086000713",
       "serverId": 713,
       "rank": 32,
-      "armyKill": 4610370
+      "armyKill": 4631957
      },
      {
       "name": "Redrum38 愛",
@@ -1482,7 +1482,7 @@
       "uid": "1556899860000718",
       "serverId": 713,
       "rank": 33,
-      "armyKill": 4565275
+      "armyKill": 4569044
      },
      {
       "name": "Burak1071",
@@ -1506,7 +1506,7 @@
       "uid": "1575996811000713",
       "serverId": 713,
       "rank": 36,
-      "armyKill": 4355742
+      "armyKill": 4366544
      },
      {
       "name": "eL KuSh",
@@ -1514,7 +1514,7 @@
       "uid": "1840706824000711",
       "serverId": 713,
       "rank": 37,
-      "armyKill": 4282172
+      "armyKill": 4286206
      },
      {
       "name": "MESSII",
@@ -1522,7 +1522,7 @@
       "uid": "1287254043000714",
       "serverId": 713,
       "rank": 38,
-      "armyKill": 4264435
+      "armyKill": 4264936
      },
      {
       "name": "EL PEKAS",
@@ -1546,7 +1546,7 @@
       "uid": "1474296931000713",
       "serverId": 713,
       "rank": 41,
-      "armyKill": 4024239
+      "armyKill": 4043950
      },
      {
       "name": "Creeping-Death",
@@ -1557,20 +1557,20 @@
       "armyKill": 4017506
      },
      {
+      "name": "Rare Item",
+      "abbr": "TAC0",
+      "uid": "1994811467000713",
+      "serverId": 713,
+      "rank": 43,
+      "armyKill": 4015787
+     },
+     {
       "name": "MED    ㅤ",
       "abbr": "P0W",
       "uid": "1224002376000713",
       "serverId": 713,
-      "rank": 43,
-      "armyKill": 4009217
-     },
-     {
-      "name": "Rare Item",
-      "abbr": "ObH2",
-      "uid": "1994811467000713",
-      "serverId": 713,
       "rank": 44,
-      "armyKill": 3991460
+      "armyKill": 4009217
      },
      {
       "name": "CLuE",
@@ -1578,7 +1578,7 @@
       "uid": "1751704594000713",
       "serverId": 713,
       "rank": 45,
-      "armyKill": 3956373
+      "armyKill": 4001003
      },
      {
       "name": "Mac8800",
@@ -1586,7 +1586,7 @@
       "uid": "1838277973000718",
       "serverId": 713,
       "rank": 46,
-      "armyKill": 3941375
+      "armyKill": 3941478
      },
      {
       "name": "Lospollos",
@@ -1594,7 +1594,7 @@
       "uid": "1755757646000713",
       "serverId": 713,
       "rank": 47,
-      "armyKill": 3922672
+      "armyKill": 3939568
      },
      {
       "name": "StetsonSuave",
@@ -1610,7 +1610,7 @@
       "uid": "1200646249000713",
       "serverId": 713,
       "rank": 49,
-      "armyKill": 3825100
+      "armyKill": 3833505
      },
      {
       "name": "Da-fu-kyn Muut",
@@ -1621,28 +1621,28 @@
       "armyKill": 3822406
      },
      {
-      "name": "Mada12",
-      "abbr": "ZRPX",
-      "uid": "1315906536000713",
-      "serverId": 713,
-      "rank": 51,
-      "armyKill": 3653641
-     },
-     {
-      "name": "b a HL iL72",
-      "abbr": "ObH",
-      "uid": "1478316915000713",
-      "serverId": 713,
-      "rank": 52,
-      "armyKill": 3645293
-     },
-     {
       "name": "『 AZOOZ 』",
       "abbr": "ObH",
       "uid": "1173124648000705",
       "serverId": 713,
+      "rank": 51,
+      "armyKill": 3705163
+     },
+     {
+      "name": "Yes-Bubbar",
+      "abbr": "LoJ",
+      "uid": "1478316915000713",
+      "serverId": 713,
+      "rank": 52,
+      "armyKill": 3667778
+     },
+     {
+      "name": "Mada12",
+      "abbr": "ZRPX",
+      "uid": "1315906536000713",
+      "serverId": 713,
       "rank": 53,
-      "armyKill": 3614050
+      "armyKill": 3665666
      },
      {
       "name": "Wallstreet†",
@@ -1653,36 +1653,36 @@
       "armyKill": 3528849
      },
      {
-      "name": "༺NN༻",
-      "abbr": "ObH2",
-      "uid": "2059250128000713",
-      "serverId": 713,
-      "rank": 55,
-      "armyKill": 3510039
-     },
-     {
       "name": "Sugar n Spice",
       "abbr": "ZRPX",
       "uid": "1489563509000705",
       "serverId": 713,
-      "rank": 56,
-      "armyKill": 3504838
+      "rank": 55,
+      "armyKill": 3520118
      },
      {
-      "name": "Trumppp",
-      "abbr": "P0WX",
-      "uid": "1162371049000718",
+      "name": "༺NN༻",
+      "abbr": "MSYN",
+      "uid": "2059250128000713",
       "serverId": 713,
-      "rank": 57,
-      "armyKill": 3460401
+      "rank": 56,
+      "armyKill": 3510039
      },
      {
       "name": "On Triistan",
       "abbr": "PNEM",
       "uid": "1203079444000713",
       "serverId": 713,
+      "rank": 57,
+      "armyKill": 3471786
+     },
+     {
+      "name": "Trumppp",
+      "abbr": "P0WX",
+      "uid": "1162371049000718",
+      "serverId": 713,
       "rank": 58,
-      "armyKill": 3451425
+      "armyKill": 3460401
      },
      {
       "name": "Juana de Arco",
@@ -1690,23 +1690,23 @@
       "uid": "1344587428000713",
       "serverId": 713,
       "rank": 59,
-      "armyKill": 3409949
-     },
-     {
-      "name": "ceinna",
-      "abbr": "P0W",
-      "uid": "1041891992000713",
-      "serverId": 713,
-      "rank": 60,
-      "armyKill": 3396389
+      "armyKill": 3412104
      },
      {
       "name": "LaTitania",
       "abbr": "P0WX",
       "uid": "1448693698000718",
       "serverId": 713,
+      "rank": 60,
+      "armyKill": 3397587
+     },
+     {
+      "name": "ceinna",
+      "abbr": "P0W",
+      "uid": "1041891992000713",
+      "serverId": 713,
       "rank": 61,
-      "armyKill": 3395995
+      "armyKill": 3396389
      },
      {
       "name": "Hende36",
@@ -1714,7 +1714,7 @@
       "uid": "1550731409000718",
       "serverId": 713,
       "rank": 62,
-      "armyKill": 3362698
+      "armyKill": 3371674
      },
      {
       "name": "『Angie』〆",
@@ -1722,7 +1722,7 @@
       "uid": "1631214233000718",
       "serverId": 713,
       "rank": 63,
-      "armyKill": 3360335
+      "armyKill": 3368563
      },
      {
       "name": "Radi DE",
@@ -1730,7 +1730,7 @@
       "uid": "1822542812000713",
       "serverId": 713,
       "rank": 64,
-      "armyKill": 3294242
+      "armyKill": 3304417
      },
      {
       "name": "『MOHAMMED〆",
@@ -1738,23 +1738,23 @@
       "uid": "1481458058000718",
       "serverId": 713,
       "rank": 65,
-      "armyKill": 3286473
-     },
-     {
-      "name": "ʚ nily ɞ",
-      "abbr": "P0W",
-      "uid": "1631704833000713",
-      "serverId": 713,
-      "rank": 66,
-      "armyKill": 3268540
+      "armyKill": 3291098
      },
      {
       "name": "Medium Pace",
       "abbr": "P0WX",
       "uid": "1087526795000713",
       "serverId": 713,
+      "rank": 66,
+      "armyKill": 3268654
+     },
+     {
+      "name": "ʚ nily ɞ",
+      "abbr": "P0W",
+      "uid": "1631704833000713",
+      "serverId": 713,
       "rank": 67,
-      "armyKill": 3267188
+      "armyKill": 3268540
      },
      {
       "name": "XDeathPunisherX",
@@ -1762,7 +1762,7 @@
       "uid": "1763672294000716",
       "serverId": 713,
       "rank": 68,
-      "armyKill": 3241856
+      "armyKill": 3253099
      },
      {
       "name": "LoouD",
@@ -1770,7 +1770,7 @@
       "uid": "1942100541000713",
       "serverId": 713,
       "rank": 69,
-      "armyKill": 3231015
+      "armyKill": 3247561
      },
      {
       "name": "DiPassion",
@@ -1786,7 +1786,7 @@
       "uid": "1303573865000718",
       "serverId": 713,
       "rank": 71,
-      "armyKill": 3185795
+      "armyKill": 3186214
      },
      {
       "name": "westy01",
@@ -1794,7 +1794,7 @@
       "uid": "1590132845000713",
       "serverId": 713,
       "rank": 72,
-      "armyKill": 3162039
+      "armyKill": 3165286
      },
      {
       "name": "R4CH33NG3L",
@@ -1805,20 +1805,20 @@
       "armyKill": 3151151
      },
      {
-      "name": "DANI MIRZA",
-      "abbr": "P0W",
-      "uid": "1057715148000713",
-      "serverId": 713,
-      "rank": 74,
-      "armyKill": 3143140
-     },
-     {
       "name": "×Talan×",
       "abbr": "ZRPX",
       "uid": "1981932562000713",
       "serverId": 713,
+      "rank": 74,
+      "armyKill": 3147022
+     },
+     {
+      "name": "DANI MIRZA",
+      "abbr": "P0W",
+      "uid": "1057715148000713",
+      "serverId": 713,
       "rank": 75,
-      "armyKill": 3138194
+      "armyKill": 3143140
      },
      {
       "name": "KelGris",
@@ -1829,20 +1829,20 @@
       "armyKill": 3128914
      },
      {
-      "name": "BubbaRF",
-      "abbr": "MSYN",
-      "uid": "1231721884000713",
-      "serverId": 713,
-      "rank": 77,
-      "armyKill": 3111392
-     },
-     {
       "name": "Gepetto",
       "abbr": "ZRPX",
       "uid": "1351735643000713",
       "serverId": 713,
+      "rank": 77,
+      "armyKill": 3121999
+     },
+     {
+      "name": "BubbaRF",
+      "abbr": "MSYN",
+      "uid": "1231721884000713",
+      "serverId": 713,
       "rank": 78,
-      "armyKill": 3110841
+      "armyKill": 3111392
      },
      {
       "name": "AJS30",
@@ -1861,20 +1861,20 @@
       "armyKill": 3089311
      },
      {
-      "name": "daní",
-      "abbr": "P0WX",
-      "uid": "1893741971000718",
-      "serverId": 713,
-      "rank": 81,
-      "armyKill": 3033264
-     },
-     {
       "name": "Luieee",
       "abbr": "P0W",
       "uid": "1173176963000713",
       "serverId": 713,
+      "rank": 81,
+      "armyKill": 3040225
+     },
+     {
+      "name": "daní",
+      "abbr": "P0WX",
+      "uid": "1893741971000718",
+      "serverId": 713,
       "rank": 82,
-      "armyKill": 3031176
+      "armyKill": 3036864
      },
      {
       "name": "Roadblock10",
@@ -1922,22 +1922,30 @@
       "uid": "1839887097000713",
       "serverId": 713,
       "rank": 88,
-      "armyKill": 2923521
+      "armyKill": 2929826
      },
      {
       "name": "AK- 47",
-      "abbr": "TAC0",
+      "abbr": "MSYN",
       "uid": "1808525475000713",
       "serverId": 713,
       "rank": 89,
-      "armyKill": 2914390
+      "armyKill": 2922776
+     },
+     {
+      "name": "『SYD』",
+      "abbr": "P0WX",
+      "uid": "1311751339000713",
+      "serverId": 713,
+      "rank": 90,
+      "armyKill": 2903321
      },
      {
       "name": "Soyi",
       "abbr": "P0W",
       "uid": "1169195803000713",
       "serverId": 713,
-      "rank": 90,
+      "rank": 91,
       "armyKill": 2876425
      },
      {
@@ -1945,48 +1953,40 @@
       "abbr": "P0W",
       "uid": "2005627937000713",
       "serverId": 713,
-      "rank": 91,
-      "armyKill": 2874918
-     },
-     {
-      "name": "『SYD』",
-      "abbr": "P0WX",
-      "uid": "1311751339000713",
-      "serverId": 713,
       "rank": 92,
-      "armyKill": 2874888
-     },
-     {
-      "name": "Artemis IV",
-      "abbr": "P0WX",
-      "uid": "1416568609000718",
-      "serverId": 713,
-      "rank": 93,
-      "armyKill": 2858293
+      "armyKill": 2874918
      },
      {
       "name": "-Darknor-",
       "abbr": "ZRPX",
       "uid": "1044566316000713",
       "serverId": 713,
-      "rank": 94,
-      "armyKill": 2855682
+      "rank": 93,
+      "armyKill": 2859845
      },
      {
-      "name": "Zelda Kecil",
-      "abbr": "LoJ",
-      "uid": "1167148343000713",
+      "name": "Artemis IV",
+      "abbr": "P0WX",
+      "uid": "1416568609000718",
       "serverId": 713,
-      "rank": 95,
-      "armyKill": 2847561
+      "rank": 94,
+      "armyKill": 2858566
      },
      {
       "name": "Shariif",
-      "abbr": "ZRPX",
+      "abbr": "MSYN",
       "uid": "1225810569000713",
       "serverId": 713,
+      "rank": 95,
+      "armyKill": 2853552
+     },
+     {
+      "name": "Bubbar Kecil",
+      "abbr": "LoJ",
+      "uid": "1167148343000713",
+      "serverId": 713,
       "rank": 96,
-      "armyKill": 2840312
+      "armyKill": 2847561
      },
      {
       "name": "D-DAY01",
@@ -1994,7 +1994,7 @@
       "uid": "1327060122000713",
       "serverId": 713,
       "rank": 97,
-      "armyKill": 2838933
+      "armyKill": 2845763
      },
      {
       "name": "Homerisfat",
@@ -2002,7 +2002,7 @@
       "uid": "1984413711000713",
       "serverId": 713,
       "rank": 98,
-      "armyKill": 2823725
+      "armyKill": 2824576
      },
      {
       "name": "NIN89",
@@ -2013,20 +2013,20 @@
       "armyKill": 2770297
      },
      {
-      "name": "T-REX-",
-      "abbr": "ObH",
-      "uid": "1816309772000713",
-      "serverId": 713,
-      "rank": 100,
-      "armyKill": 2755511
-     },
-     {
       "name": "KTBEEzer",
       "abbr": "PNEM",
       "uid": "1607778981000713",
       "serverId": 713,
+      "rank": 100,
+      "armyKill": 2769029
+     },
+     {
+      "name": "T-REX-",
+      "abbr": "ObH",
+      "uid": "1816309772000713",
+      "serverId": 713,
       "rank": 101,
-      "armyKill": 2745107
+      "armyKill": 2755671
      },
      {
       "name": "→ Spy Penguin",
@@ -2034,7 +2034,7 @@
       "uid": "1476725679000717",
       "serverId": 713,
       "rank": 102,
-      "armyKill": 2718361
+      "armyKill": 2718990
      },
      {
       "name": "メmakeouthill",
@@ -2050,7 +2050,7 @@
       "uid": "1236107649000713",
       "serverId": 713,
       "rank": 104,
-      "armyKill": 2667400
+      "armyKill": 2668933
      },
      {
       "name": "Dìnǒ Jìm",
@@ -2074,7 +2074,7 @@
       "uid": "1868042783000718",
       "serverId": 713,
       "rank": 107,
-      "armyKill": 2642330
+      "armyKill": 2642874
      },
      {
       "name": "leito shell",
@@ -2090,7 +2090,7 @@
       "uid": "1536043356000713",
       "serverId": 713,
       "rank": 109,
-      "armyKill": 2607928
+      "armyKill": 2611528
      },
      {
       "name": "Madecita",
@@ -2098,7 +2098,7 @@
       "uid": "1976257373000713",
       "serverId": 713,
       "rank": 110,
-      "armyKill": 2589751
+      "armyKill": 2589849
      },
      {
       "name": "DarZoOo",
@@ -2125,44 +2125,44 @@
       "armyKill": 2537446
      },
      {
-      "name": "TheKauriFish",
-      "abbr": "TAC0",
-      "uid": "1469377808000713",
-      "serverId": 713,
-      "rank": 114,
-      "armyKill": 2530153
-     },
-     {
-      "name": "xNanox",
-      "abbr": "P0W",
-      "uid": "1143903001000713",
-      "serverId": 713,
-      "rank": 115,
-      "armyKill": 2519259
-     },
-     {
       "name": "Vongo",
       "abbr": "PLHU",
       "uid": "1505953719000713",
       "serverId": 713,
-      "rank": 116,
-      "armyKill": 2515391
+      "rank": 114,
+      "armyKill": 2532448
      },
      {
-      "name": "abdullah۞",
-      "abbr": "ZRPX",
-      "uid": "1283531788000713",
+      "name": "TheKauriFish",
+      "abbr": "TAC0",
+      "uid": "1469377808000713",
       "serverId": 713,
-      "rank": 117,
-      "armyKill": 2512546
+      "rank": 115,
+      "armyKill": 2530153
      },
      {
       "name": "xXx Dyto xXx",
       "abbr": "ObH",
       "uid": "1515985919000713",
       "serverId": 713,
+      "rank": 116,
+      "armyKill": 2525101
+     },
+     {
+      "name": "xNanox",
+      "abbr": "P0W",
+      "uid": "1143903001000713",
+      "serverId": 713,
+      "rank": 117,
+      "armyKill": 2519259
+     },
+     {
+      "name": "abdullah۞",
+      "abbr": "ZRPX",
+      "uid": "1283531788000713",
+      "serverId": 713,
       "rank": 118,
-      "armyKill": 2493763
+      "armyKill": 2512546
      },
      {
       "name": "Kedwaven",
@@ -2178,7 +2178,7 @@
       "uid": "1073067864000713",
       "serverId": 713,
       "rank": 120,
-      "armyKill": 2418002
+      "armyKill": 2426929
      },
      {
       "name": "Afrõ",
@@ -2205,20 +2205,20 @@
       "armyKill": 2392573
      },
      {
-      "name": "AZOOZ عزوز",
+      "name": "F3ll",
+      "abbr": "ZRPX",
+      "uid": "1516721093000713",
+      "serverId": 713,
+      "rank": 124,
+      "armyKill": 2391732
+     },
+     {
+      "name": "AZOOZ Farm",
       "abbr": "GAR",
       "uid": "1801838819000705",
       "serverId": 713,
-      "rank": 124,
-      "armyKill": 2357531
-     },
-     {
-      "name": "F3ll",
-      "abbr": "TAC0",
-      "uid": "1516721093000713",
-      "serverId": 713,
       "rank": 125,
-      "armyKill": 2349788
+      "armyKill": 2357691
      },
      {
       "name": "عافورAfoor",
@@ -2234,7 +2234,7 @@
       "uid": "1095831031000713",
       "serverId": 713,
       "rank": 127,
-      "armyKill": 2322072
+      "armyKill": 2323558
      },
      {
       "name": "Rafa1eo",
@@ -2261,27 +2261,35 @@
       "armyKill": 2313672
      },
      {
-      "name": "Ephedra",
-      "abbr": "P0WX",
-      "uid": "1251790297000718",
-      "serverId": 713,
-      "rank": 131,
-      "armyKill": 2302512
-     },
-     {
       "name": "『Eŧernity』",
       "abbr": "TGS1",
       "uid": "1272494927000713",
       "serverId": 713,
+      "rank": 131,
+      "armyKill": 2303817
+     },
+     {
+      "name": "Ephedra",
+      "abbr": "P0WX",
+      "uid": "1251790297000718",
+      "serverId": 713,
       "rank": 132,
-      "armyKill": 2302067
+      "armyKill": 2302512
+     },
+     {
+      "name": "RORONO4 KRi5H",
+      "abbr": "ObH2",
+      "uid": "2058860031000713",
+      "serverId": 713,
+      "rank": 133,
+      "armyKill": 2296278
      },
      {
       "name": "Szabinaa",
       "abbr": "ZRPX",
       "uid": "1066740652000713",
       "serverId": 713,
-      "rank": 133,
+      "rank": 134,
       "armyKill": 2295113
      },
      {
@@ -2289,16 +2297,8 @@
       "abbr": "P0WX",
       "uid": "1576864281000718",
       "serverId": 713,
-      "rank": 134,
-      "armyKill": 2290340
-     },
-     {
-      "name": "RORONO4 KRi5H",
-      "abbr": "ObH2",
-      "uid": "2058860031000713",
-      "serverId": 713,
       "rank": 135,
-      "armyKill": 2290187
+      "armyKill": 2292172
      },
      {
       "name": "FearTheNorm69",
@@ -2306,7 +2306,7 @@
       "uid": "1939776475000713",
       "serverId": 713,
       "rank": 136,
-      "armyKill": 2249445
+      "armyKill": 2260805
      },
      {
       "name": "Koan Unit-01",
@@ -2314,7 +2314,7 @@
       "uid": "1645122904000705",
       "serverId": 713,
       "rank": 137,
-      "armyKill": 2233181
+      "armyKill": 2247578
      },
      {
       "name": "KSteee2",
@@ -2346,15 +2346,15 @@
       "uid": "1322042501000713",
       "serverId": 713,
       "rank": 141,
-      "armyKill": 2175332
+      "armyKill": 2175870
      },
      {
-      "name": "ZeYnA",
+      "name": "Smiley0013",
       "abbr": "PNEM",
-      "uid": "1746576145000713",
+      "uid": "1336727439000713",
       "serverId": 713,
       "rank": 142,
-      "armyKill": 2163598
+      "armyKill": 2173837
      },
      {
       "name": "Venwinkle",
@@ -2362,15 +2362,15 @@
       "uid": "1114187450000713",
       "serverId": 713,
       "rank": 143,
-      "armyKill": 2159788
+      "armyKill": 2166093
      },
      {
-      "name": "Smiley0013",
+      "name": "ZeYnA",
       "abbr": "PNEM",
-      "uid": "1336727439000713",
+      "uid": "1746576145000713",
       "serverId": 713,
       "rank": 144,
-      "armyKill": 2151252
+      "armyKill": 2164121
      },
      {
       "name": "Udoz4sel",
@@ -2386,7 +2386,7 @@
       "uid": "1940548735000716",
       "serverId": 713,
       "rank": 146,
-      "armyKill": 2117280
+      "armyKill": 2117636
      },
      {
       "name": "Δndres",
@@ -2394,7 +2394,7 @@
       "uid": "1132436216000713",
       "serverId": 713,
       "rank": 147,
-      "armyKill": 2114848
+      "armyKill": 2117041
      },
      {
       "name": "JAGM1",
@@ -2402,30 +2402,30 @@
       "uid": "1317831940000713",
       "serverId": 713,
       "rank": 148,
-      "armyKill": 2097031
-     },
-     {
-      "name": "Nüffel",
-      "abbr": "P0W",
-      "uid": "1321927292000713",
-      "serverId": 713,
-      "rank": 149,
-      "armyKill": 2076927
+      "armyKill": 2105878
      },
      {
       "name": "TaeRicoSr",
       "abbr": "ZRPX",
       "uid": "1874188612000713",
       "serverId": 713,
+      "rank": 149,
+      "armyKill": 2085443
+     },
+     {
+      "name": "Nüffel",
+      "abbr": "P0W",
+      "uid": "1321927292000713",
+      "serverId": 713,
       "rank": 150,
-      "armyKill": 2071274
+      "armyKill": 2076927
      }
     ]
    }
   },
   "server713-hq": {
    "cmd": "rank.get.by.range",
-   "receivedAt": "2026-12-19T20:43:34Z",
+   "receivedAt": "2026-12-20T12:43:21Z",
    "data": {
     "server": 713,
     "coverage": "top-150",
@@ -3193,7 +3193,7 @@
      },
      {
       "name": "F3ll",
-      "abbr": "TAC0",
+      "abbr": "ZRPX",
       "uid": "1516721093000713",
       "serverId": 713,
       "rank": 96,
@@ -3636,7 +3636,7 @@
   },
   "server713-hero-power": {
    "cmd": "rank.get.by.range",
-   "receivedAt": "2026-12-19T20:43:41Z",
+   "receivedAt": "2026-12-20T12:43:29Z",
    "data": {
     "server": 713,
     "coverage": "top-150",
@@ -3656,7 +3656,7 @@
       "uid": "2030893170000713",
       "serverId": 713,
       "rank": 2,
-      "power": 121588292
+      "power": 121591667
      },
      {
       "name": "Trip2ER",
@@ -3672,7 +3672,7 @@
       "uid": "1541523012000713",
       "serverId": 713,
       "rank": 4,
-      "power": 111082471
+      "power": 111086371
      },
      {
       "name": "xD3V3LOP3Rx",
@@ -3688,7 +3688,7 @@
       "uid": "1400867696000713",
       "serverId": 713,
       "rank": 6,
-      "power": 102933261
+      "power": 102936611
      },
      {
       "name": "HeBeezy",
@@ -3696,7 +3696,7 @@
       "uid": "2057246819000713",
       "serverId": 713,
       "rank": 7,
-      "power": 96237770
+      "power": 96244645
      },
      {
       "name": "PixelWarlord",
@@ -3704,7 +3704,7 @@
       "uid": "1270055129000713",
       "serverId": 713,
       "rank": 8,
-      "power": 92080763
+      "power": 92092688
      },
      {
       "name": "DaWG",
@@ -3712,7 +3712,7 @@
       "uid": "1172409312000713",
       "serverId": 713,
       "rank": 9,
-      "power": 87345384
+      "power": 87352184
      },
      {
       "name": "guardianx91",
@@ -3720,7 +3720,7 @@
       "uid": "1604592962000713",
       "serverId": 713,
       "rank": 10,
-      "power": 86223959
+      "power": 86237664
      },
      {
       "name": "ŁIØN",
@@ -3728,7 +3728,7 @@
       "uid": "1641192314000713",
       "serverId": 713,
       "rank": 11,
-      "power": 83428348
+      "power": 83431748
      },
      {
       "name": "RuthlessX",
@@ -3736,7 +3736,7 @@
       "uid": "1167476734000713",
       "serverId": 713,
       "rank": 12,
-      "power": 80744115
+      "power": 80745465
      },
      {
       "name": "MrStealYaGrl",
@@ -3744,7 +3744,7 @@
       "uid": "1748614667000716",
       "serverId": 713,
       "rank": 13,
-      "power": 80270195
+      "power": 80296820
      },
      {
       "name": "Hende36",
@@ -3752,7 +3752,7 @@
       "uid": "1550731409000718",
       "serverId": 713,
       "rank": 14,
-      "power": 79459413
+      "power": 79462813
      },
      {
       "name": "M-K85",
@@ -3760,7 +3760,7 @@
       "uid": "1087387956000713",
       "serverId": 713,
       "rank": 15,
-      "power": 78442331
+      "power": 78445681
      },
      {
       "name": "JohnDoeBoe",
@@ -3768,7 +3768,7 @@
       "uid": "1068955351000718",
       "serverId": 713,
       "rank": 16,
-      "power": 77459364
+      "power": 77485444
      },
      {
       "name": "ROoKs",
@@ -3776,7 +3776,7 @@
       "uid": "1382139464000713",
       "serverId": 713,
       "rank": 17,
-      "power": 72413376
+      "power": 72416956
      },
      {
       "name": "Ace ¥",
@@ -3784,7 +3784,7 @@
       "uid": "1474296931000713",
       "serverId": 713,
       "rank": 18,
-      "power": 72340130
+      "power": 72343505
      },
      {
       "name": "KelGris",
@@ -3792,7 +3792,7 @@
       "uid": "1132105745000713",
       "serverId": 713,
       "rank": 19,
-      "power": 72286447
+      "power": 72325860
      },
      {
       "name": "Kumud",
@@ -3800,7 +3800,7 @@
       "uid": "1883099784000713",
       "serverId": 713,
       "rank": 20,
-      "power": 71228204
+      "power": 71238254
      },
      {
       "name": "Jsurvivor1975",
@@ -3808,7 +3808,7 @@
       "uid": "2019754798000713",
       "serverId": 713,
       "rank": 21,
-      "power": 70117107
+      "power": 70187032
      },
      {
       "name": "SofaKingFast",
@@ -3816,7 +3816,7 @@
       "uid": "1523270269000713",
       "serverId": 713,
       "rank": 22,
-      "power": 69497604
+      "power": 69501004
      },
      {
       "name": "PRIDE9",
@@ -3824,7 +3824,7 @@
       "uid": "1409607120000713",
       "serverId": 713,
       "rank": 23,
-      "power": 69198981
+      "power": 69201271
      },
      {
       "name": "galekb",
@@ -3840,7 +3840,7 @@
       "uid": "1103580256000713",
       "serverId": 713,
       "rank": 25,
-      "power": 68906875
+      "power": 68912255
      },
      {
       "name": "•COCO•",
@@ -3848,7 +3848,7 @@
       "uid": "1772809811000713",
       "serverId": 713,
       "rank": 26,
-      "power": 68891128
+      "power": 68896593
      },
      {
       "name": "StetsonSuave",
@@ -3859,20 +3859,20 @@
       "power": 68587046
      },
      {
-      "name": "JohnSteel",
-      "abbr": "P0W",
-      "uid": "1028574237000705",
-      "serverId": 713,
-      "rank": 28,
-      "power": 68226687
-     },
-     {
       "name": "Dontbotherme",
       "abbr": "P0W",
       "uid": "1997554356000713",
       "serverId": 713,
+      "rank": 28,
+      "power": 68442618
+     },
+     {
+      "name": "JohnSteel",
+      "abbr": "P0W",
+      "uid": "1028574237000705",
+      "serverId": 713,
       "rank": 29,
-      "power": 68117071
+      "power": 68300287
      },
      {
       "name": "-Ninefingers-",
@@ -3880,7 +3880,7 @@
       "uid": "2058812775000713",
       "serverId": 713,
       "rank": 30,
-      "power": 67021494
+      "power": 67036875
      },
      {
       "name": "Kedwaven",
@@ -3888,7 +3888,7 @@
       "uid": "1553144871000713",
       "serverId": 713,
       "rank": 31,
-      "power": 66898711
+      "power": 66899211
      },
      {
       "name": "TRX-KSA",
@@ -3896,7 +3896,7 @@
       "uid": "1236107649000713",
       "serverId": 713,
       "rank": 32,
-      "power": 66314341
+      "power": 66321271
      },
      {
       "name": "AJS30",
@@ -3904,7 +3904,7 @@
       "uid": "1477812914000713",
       "serverId": 713,
       "rank": 33,
-      "power": 66206993
+      "power": 66210368
      },
      {
       "name": "Mandel 웃",
@@ -3912,23 +3912,23 @@
       "uid": "1534123880000713",
       "serverId": 713,
       "rank": 34,
-      "power": 66189360
-     },
-     {
-      "name": "Conq86",
-      "abbr": "P0W",
-      "uid": "1871970987000713",
-      "serverId": 713,
-      "rank": 35,
-      "power": 65576374
+      "power": 66199690
      },
      {
       "name": "Darkest Hour",
       "abbr": "P0WX",
       "uid": "1097389332000713",
       "serverId": 713,
+      "rank": 35,
+      "power": 65579856
+     },
+     {
+      "name": "Conq86",
+      "abbr": "P0W",
+      "uid": "1871970987000713",
+      "serverId": 713,
       "rank": 36,
-      "power": 65571306
+      "power": 65576374
      },
      {
       "name": "Ðinero",
@@ -3944,7 +3944,7 @@
       "uid": "1755757646000713",
       "serverId": 713,
       "rank": 38,
-      "power": 65031717
+      "power": 65200844
      },
      {
       "name": "HD4U",
@@ -3968,7 +3968,7 @@
       "uid": "2059058408000713",
       "serverId": 713,
       "rank": 41,
-      "power": 64206385
+      "power": 64452616
      },
      {
       "name": "TyIer",
@@ -3984,7 +3984,7 @@
       "uid": "1283531788000713",
       "serverId": 713,
       "rank": 43,
-      "power": 63672696
+      "power": 63679601
      },
      {
       "name": "D-DAY01",
@@ -3992,7 +3992,7 @@
       "uid": "1327060122000713",
       "serverId": 713,
       "rank": 44,
-      "power": 63254620
+      "power": 63260590
      },
      {
       "name": "ZeYnA",
@@ -4000,7 +4000,7 @@
       "uid": "1746576145000713",
       "serverId": 713,
       "rank": 45,
-      "power": 63236430
+      "power": 63247540
      },
      {
       "name": "Gepetto",
@@ -4008,7 +4008,7 @@
       "uid": "1351735643000713",
       "serverId": 713,
       "rank": 46,
-      "power": 63032846
+      "power": 63033346
      },
      {
       "name": "бляха",
@@ -4016,7 +4016,7 @@
       "uid": "1494743192000713",
       "serverId": 713,
       "rank": 47,
-      "power": 62859541
+      "power": 62863916
      },
      {
       "name": "x BLUE EYE",
@@ -4024,23 +4024,23 @@
       "uid": "1322042501000713",
       "serverId": 713,
       "rank": 48,
-      "power": 62786775
-     },
-     {
-      "name": "eL KuSh",
-      "abbr": "P0WX",
-      "uid": "1840706824000711",
-      "serverId": 713,
-      "rank": 49,
-      "power": 62076818
+      "power": 62790300
      },
      {
       "name": "Juana de Arco",
       "abbr": "P0W",
       "uid": "1344587428000713",
       "serverId": 713,
+      "rank": 49,
+      "power": 62178529
+     },
+     {
+      "name": "eL KuSh",
+      "abbr": "P0WX",
+      "uid": "1840706824000711",
+      "serverId": 713,
       "rank": 50,
-      "power": 62032854
+      "power": 62109653
      },
      {
       "name": "LaTitania",
@@ -4048,7 +4048,7 @@
       "uid": "1448693698000718",
       "serverId": 713,
       "rank": 51,
-      "power": 61677435
+      "power": 61679025
      },
      {
       "name": "Koan Unit-01",
@@ -4056,7 +4056,7 @@
       "uid": "1645122904000705",
       "serverId": 713,
       "rank": 52,
-      "power": 61573579
+      "power": 61573779
      },
      {
       "name": "Just Ghost",
@@ -4064,23 +4064,23 @@
       "uid": "1674051478000713",
       "serverId": 713,
       "rank": 53,
-      "power": 61569179
-     },
-     {
-      "name": "OGLegaCyMo",
-      "abbr": "ZRPX",
-      "uid": "1200646249000713",
-      "serverId": 713,
-      "rank": 54,
-      "power": 61508360
+      "power": 61570329
      },
      {
       "name": "Medium Pace",
       "abbr": "P0WX",
       "uid": "1087526795000713",
       "serverId": 713,
+      "rank": 54,
+      "power": 61527893
+     },
+     {
+      "name": "OGLegaCyMo",
+      "abbr": "ZRPX",
+      "uid": "1200646249000713",
+      "serverId": 713,
       "rank": 55,
-      "power": 61486159
+      "power": 61512435
      },
      {
       "name": "KTBEEzer",
@@ -4096,7 +4096,7 @@
       "uid": "1165412357000713",
       "serverId": 713,
       "rank": 57,
-      "power": 60765560
+      "power": 60773560
      },
      {
       "name": "LastEinherjar",
@@ -4104,7 +4104,7 @@
       "uid": "1297131399000713",
       "serverId": 713,
       "rank": 58,
-      "power": 60721931
+      "power": 60725756
      },
      {
       "name": "-Darknor-",
@@ -4120,23 +4120,23 @@
       "uid": "2020650946000713",
       "serverId": 713,
       "rank": 60,
-      "power": 59993522
-     },
-     {
-      "name": "TheBlackForest",
-      "abbr": "P0WX",
-      "uid": "1204060114000718",
-      "serverId": 713,
-      "rank": 61,
-      "power": 59705140
+      "power": 59995297
      },
      {
       "name": "RANGERS44",
       "abbr": "ZRPX",
       "uid": "2050958672000713",
       "serverId": 713,
+      "rank": 61,
+      "power": 59742930
+     },
+     {
+      "name": "TheBlackForest",
+      "abbr": "P0WX",
+      "uid": "1204060114000718",
+      "serverId": 713,
       "rank": 62,
-      "power": 59696545
+      "power": 59707230
      },
      {
       "name": "Mada12",
@@ -4144,7 +4144,7 @@
       "uid": "1315906536000713",
       "serverId": 713,
       "rank": 63,
-      "power": 59651745
+      "power": 59658820
      },
      {
       "name": "Redrum38 愛",
@@ -4152,7 +4152,7 @@
       "uid": "1556899860000718",
       "serverId": 713,
       "rank": 64,
-      "power": 59456818
+      "power": 59460668
      },
      {
       "name": "R4CH33NG3L",
@@ -4160,7 +4160,7 @@
       "uid": "1924880446000713",
       "serverId": 713,
       "rank": 65,
-      "power": 59404457
+      "power": 59408037
      },
      {
       "name": "Dr RequiemX",
@@ -4168,7 +4168,7 @@
       "uid": "1310520892000716",
       "serverId": 713,
       "rank": 66,
-      "power": 59160524
+      "power": 59161024
      },
      {
       "name": "Roadblock10",
@@ -4184,7 +4184,7 @@
       "uid": "1279805622000718",
       "serverId": 713,
       "rank": 68,
-      "power": 58992157
+      "power": 58994707
      },
      {
       "name": "JOe Cr7",
@@ -4192,31 +4192,31 @@
       "uid": "1800834086000713",
       "serverId": 713,
       "rank": 69,
-      "power": 58715165
-     },
-     {
-      "name": "LoCoTurtle",
-      "abbr": "PNEM",
-      "uid": "1879981345000713",
-      "serverId": 713,
-      "rank": 70,
-      "power": 58240997
+      "power": 58728665
      },
      {
       "name": "XDeathPunisherX",
       "abbr": "ZRPX",
       "uid": "1763672294000716",
       "serverId": 713,
-      "rank": 71,
-      "power": 58223484
+      "rank": 70,
+      "power": 58506634
      },
      {
       "name": "Mac8800",
       "abbr": "P0WX",
       "uid": "1838277973000718",
       "serverId": 713,
+      "rank": 71,
+      "power": 58304148
+     },
+     {
+      "name": "LoCoTurtle",
+      "abbr": "PNEM",
+      "uid": "1879981345000713",
+      "serverId": 713,
       "rank": 72,
-      "power": 58177948
+      "power": 58241147
      },
      {
       "name": "Jorndn",
@@ -4224,7 +4224,7 @@
       "uid": "1575996811000713",
       "serverId": 713,
       "rank": 73,
-      "power": 58065962
+      "power": 58074915
      },
      {
       "name": "KainMely",
@@ -4232,7 +4232,7 @@
       "uid": "2005627937000713",
       "serverId": 713,
       "rank": 74,
-      "power": 57893835
+      "power": 58033680
      },
      {
       "name": "CLuE",
@@ -4240,7 +4240,7 @@
       "uid": "1751704594000713",
       "serverId": 713,
       "rank": 75,
-      "power": 57618367
+      "power": 57655895
      },
      {
       "name": "SteveDallasLyNx",
@@ -4248,7 +4248,7 @@
       "uid": "2019371167000713",
       "serverId": 713,
       "rank": 76,
-      "power": 57594067
+      "power": 57596117
      },
      {
       "name": "Soyi",
@@ -4256,7 +4256,7 @@
       "uid": "1169195803000713",
       "serverId": 713,
       "rank": 77,
-      "power": 57582119
+      "power": 57589049
      },
      {
       "name": "FearTheNorm69",
@@ -4264,23 +4264,23 @@
       "uid": "1939776475000713",
       "serverId": 713,
       "rank": 78,
-      "power": 57533277
-     },
-     {
-      "name": "MØSA",
-      "abbr": "P0W",
-      "uid": "1673737265000713",
-      "serverId": 713,
-      "rank": 79,
-      "power": 57315386
+      "power": 57534877
      },
      {
       "name": "MESSII",
       "abbr": "ZRPX",
       "uid": "1287254043000714",
       "serverId": 713,
+      "rank": 79,
+      "power": 57353256
+     },
+     {
+      "name": "MØSA",
+      "abbr": "P0W",
+      "uid": "1673737265000713",
+      "serverId": 713,
       "rank": 80,
-      "power": 57303436
+      "power": 57318761
      },
      {
       "name": "『SYD』",
@@ -4296,7 +4296,7 @@
       "uid": "1057715148000713",
       "serverId": 713,
       "rank": 82,
-      "power": 57201317
+      "power": 57203417
      },
      {
       "name": "KrampuZ",
@@ -4304,7 +4304,7 @@
       "uid": "1351328112000713",
       "serverId": 713,
       "rank": 83,
-      "power": 57154540
+      "power": 57161470
      },
      {
       "name": "NIN89",
@@ -4312,7 +4312,7 @@
       "uid": "1155993824000713",
       "serverId": 713,
       "rank": 84,
-      "power": 57047535
+      "power": 57050910
      },
      {
       "name": "SpeedB",
@@ -4328,7 +4328,7 @@
       "uid": "1631704833000713",
       "serverId": 713,
       "rank": 86,
-      "power": 56815851
+      "power": 56847362
      },
      {
       "name": "Captain BT",
@@ -4336,7 +4336,7 @@
       "uid": "1865797217000718",
       "serverId": 713,
       "rank": 87,
-      "power": 56756335
+      "power": 56759710
      },
      {
       "name": "Burak1071",
@@ -4344,7 +4344,7 @@
       "uid": "1514187304000713",
       "serverId": 713,
       "rank": 88,
-      "power": 56742505
+      "power": 56743005
      },
      {
       "name": "Artemis IV",
@@ -4352,7 +4352,7 @@
       "uid": "1416568609000718",
       "serverId": 713,
       "rank": 89,
-      "power": 56707017
+      "power": 56709507
      },
      {
       "name": "Marv 101",
@@ -4360,7 +4360,7 @@
       "uid": "1303573865000718",
       "serverId": 713,
       "rank": 90,
-      "power": 56655967
+      "power": 56662897
      },
      {
       "name": "moonappe",
@@ -4368,7 +4368,7 @@
       "uid": "1420456945000713",
       "serverId": 713,
       "rank": 91,
-      "power": 56286020
+      "power": 56288120
      },
      {
       "name": "DarkVIKP",
@@ -4384,7 +4384,7 @@
       "uid": "1682503107000713",
       "serverId": 713,
       "rank": 93,
-      "power": 55913611
+      "power": 55929311
      },
      {
       "name": "Creeping-Death",
@@ -4392,31 +4392,31 @@
       "uid": "1147543497000713",
       "serverId": 713,
       "rank": 94,
-      "power": 55672689
-     },
-     {
-      "name": "westy01",
-      "abbr": "ObH",
-      "uid": "1590132845000713",
-      "serverId": 713,
-      "rank": 95,
-      "power": 55587235
-     },
-     {
-      "name": "TheKauriFish",
-      "abbr": "TAC0",
-      "uid": "1469377808000713",
-      "serverId": 713,
-      "rank": 96,
-      "power": 55568615
+      "power": 55714129
      },
      {
       "name": "ChuckOfWar",
       "abbr": "P0WX",
       "uid": "1576864281000718",
       "serverId": 713,
+      "rank": 95,
+      "power": 55692350
+     },
+     {
+      "name": "westy01",
+      "abbr": "ObH",
+      "uid": "1590132845000713",
+      "serverId": 713,
+      "rank": 96,
+      "power": 55622293
+     },
+     {
+      "name": "TheKauriFish",
+      "abbr": "TAC0",
+      "uid": "1469377808000713",
+      "serverId": 713,
       "rank": 97,
-      "power": 55542940
+      "power": 55575615
      },
      {
       "name": "MED    ㅤ",
@@ -4424,31 +4424,31 @@
       "uid": "1224002376000713",
       "serverId": 713,
       "rank": 98,
-      "power": 55283655
-     },
-     {
-      "name": "Farut",
-      "abbr": "P0W",
-      "uid": "1306655933000713",
-      "serverId": 713,
-      "rank": 99,
-      "power": 55227311
-     },
-     {
-      "name": "メmakeouthill",
-      "abbr": "MSYN",
-      "uid": "1820013888000713",
-      "serverId": 713,
-      "rank": 100,
-      "power": 55030575
+      "power": 55332675
      },
      {
       "name": "makola",
       "abbr": "0RIN",
       "uid": "1262105356000713",
       "serverId": 713,
+      "rank": 99,
+      "power": 55305190
+     },
+     {
+      "name": "Farut",
+      "abbr": "P0W",
+      "uid": "1306655933000713",
+      "serverId": 713,
+      "rank": 100,
+      "power": 55231326
+     },
+     {
+      "name": "メmakeouthill",
+      "abbr": "MSYN",
+      "uid": "1820013888000713",
+      "serverId": 713,
       "rank": 101,
-      "power": 55025517
+      "power": 55033925
      },
      {
       "name": "jeje624",
@@ -4464,7 +4464,7 @@
       "uid": "1977425477000713",
       "serverId": 713,
       "rank": 103,
-      "power": 54784378
+      "power": 54785228
      },
      {
       "name": "Sugar n Spice",
@@ -4472,7 +4472,7 @@
       "uid": "1489563509000705",
       "serverId": 713,
       "rank": 104,
-      "power": 54734283
+      "power": 54738383
      },
      {
       "name": "MTK1928",
@@ -4480,7 +4480,7 @@
       "uid": "1027487504000713",
       "serverId": 713,
       "rank": 105,
-      "power": 54462097
+      "power": 54498877
      },
      {
       "name": "Kunfayakun",
@@ -4488,7 +4488,7 @@
       "uid": "1088076454000713",
       "serverId": 713,
       "rank": 106,
-      "power": 54184454
+      "power": 54191409
      },
      {
       "name": "gladiator •",
@@ -4496,7 +4496,7 @@
       "uid": "1810617178000713",
       "serverId": 713,
       "rank": 107,
-      "power": 54175013
+      "power": 54181193
      },
      {
       "name": "EL PEKAS",
@@ -4504,7 +4504,7 @@
       "uid": "1178521379000705",
       "serverId": 713,
       "rank": 108,
-      "power": 54049744
+      "power": 54051269
      },
      {
       "name": "Mr EL Chapo",
@@ -4520,7 +4520,7 @@
       "uid": "1434192026000713",
       "serverId": 713,
       "rank": 110,
-      "power": 53919123
+      "power": 53919823
      },
      {
       "name": "BROLY619",
@@ -4528,7 +4528,7 @@
       "uid": "1396582242000713",
       "serverId": 713,
       "rank": 111,
-      "power": 53776569
+      "power": 53777719
      },
      {
       "name": "ceinna",
@@ -4544,7 +4544,7 @@
       "uid": "1141304414000713",
       "serverId": 713,
       "rank": 113,
-      "power": 53744032
+      "power": 53747432
      },
      {
       "name": "Gi Joe II",
@@ -4552,7 +4552,7 @@
       "uid": "1685105674000713",
       "serverId": 713,
       "rank": 114,
-      "power": 53714036
+      "power": 53715626
      },
      {
       "name": "dupidupiduuuu",
@@ -4560,7 +4560,7 @@
       "uid": "1265729085000713",
       "serverId": 713,
       "rank": 115,
-      "power": 53609046
+      "power": 53688906
      },
      {
       "name": "Sinister Hunter",
@@ -4571,28 +4571,28 @@
       "power": 53473878
      },
      {
+      "name": "Dany Manga",
+      "abbr": "ZRPX",
+      "uid": "1421840653000714",
+      "serverId": 713,
+      "rank": 117,
+      "power": 53417785
+     },
+     {
       "name": "B0WSER",
       "abbr": "PNEM",
       "uid": "1779861844000713",
       "serverId": 713,
-      "rank": 117,
-      "power": 53299835
+      "rank": 118,
+      "power": 53307025
      },
      {
       "name": "mr619",
       "abbr": "ZRPX",
       "uid": "1921443897000713",
       "serverId": 713,
-      "rank": 118,
-      "power": 53219506
-     },
-     {
-      "name": "Dany Manga",
-      "abbr": "ZRPX",
-      "uid": "1421840653000714",
-      "serverId": 713,
       "rank": 119,
-      "power": 53168285
+      "power": 53220006
      },
      {
       "name": "Zenobiâ",
@@ -4600,7 +4600,7 @@
       "uid": "1504242842000713",
       "serverId": 713,
       "rank": 120,
-      "power": 53118244
+      "power": 53119544
      },
      {
       "name": "Smiley0013",
@@ -4608,23 +4608,23 @@
       "uid": "1336727439000713",
       "serverId": 713,
       "rank": 121,
-      "power": 53101481
-     },
-     {
-      "name": "WildHood",
-      "abbr": "TAC0",
-      "uid": "1679645807000713",
-      "serverId": 713,
-      "rank": 122,
-      "power": 53002070
+      "power": 53104831
      },
      {
       "name": "Hotchoclat",
       "abbr": "P0W",
       "uid": "2059317760000713",
       "serverId": 713,
+      "rank": 122,
+      "power": 53050287
+     },
+     {
+      "name": "WildHood",
+      "abbr": "TAC0",
+      "uid": "1679645807000713",
+      "serverId": 713,
       "rank": 123,
-      "power": 52993912
+      "power": 53012870
      },
      {
       "name": "『Angie』〆",
@@ -4632,7 +4632,7 @@
       "uid": "1631214233000718",
       "serverId": 713,
       "rank": 124,
-      "power": 52969157
+      "power": 52982657
      },
      {
       "name": "MØRAX",
@@ -4640,7 +4640,7 @@
       "uid": "1188285064000713",
       "serverId": 713,
       "rank": 125,
-      "power": 52967556
+      "power": 52969406
      },
      {
       "name": "Jessylvs",
@@ -4648,47 +4648,47 @@
       "uid": "1397058078000713",
       "serverId": 713,
       "rank": 126,
-      "power": 52931016
-     },
-     {
-      "name": "Buckythe weasel",
-      "abbr": "TAC0",
-      "uid": "1932495922000713",
-      "serverId": 713,
-      "rank": 127,
-      "power": 52677897
-     },
-     {
-      "name": "Ephedra",
-      "abbr": "P0WX",
-      "uid": "1251790297000718",
-      "serverId": 713,
-      "rank": 128,
-      "power": 52657687
-     },
-     {
-      "name": "Aj5022",
-      "abbr": "P0WX",
-      "uid": "1133174586000713",
-      "serverId": 713,
-      "rank": 129,
-      "power": 52655570
-     },
-     {
-      "name": "NerdyMom",
-      "abbr": "P0WX",
-      "uid": "1390789387000713",
-      "serverId": 713,
-      "rank": 130,
-      "power": 52618013
+      "power": 52957416
      },
      {
       "name": "xHoneybeex",
       "abbr": "P0W",
       "uid": "2059303624000713",
       "serverId": 713,
+      "rank": 127,
+      "power": 52726485
+     },
+     {
+      "name": "Buckythe weasel",
+      "abbr": "TAC0",
+      "uid": "1932495922000713",
+      "serverId": 713,
+      "rank": 128,
+      "power": 52724397
+     },
+     {
+      "name": "Ephedra",
+      "abbr": "P0WX",
+      "uid": "1251790297000718",
+      "serverId": 713,
+      "rank": 129,
+      "power": 52661587
+     },
+     {
+      "name": "Aj5022",
+      "abbr": "P0WX",
+      "uid": "1133174586000713",
+      "serverId": 713,
+      "rank": 130,
+      "power": 52658841
+     },
+     {
+      "name": "NerdyMom",
+      "abbr": "P0WX",
+      "uid": "1390789387000713",
+      "serverId": 713,
       "rank": 131,
-      "power": 52612185
+      "power": 52621743
      },
      {
       "name": "Dìnǒ Jìm",
@@ -4704,7 +4704,7 @@
       "uid": "1165175815000713",
       "serverId": 713,
       "rank": 133,
-      "power": 52396151
+      "power": 52396551
      },
      {
       "name": "Rāvyn",
@@ -4728,7 +4728,7 @@
       "uid": "1893741971000718",
       "serverId": 713,
       "rank": 136,
-      "power": 52284146
+      "power": 52288476
      },
      {
       "name": "TaeRicoSr",
@@ -4736,7 +4736,7 @@
       "uid": "1874188612000713",
       "serverId": 713,
       "rank": 137,
-      "power": 52091749
+      "power": 52109924
      },
      {
       "name": "Radi DE",
@@ -4752,23 +4752,23 @@
       "uid": "1840681923000713",
       "serverId": 713,
       "rank": 139,
-      "power": 51978336
-     },
-     {
-      "name": "メJudgeメ",
-      "abbr": "MSYN",
-      "uid": "1925998241000713",
-      "serverId": 713,
-      "rank": 140,
-      "power": 51935629
+      "power": 51985531
      },
      {
       "name": "Jurassic69",
       "abbr": "P0W",
       "uid": "1421746138000713",
       "serverId": 713,
+      "rank": 140,
+      "power": 51946947
+     },
+     {
+      "name": "メJudgeメ",
+      "abbr": "MSYN",
+      "uid": "1925998241000713",
+      "serverId": 713,
       "rank": 141,
-      "power": 51929347
+      "power": 51935629
      },
      {
       "name": "Juana Farm2",
@@ -4776,7 +4776,7 @@
       "uid": "1883596784000713",
       "serverId": 713,
       "rank": 142,
-      "power": 51925022
+      "power": 51931772
      },
      {
       "name": "JMilo",
@@ -4784,39 +4784,39 @@
       "uid": "1548837461000718",
       "serverId": 713,
       "rank": 143,
-      "power": 51884765
-     },
-     {
-      "name": "×Talan×",
-      "abbr": "ZRPX",
-      "uid": "1981932562000713",
-      "serverId": 713,
-      "rank": 144,
-      "power": 51831087
-     },
-     {
-      "name": "ИоТメDзаd",
-      "abbr": "MSYN",
-      "uid": "1536043356000713",
-      "serverId": 713,
-      "rank": 145,
-      "power": 51825562
-     },
-     {
-      "name": "Selby2026",
-      "abbr": "PNEM",
-      "uid": "1245178697000713",
-      "serverId": 713,
-      "rank": 146,
-      "power": 51715828
+      "power": 51891940
      },
      {
       "name": "Rocky1908",
       "abbr": "ZRPX",
       "uid": "1219753362000713",
       "serverId": 713,
+      "rank": 144,
+      "power": 51854982
+     },
+     {
+      "name": "×Talan×",
+      "abbr": "ZRPX",
+      "uid": "1981932562000713",
+      "serverId": 713,
+      "rank": 145,
+      "power": 51835437
+     },
+     {
+      "name": "ИоТメDзаd",
+      "abbr": "MSYN",
+      "uid": "1536043356000713",
+      "serverId": 713,
+      "rank": 146,
+      "power": 51835192
+     },
+     {
+      "name": "Selby2026",
+      "abbr": "PNEM",
+      "uid": "1245178697000713",
+      "serverId": 713,
       "rank": 147,
-      "power": 51715022
+      "power": 51722065
      },
      {
       "name": "Ninna",
@@ -4824,7 +4824,7 @@
       "uid": "1900144753000713",
       "serverId": 713,
       "rank": 148,
-      "power": 51697173
+      "power": 51700548
      },
      {
       "name": "Trumppp",
@@ -4832,22 +4832,22 @@
       "uid": "1162371049000718",
       "serverId": 713,
       "rank": 149,
-      "power": 51543349
+      "power": 51545439
      },
      {
-      "name": "Apoll Zendo",
-      "abbr": "PLHU",
-      "uid": "1503619555000713",
+      "name": "DarZoOo",
+      "abbr": "P0WX",
+      "uid": "1455401037000718",
       "serverId": 713,
       "rank": 150,
-      "power": 51407087
+      "power": 51429416
      }
     ]
    }
   },
   "server713-strongest-hero": {
    "cmd": "rank.get.by.range",
-   "receivedAt": "2026-12-19T20:43:52Z",
+   "receivedAt": "2026-12-20T12:43:34Z",
    "data": {
     "server": 713,
     "coverage": "top-150",
@@ -5129,7 +5129,7 @@
       "uid": "2019754798000713",
       "serverId": 713,
       "rank": 31,
-      "power": 4723898,
+      "power": 4726398,
       "heroId": 5001
      },
      {
@@ -5138,7 +5138,7 @@
       "uid": "1755757646000713",
       "serverId": 713,
       "rank": 32,
-      "power": 4716932,
+      "power": 4720332,
       "heroId": 5000
      },
      {
@@ -5196,21 +5196,21 @@
       "heroId": 5004
      },
      {
-      "name": "Lelouch ZeroReq",
-      "abbr": "ObH",
-      "uid": "1311924074000713",
-      "serverId": 713,
-      "rank": 39,
-      "power": 4612738,
-      "heroId": 5003
-     },
-     {
       "name": "TyIer",
       "abbr": "P0WX",
       "uid": "1000483316000716",
       "serverId": 713,
+      "rank": 39,
+      "power": 4628823,
+      "heroId": 5004
+     },
+     {
+      "name": "Lelouch ZeroReq",
+      "abbr": "ObH",
+      "uid": "1311924074000713",
+      "serverId": 713,
       "rank": 40,
-      "power": 4601073,
+      "power": 4612738,
       "heroId": 5003
      },
      {
@@ -5255,25 +5255,25 @@
       "uid": "2059058408000713",
       "serverId": 713,
       "rank": 45,
-      "power": 4565262,
+      "power": 4571262,
       "heroId": 5000
-     },
-     {
-      "name": "Scraper21",
-      "abbr": "ObH",
-      "uid": "1998862615000713",
-      "serverId": 713,
-      "rank": 46,
-      "power": 4562901,
-      "heroId": 5003
      },
      {
       "name": "Creeping-Death",
       "abbr": "P0W",
       "uid": "1147543497000713",
       "serverId": 713,
+      "rank": 46,
+      "power": 4563189,
+      "heroId": 5003
+     },
+     {
+      "name": "Scraper21",
+      "abbr": "ObH",
+      "uid": "1998862615000713",
+      "serverId": 713,
       "rank": 47,
-      "power": 4562189,
+      "power": 4562901,
       "heroId": 5003
      },
      {
@@ -5354,7 +5354,7 @@
       "uid": "1534123880000713",
       "serverId": 713,
       "rank": 56,
-      "power": 4483921,
+      "power": 4487271,
       "heroId": 5000
      },
      {
@@ -5606,7 +5606,7 @@
       "uid": "1366201812000713",
       "serverId": 713,
       "rank": 84,
-      "power": 4370513,
+      "power": 4374763,
       "heroId": 1004
      },
      {
@@ -6159,8 +6159,8 @@
       "heroId": 5003
      },
      {
-      "name": "Abelda34",
-      "abbr": "ObH2",
+      "name": "¥-AB-¥",
+      "abbr": "MSYN",
       "uid": "1405201761000713",
       "serverId": 713,
       "rank": 146,
@@ -6208,7 +6208,7 @@
   },
   "server713-alliance-power": {
    "cmd": "alliance.rank.limit",
-   "receivedAt": "2026-12-19T20:40:09Z",
+   "receivedAt": "2026-12-20T12:39:26Z",
    "data": {
     "server": 713,
     "value": "fightpower",
@@ -6219,7 +6219,7 @@
       "abbr": "P0W",
       "name": "iCe",
       "rank": 1,
-      "fightpower": 23431757732,
+      "fightpower": 23013797011,
       "members": 99,
       "leader": "RuthlessX"
      },
@@ -6228,7 +6228,7 @@
       "abbr": "ZRPX",
       "name": "ZeroPhux",
       "rank": 2,
-      "fightpower": 20483188668,
+      "fightpower": 20198289699,
       "members": 98,
       "leader": "Trip2ER"
      },
@@ -6237,7 +6237,7 @@
       "abbr": "P0WX",
       "name": "CLutcHMasTerZ",
       "rank": 3,
-      "fightpower": 20117683121,
+      "fightpower": 19962273412,
       "members": 100,
       "leader": "『SYD』"
      },
@@ -6246,8 +6246,8 @@
       "abbr": "TAC0",
       "name": "THE ACADEMY",
       "rank": 4,
-      "fightpower": 18617768844,
-      "members": 98,
+      "fightpower": 18039624574,
+      "members": 97,
       "leader": "•COCO•"
      },
      {
@@ -6255,7 +6255,7 @@
       "abbr": "PNEM",
       "name": "Pirate Nemesis",
       "rank": 5,
-      "fightpower": 16883457293,
+      "fightpower": 16576230613,
       "members": 98,
       "leader": "Smiley0013"
      },
@@ -6264,8 +6264,8 @@
       "abbr": "ObH",
       "name": "OutbreakHunters",
       "rank": 6,
-      "fightpower": 16018002407,
-      "members": 96,
+      "fightpower": 15504846779,
+      "members": 94,
       "leader": "MiMi-ReapeR"
      },
      {
@@ -6273,8 +6273,8 @@
       "abbr": "MSYN",
       "name": "MisfitSyndicate",
       "rank": 7,
-      "fightpower": 14154876022,
-      "members": 97,
+      "fightpower": 14766585052,
+      "members": 100,
       "leader": "D3møň"
      },
      {
@@ -6282,8 +6282,8 @@
       "abbr": "IRCW",
       "name": "Iron Claw",
       "rank": 8,
-      "fightpower": 12819463053,
-      "members": 85,
+      "fightpower": 13051329970,
+      "members": 87,
       "leader": "Yui QueenMelons"
      },
      {
@@ -6291,8 +6291,8 @@
       "abbr": "ObH2",
       "name": "OBH x BGT1",
       "rank": 9,
-      "fightpower": 11853842487,
-      "members": 94,
+      "fightpower": 11361633908,
+      "members": 90,
       "leader": "°BUppal°"
      },
      {
@@ -6300,7 +6300,7 @@
       "abbr": "TGS1",
       "name": "TUGA SURVIVORS",
       "rank": 10,
-      "fightpower": 10961433925,
+      "fightpower": 11172859331,
       "members": 100,
       "leader": "7division"
      },
@@ -6309,7 +6309,7 @@
       "abbr": "WaR5",
       "name": "YOUNGS",
       "rank": 11,
-      "fightpower": 10644225628,
+      "fightpower": 10830222939,
       "members": 96,
       "leader": "Concrete Col"
      },
@@ -6318,7 +6318,7 @@
       "abbr": "GAR",
       "name": "The Gardennn",
       "rank": 12,
-      "fightpower": 7601312428,
+      "fightpower": 7602023305,
       "members": 93,
       "leader": "Nine Farm"
      },
@@ -6327,7 +6327,7 @@
       "abbr": "LyNx",
       "name": "LyNx Imperium",
       "rank": 13,
-      "fightpower": 6129868162,
+      "fightpower": 6086226151,
       "members": 74,
       "leader": "BADDLEWOLF"
      },
@@ -6336,8 +6336,8 @@
       "abbr": "PLHU",
       "name": "Poland Husaria",
       "rank": 14,
-      "fightpower": 5830447728,
-      "members": 93,
+      "fightpower": 5939071925,
+      "members": 94,
       "leader": "Apoll Zendo"
      },
      {
@@ -6345,8 +6345,8 @@
       "abbr": "LoJ",
       "name": "ReBornLoJ",
       "rank": 15,
-      "fightpower": 5160551091,
-      "members": 60,
+      "fightpower": 5420907978,
+      "members": 62,
       "leader": "Sandra13"
      },
      {
@@ -6354,7 +6354,7 @@
       "abbr": "GAR2",
       "name": "The Garden 2",
       "rank": 16,
-      "fightpower": 4832766086,
+      "fightpower": 4853212673,
       "members": 52,
       "leader": "Stetson farm"
      },
@@ -6363,8 +6363,8 @@
       "abbr": "UBRK",
       "name": "UNBROKEN TEAM",
       "rank": 17,
-      "fightpower": 3665616949,
-      "members": 68,
+      "fightpower": 3835322958,
+      "members": 70,
       "leader": "⃁ CAESAR ⃁"
      },
      {
@@ -6372,7 +6372,7 @@
       "abbr": "DFMB",
       "name": "DontFarmMeBro",
       "rank": 18,
-      "fightpower": 2366179357,
+      "fightpower": 2415363750,
       "members": 50,
       "leader": "BurdPerson"
      },
@@ -6381,7 +6381,7 @@
       "abbr": "V0LF",
       "name": "°°Wolf°°",
       "rank": 19,
-      "fightpower": 2016937717,
+      "fightpower": 2036581752,
       "members": 72,
       "leader": "27Mart°"
      },
@@ -6390,7 +6390,7 @@
       "abbr": "0RIN",
       "name": "0RION",
       "rank": 20,
-      "fightpower": 1802216617,
+      "fightpower": 1821235211,
       "members": 94,
       "leader": "Sir Fdthc"
      }
@@ -6399,18 +6399,18 @@
   },
   "server713-alliance-kills": {
    "cmd": "kill.al.rank",
-   "receivedAt": "2026-12-19T20:43:10Z",
+   "receivedAt": "2026-12-20T12:43:05Z",
    "data": {
     "server": 713,
     "value": "armyKill",
-    "coverage": "top-62",
+    "coverage": "top-61",
     "alliances": [
      {
       "uid": "6e999ab705b6409b81d480b0b27c7718",
       "abbr": "P0W",
       "name": "iCe",
       "rank": 1,
-      "armyKill": 277834001,
+      "armyKill": 278108736,
       "members": 99,
       "leader": "RuthlessX"
      },
@@ -6419,7 +6419,7 @@
       "abbr": "ZRPX",
       "name": "ZeroPhux",
       "rank": 2,
-      "armyKill": 202616130,
+      "armyKill": 202791968,
       "members": 98,
       "leader": "Trip2ER"
      },
@@ -6428,7 +6428,7 @@
       "abbr": "P0WX",
       "name": "CLutcHMasTerZ",
       "rank": 3,
-      "armyKill": 171806787,
+      "armyKill": 172046016,
       "members": 100,
       "leader": "『SYD』"
      },
@@ -6437,8 +6437,8 @@
       "abbr": "TAC0",
       "name": "THE ACADEMY",
       "rank": 4,
-      "armyKill": 98011880,
-      "members": 98,
+      "armyKill": 97026594,
+      "members": 97,
       "leader": "•COCO•"
      },
      {
@@ -6446,61 +6446,61 @@
       "abbr": "ObH",
       "name": "OutbreakHunters",
       "rank": 5,
-      "armyKill": 77671714,
-      "members": 96,
+      "armyKill": 73624631,
+      "members": 94,
       "leader": "MiMi-ReapeR"
-     },
-     {
-      "uid": "a07901c969b141ad841d9f05bb17b3a1",
-      "abbr": "PNEM",
-      "name": "Pirate Nemesis",
-      "rank": 6,
-      "armyKill": 55983273,
-      "members": 98,
-      "leader": "Smiley0013"
      },
      {
       "uid": "831072ec9c1143769731fbf36e60824e",
       "abbr": "MSYN",
       "name": "MisfitSyndicate",
-      "rank": 7,
-      "armyKill": 46860123,
-      "members": 97,
+      "rank": 6,
+      "armyKill": 61811564,
+      "members": 100,
       "leader": "D3møň"
      },
      {
-      "uid": "7c75363d050441549b693721ac85b2d6",
-      "abbr": "ObH2",
-      "name": "OBH x BGT1",
-      "rank": 8,
-      "armyKill": 39092730,
-      "members": 94,
-      "leader": "°BUppal°"
+      "uid": "a07901c969b141ad841d9f05bb17b3a1",
+      "abbr": "PNEM",
+      "name": "Pirate Nemesis",
+      "rank": 7,
+      "armyKill": 56336077,
+      "members": 98,
+      "leader": "Smiley0013"
      },
      {
       "uid": "006a74e3948e44888519cfb8948bd987",
       "abbr": "IRCW",
       "name": "Iron Claw",
-      "rank": 9,
-      "armyKill": 34464513,
-      "members": 85,
+      "rank": 8,
+      "armyKill": 34890960,
+      "members": 87,
       "leader": "Yui QueenMelons"
      },
      {
       "uid": "2fa5027d575a48e19a6d636fa333d6c2",
       "abbr": "TGS1",
       "name": "TUGA SURVIVORS",
-      "rank": 10,
-      "armyKill": 29808131,
+      "rank": 9,
+      "armyKill": 29857983,
       "members": 100,
       "leader": "7division"
+     },
+     {
+      "uid": "7c75363d050441549b693721ac85b2d6",
+      "abbr": "ObH2",
+      "name": "OBH x BGT1",
+      "rank": 10,
+      "armyKill": 25518751,
+      "members": 89,
+      "leader": "°BUppal°"
      },
      {
       "uid": "e8f30038f5a0489b9ec9bb05cad4f806",
       "abbr": "GAR",
       "name": "The Gardennn",
       "rank": 11,
-      "armyKill": 21629452,
+      "armyKill": 21674008,
       "members": 93,
       "leader": "Nine Farm"
      },
@@ -6509,8 +6509,8 @@
       "abbr": "PLHU",
       "name": "Poland Husaria",
       "rank": 12,
-      "armyKill": 16709098,
-      "members": 93,
+      "armyKill": 16801265,
+      "members": 90,
       "leader": "Apoll Zendo"
      },
      {
@@ -6518,7 +6518,7 @@
       "abbr": "WaR5",
       "name": "YOUNGS",
       "rank": 13,
-      "armyKill": 16583178,
+      "armyKill": 16613364,
       "members": 96,
       "leader": "Concrete Col"
      },
@@ -6527,8 +6527,8 @@
       "abbr": "LoJ",
       "name": "ReBornLoJ",
       "rank": 14,
-      "armyKill": 8863483,
-      "members": 60,
+      "armyKill": 12568509,
+      "members": 62,
       "leader": "Sandra13"
      },
      {
@@ -6536,7 +6536,7 @@
       "abbr": "GAR2",
       "name": "The Garden 2",
       "rank": 15,
-      "armyKill": 8336569,
+      "armyKill": 8379563,
       "members": 52,
       "leader": "Stetson farm"
      },
@@ -6545,7 +6545,7 @@
       "abbr": "LyNx",
       "name": "LyNx Imperium",
       "rank": 16,
-      "armyKill": 6197846,
+      "armyKill": 6210179,
       "members": 74,
       "leader": "BADDLEWOLF"
      },
@@ -6554,8 +6554,8 @@
       "abbr": "UBRK",
       "name": "UNBROKEN TEAM",
       "rank": 17,
-      "armyKill": 4084570,
-      "members": 68,
+      "armyKill": 4053628,
+      "members": 70,
       "leader": "⃁ CAESAR ⃁"
      },
      {
@@ -6563,7 +6563,7 @@
       "abbr": "DFMB",
       "name": "DontFarmMeBro",
       "rank": 18,
-      "armyKill": 2361086,
+      "armyKill": 2371779,
       "members": 50,
       "leader": "BurdPerson"
      },
@@ -6572,7 +6572,7 @@
       "abbr": "V0LF",
       "name": "°°Wolf°°",
       "rank": 19,
-      "armyKill": 2248700,
+      "armyKill": 2251612,
       "members": 72,
       "leader": "27Mart°"
      },
@@ -6581,25 +6581,16 @@
       "abbr": "0RIN",
       "name": "0RION",
       "rank": 20,
-      "armyKill": 1430850,
+      "armyKill": 1433138,
       "members": 94,
       "leader": "Sir Fdthc"
-     },
-     {
-      "uid": "39a4502374084468937b2fb774f1c7c8",
-      "abbr": "UCKS",
-      "name": "DOMSUB",
-      "rank": 21,
-      "armyKill": 1197540,
-      "members": 46,
-      "leader": "FRANKUK"
      },
      {
       "uid": "94fb62b5bc16494b9dcd96abe4ec3272",
       "abbr": "BBOX",
       "name": "Krynth Bloc",
-      "rank": 22,
-      "armyKill": 999070,
+      "rank": 21,
+      "armyKill": 1000227,
       "members": 45,
       "leader": "VantaVeil007"
      },
@@ -6607,17 +6598,26 @@
       "uid": "4e862a99f0e34bfd8757f99113ec0723",
       "abbr": "PAKL",
       "name": "PakLand",
-      "rank": 23,
-      "armyKill": 799166,
+      "rank": 22,
+      "armyKill": 799256,
       "members": 81,
       "leader": "GoldenMonica"
+     },
+     {
+      "uid": "39a4502374084468937b2fb774f1c7c8",
+      "abbr": "UCKS",
+      "name": "DOMSUB",
+      "rank": 23,
+      "armyKill": 787117,
+      "members": 45,
+      "leader": "FRANKUK"
      },
      {
       "uid": "87ef9ec28a3a4abcbb0c105f60529f0d",
       "abbr": "Drkh",
       "name": "Dark horse",
       "rank": 24,
-      "armyKill": 719622,
+      "armyKill": 720117,
       "members": 31,
       "leader": "Joegas"
      },
@@ -6626,7 +6626,7 @@
       "abbr": "Cbd",
       "name": "Masihor",
       "rank": 25,
-      "armyKill": 621621,
+      "armyKill": 621664,
       "members": 42,
       "leader": "Ksizzle"
      },
@@ -6635,7 +6635,7 @@
       "abbr": "NBRO",
       "name": "NewBrotherhood",
       "rank": 26,
-      "armyKill": 553094,
+      "armyKill": 554141,
       "members": 100,
       "leader": "DasBöse"
      },
@@ -6653,7 +6653,7 @@
       "abbr": "Blue",
       "name": "1Life1Luv",
       "rank": 28,
-      "armyKill": 323569,
+      "armyKill": 324096,
       "members": 14,
       "leader": "Beamandcoke"
      },
@@ -6662,7 +6662,7 @@
       "abbr": "Fly7",
       "name": "WarZone713",
       "rank": 29,
-      "armyKill": 285670,
+      "armyKill": 285774,
       "members": 7,
       "leader": "Survivor7Mxz9d"
      },
@@ -6689,7 +6689,7 @@
       "abbr": "UKLS",
       "name": "HÜKÜMDAR",
       "rank": 32,
-      "armyKill": 250591,
+      "armyKill": 250602,
       "members": 24,
       "leader": "Cdoggraww"
      },
@@ -6698,7 +6698,7 @@
       "abbr": "IPRD",
       "name": "Indomilitary",
       "rank": 33,
-      "armyKill": 243645,
+      "armyKill": 243688,
       "members": 12,
       "leader": "Pelenggwapo"
      },
@@ -6707,7 +6707,7 @@
       "abbr": "FIR3",
       "name": "DRAGON S",
       "rank": 34,
-      "armyKill": 187112,
+      "armyKill": 187125,
       "members": 20,
       "leader": "Survivor7Mxsdu"
      },
@@ -6716,7 +6716,7 @@
       "abbr": "XxxO",
       "name": "Alkaabi",
       "rank": 35,
-      "armyKill": 159748,
+      "armyKill": 159791,
       "members": 14,
       "leader": "Menj"
      },
@@ -6725,7 +6725,7 @@
       "abbr": "L2k",
       "name": "L2k",
       "rank": 36,
-      "armyKill": 136145,
+      "armyKill": 136148,
       "members": 8,
       "leader": "Pupettina"
      },
@@ -6734,7 +6734,7 @@
       "abbr": "CDDD",
       "name": "CIDADE DE DEUS",
       "rank": 37,
-      "armyKill": 124395,
+      "armyKill": 124410,
       "members": 18,
       "leader": "zezinhooo"
      },
@@ -6770,7 +6770,7 @@
       "abbr": "adx7",
       "name": "RAID7o",
       "rank": 41,
-      "armyKill": 94565,
+      "armyKill": 94762,
       "members": 5,
       "leader": "Survivor8Maxxx"
      },
@@ -6779,7 +6779,7 @@
       "abbr": "SPOR",
       "name": "Les Spartiates",
       "rank": 42,
-      "armyKill": 92126,
+      "armyKill": 92235,
       "members": 16,
       "leader": "‏Aréstop"
      },
@@ -6788,7 +6788,7 @@
       "abbr": "mlnf",
       "name": "WINN",
       "rank": 43,
-      "armyKill": 92044,
+      "armyKill": 92103,
       "members": 6,
       "leader": "ImAtram"
      },
@@ -6797,7 +6797,7 @@
       "abbr": "Nofw",
       "name": "Nofearwarriors",
       "rank": 44,
-      "armyKill": 90906,
+      "armyKill": 91008,
       "members": 16,
       "leader": "Survivor7MxzXw"
      },
@@ -6808,14 +6808,14 @@
       "rank": 45,
       "armyKill": 76277,
       "members": 7,
-      "leader": "Survivor7MxrBw"
+      "leader": "angel2o25"
      },
      {
       "uid": "58084b85f16c4ffc82ba61d3c688aa40",
       "abbr": "JAG1",
       "name": "EXCALIBUR POWER",
       "rank": 46,
-      "armyKill": 72871,
+      "armyKill": 72872,
       "members": 7,
       "leader": "Mgl mb"
      },
@@ -6842,7 +6842,7 @@
       "abbr": "Ella",
       "name": "Ella",
       "rank": 49,
-      "armyKill": 51953,
+      "armyKill": 51976,
       "members": 5,
       "leader": "Rj slemani"
      },
@@ -6851,7 +6851,7 @@
       "abbr": "C13V",
       "name": "CobraVenom13",
       "rank": 50,
-      "armyKill": 44948,
+      "armyKill": 45904,
       "members": 12,
       "leader": "Teddy5400"
      },
@@ -6878,7 +6878,7 @@
       "abbr": "IMR",
       "name": "iron misery",
       "rank": 53,
-      "armyKill": 25275,
+      "armyKill": 25308,
       "members": 2,
       "leader": "chappie86"
      },
@@ -6901,19 +6901,10 @@
       "leader": "Mozz76"
      },
      {
-      "uid": "3f3a0ba4e1714a819adadfe93b38fb1a",
-      "abbr": "PAK0",
-      "name": "devil143",
-      "rank": 56,
-      "armyKill": 21535,
-      "members": 1,
-      "leader": "malik Faheem G"
-     },
-     {
       "uid": "d768e74326154bb58f66e4e35e1d3e70",
       "abbr": "AOm",
       "name": "Alpha omega",
-      "rank": 57,
+      "rank": 56,
       "armyKill": 21406,
       "members": 6,
       "leader": "Chchchchia"
@@ -6922,7 +6913,7 @@
       "uid": "5f78dacbc80a45068071e365287d4ddf",
       "abbr": "FBlN",
       "name": "Fatal Bastion",
-      "rank": 58,
+      "rank": 57,
       "armyKill": 12650,
       "members": 3,
       "leader": "CEssmat"
@@ -6931,7 +6922,7 @@
       "uid": "3d5fd4f387c241e68309b458bc659371",
       "abbr": "US12",
       "name": "Rainbow candy",
-      "rank": 59,
+      "rank": 58,
       "armyKill": 9011,
       "members": 4,
       "leader": "BounceConnect"
@@ -6940,8 +6931,8 @@
       "uid": "244817fb63f14061a5d6c87bfc7d5da3",
       "abbr": "LYR3",
       "name": "TR2",
-      "rank": 60,
-      "armyKill": 6111,
+      "rank": 59,
+      "armyKill": 6193,
       "members": 2,
       "leader": "Johnny Cloaca"
      },
@@ -6949,8 +6940,8 @@
       "uid": "4190f83c98c34f06814680fc2606cd20",
       "abbr": "HRX",
       "name": "HoodRatz",
-      "rank": 61,
-      "armyKill": 2874,
+      "rank": 60,
+      "armyKill": 2887,
       "members": 1,
       "leader": "XKasperX"
      },
@@ -6958,7 +6949,7 @@
       "uid": "fbff302f796948e794bcd24fc3961061",
       "abbr": "Bora",
       "name": "CRAKUBr",
-      "rank": 62,
+      "rank": 61,
       "armyKill": 1673,
       "members": 4,
       "leader": "The ReaPeR"
