@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "server": 713,
- "collectedAt": "2026-12-22T12:19:27Z",
+ "collectedAt": "2026-12-23T12:34:46Z",
  "source": {
   "request": "world.get.alliance.city.info",
   "args": [
@@ -16,6 +16,14 @@
    "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
    "state": 1,
    "allianceName": "ZeroPhux",
+   "server": 713
+  },
+  {
+   "cityId": 4,
+   "tag": "P0W",
+   "allianceId": "6e999ab705b6409b81d480b0b27c7718",
+   "state": 1,
+   "allianceName": "iCe",
    "server": 713
   },
   {
@@ -41,6 +49,14 @@
    "tag": "PLHU",
    "allianceId": "fef95967709348219cad18bd84d7c9e5",
    "name": "Arłamów",
+   "state": 1,
+   "allianceName": "Poland Husaria",
+   "server": 713
+  },
+  {
+   "cityId": 8,
+   "tag": "PLHU",
+   "allianceId": "fef95967709348219cad18bd84d7c9e5",
    "state": 1,
    "allianceName": "Poland Husaria",
    "server": 713
@@ -84,6 +100,14 @@
    "name": "Dino Land",
    "state": 1,
    "allianceName": "TUGA SURVIVORS",
+   "server": 713
+  },
+  {
+   "cityId": 14,
+   "tag": "LoJ",
+   "allianceId": "124ccb656bef4c7ca505d4613a6387ba",
+   "state": 1,
+   "allianceName": "ReBornLoJ",
    "server": 713
   },
   {
@@ -132,6 +156,14 @@
    "allianceId": "1b46dee5a7a749ebb77abee1188fbe2d",
    "state": 1,
    "allianceName": "YOUNGS",
+   "server": 713
+  },
+  {
+   "cityId": 22,
+   "tag": "TAC0",
+   "allianceId": "46316a1fc7b64268825b02f9e4b68aec",
+   "state": 1,
+   "allianceName": "THE ACADEMY",
    "server": 713
   },
   {
@@ -213,6 +245,14 @@
    "server": 713
   },
   {
+   "cityId": 32,
+   "tag": "IRCW",
+   "allianceId": "006a74e3948e44888519cfb8948bd987",
+   "state": 1,
+   "allianceName": "Iron Claw",
+   "server": 713
+  },
+  {
    "cityId": 33,
    "tag": "UBRK",
    "allianceId": "d807994e286944cc8d5f3867bc5325ce",
@@ -226,6 +266,15 @@
    "tag": "LyNx",
    "allianceId": "820f89992a6c4728855b95b52c70db5c",
    "name": "BLOODMOON",
+   "state": 1,
+   "allianceName": "LyNx Imperium",
+   "server": 713
+  },
+  {
+   "cityId": 37,
+   "tag": "LyNx",
+   "allianceId": "820f89992a6c4728855b95b52c70db5c",
+   "name": "QUARTER MOON",
    "state": 1,
    "allianceName": "LyNx Imperium",
    "server": 713
@@ -247,6 +296,23 @@
    "server": 713
   },
   {
+   "cityId": 40,
+   "tag": "UBRK",
+   "allianceId": "d807994e286944cc8d5f3867bc5325ce",
+   "name": " Al-Maghrib ",
+   "state": 1,
+   "allianceName": "UNBROKEN TEAM",
+   "server": 713
+  },
+  {
+   "cityId": 41,
+   "tag": "P0WX",
+   "allianceId": "fa79d643de2d4b62a8ebdd0898c16aba",
+   "state": 1,
+   "allianceName": "CLutcHMasTerZ",
+   "server": 713
+  },
+  {
    "cityId": 42,
    "tag": "P0WX",
    "allianceId": "fa79d643de2d4b62a8ebdd0898c16aba",
@@ -261,6 +327,14 @@
    "name": "NEW MOON ",
    "state": 1,
    "allianceName": "LyNx Imperium",
+   "server": 713
+  },
+  {
+   "cityId": 44,
+   "tag": "UCKS",
+   "allianceId": "39a4502374084468937b2fb774f1c7c8",
+   "state": 1,
+   "allianceName": "DOMSUB",
    "server": 713
   },
   {
@@ -313,6 +387,14 @@
    "server": 713
   },
   {
+   "cityId": 58,
+   "tag": "ZRPX",
+   "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
+   "state": 1,
+   "allianceName": "ZeroPhux",
+   "server": 713
+  },
+  {
    "cityId": 59,
    "tag": "TAC0",
    "allianceId": "46316a1fc7b64268825b02f9e4b68aec",
@@ -321,11 +403,12 @@
    "server": 713
   },
   {
-   "cityId": 72,
-   "tag": "IRCW",
-   "allianceId": "006a74e3948e44888519cfb8948bd987",
+   "cityId": 73,
+   "tag": "PNEM",
+   "allianceId": "a07901c969b141ad841d9f05bb17b3a1",
+   "name": "Morrocoy",
    "state": 1,
-   "allianceName": "Iron Claw",
+   "allianceName": "Pirate Nemesis",
    "server": 713
   },
   {
@@ -379,11 +462,10 @@
   },
   {
    "cityId": 98,
-   "tag": "IRCW",
-   "allianceId": "006a74e3948e44888519cfb8948bd987",
-   "name": "Ironhaven",
+   "tag": "ObH",
+   "allianceId": "da479517b37a4daa9bc10b04a2c38845",
    "state": 1,
-   "allianceName": "Iron Claw",
+   "allianceName": "OutbreakHunters",
    "server": 713
   },
   {
