@@ -23,6 +23,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "wSNBNvE6bz4",
+          "title": "دليل عصر الديناصورات – الجزء الأول | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-23",
+          "duration": 323,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "mioml5c3fnQ",
           "title": "لا تضيع جواهرك! أفضل مشتريات 6 متاجر | Last Z: Survival Shooter",
           "format": "video",
