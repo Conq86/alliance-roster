@@ -535,6 +535,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "U0sqUbFQCe8",
+          "title": "Episode 2 | LastZ Podcast | Teaser",
+          "format": "video",
+          "published": "2026-12-23",
+          "duration": 15,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "8R5lXQOcig0",
           "title": "Episode 1 Migration | Power Hour | Last Z",
           "format": "video",
