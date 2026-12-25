@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "server": 713,
- "collectedAt": "2026-12-24T12:19:46Z",
+ "collectedAt": "2026-12-25T12:21:33Z",
  "source": {
   "request": "world.get.alliance.city.info",
   "args": [
@@ -20,6 +20,14 @@
   },
   {
    "cityId": 2,
+   "tag": "P0W",
+   "allianceId": "6e999ab705b6409b81d480b0b27c7718",
+   "state": 1,
+   "allianceName": "iCe",
+   "server": 713
+  },
+  {
+   "cityId": 3,
    "tag": "P0W",
    "allianceId": "6e999ab705b6409b81d480b0b27c7718",
    "state": 1,
@@ -267,6 +275,7 @@
    "cityId": 32,
    "tag": "IRCW",
    "allianceId": "006a74e3948e44888519cfb8948bd987",
+   "name": "Ironforge",
    "state": 1,
    "allianceName": "Iron Claw",
    "server": 713
@@ -307,11 +316,11 @@
   },
   {
    "cityId": 37,
-   "tag": "LyNx",
-   "allianceId": "820f89992a6c4728855b95b52c70db5c",
-   "name": "QUARTER MOON",
+   "tag": "MSYN",
+   "allianceId": "831072ec9c1143769731fbf36e60824e",
+   "name": "Olaf War",
    "state": 1,
-   "allianceName": "LyNx Imperium",
+   "allianceName": "MisfitSyndicate",
    "server": 713
   },
   {
