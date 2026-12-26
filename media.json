@@ -23,6 +23,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "AbnUxcanERk",
+          "title": "More Than a Game ,My Unforgettable 2026 Journey | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-25",
+          "duration": 403,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "wSNBNvE6bz4",
           "title": "دليل عصر الديناصورات – الجزء الأول | Last Z: Survival Shooter",
           "format": "video",
