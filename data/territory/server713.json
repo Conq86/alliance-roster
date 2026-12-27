@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "server": 713,
- "collectedAt": "2026-12-26T12:30:38Z",
+ "collectedAt": "2026-12-27T12:17:07Z",
  "source": {
   "request": "world.get.alliance.city.info",
   "args": [
