@@ -23,6 +23,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "wFpMAkymrxc",
+          "title": "موسم الديناصورات (2): أفضل المكافآت | Last Z: Survival Shooter",
+          "format": "video",
+          "published": "2026-12-27",
+          "duration": 365,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "AbnUxcanERk",
           "title": "More Than a Game ,My Unforgettable 2026 Journey | Last Z: Survival Shooter",
           "format": "video",
