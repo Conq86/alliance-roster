@@ -624,14 +624,25 @@
     return {lines: out, total, top};
   }
   /* The four gear tiles: their "Lv.NN" is white print, top-left weapon, top-right helmet,
-     bottom-left armor, bottom-right boots. */
-  function heroGear(white, width, height, popupTop) {
-    const lv = white.map(l => ({l, m: String(l.t).replace(/[oO]/g, '0').match(/^\s*L\s*[vy]{0,2}\s*[.:,]?\s*(\d{2,3})\s*$/i)}))
-      .filter(x => x.m && midY(x.l) > height * 0.15 && midY(x.l) < height * 0.55);
+     bottom-left armor, bottom-right boots. Phones of another shape place the tiles at other heights,
+     so the two rows are told apart by the gap between them. With one row in sight, it is the upper row
+     when it sits nearer the name than the power (at = {nameY, powerY}); without those, by its height. */
+  function heroGear(white, width, height, popupTop, at = {}) {
+    const lo = at.nameY != null ? at.nameY + 0.03 * height : height * 0.1, hi = at.powerY != null ? at.powerY : height * 0.65;
+    // A gear level is 100 at most, so three digits over 100 are a dot misread as a digit ("Lv760").
+    const lvOf = t => { const m = String(t).replace(/[oO]/g, '0').match(/^\s*L\s*[vy¥]{0,2}\s*[.:,i|!']?\s*(\d{2,3})\s*$/i); return m && (+m[1] <= 100 ? +m[1] : m[1].length === 3 ? +m[1].slice(1) : null); };
+    const lv = white.map(l => ({l, level: lvOf(l.t)})).filter(x => x.level != null && x.level >= 1 && midY(x.l) > lo && midY(x.l) < hi);
+    const ys = lv.map(x => midY(x.l)).sort((a, b) => a - b);
+    let split = null;
+    if (ys.length && ys[ys.length - 1] - ys[0] > 0.06 * height) {
+      let gap = 0; for (let i = 1; i < ys.length; i++) if (ys[i] - ys[i - 1] > gap) { gap = ys[i] - ys[i - 1]; split = (ys[i] + ys[i - 1]) / 2; }
+    } else if (ys.length) {
+      const y = ys[0], upper = at.nameY != null && at.powerY != null ? y - at.nameY < 0.45 * (at.powerY - at.nameY) : y < height * 0.33;
+      split = upper ? y + 1 : y - 1;
+    }
     const pick = (left, upper) => {
-      const hits = lv.filter(x => (midX(x.l) < width / 2) === left)
-        .filter(x => upper ? midY(x.l) < height * 0.33 : midY(x.l) >= height * 0.33);
-      return hits.length === 1 ? {level: +hits[0].m[1], box: hits[0].l.b, covered: popupTop < hits[0].l.b[1] + (hits[0].l.b[3] - hits[0].l.b[1]) * 4.5} : null;
+      const hits = lv.filter(x => (midX(x.l) < width / 2) === left).filter(x => upper ? midY(x.l) < split : midY(x.l) >= split);
+      return hits.length === 1 ? {level: hits[0].level, box: hits[0].l.b, covered: popupTop < hits[0].l.b[1] + (hits[0].l.b[3] - hits[0].l.b[1]) * 4.5} : null;
     };
     return [pick(true, true), pick(false, true), pick(true, false), pick(false, false)];
   }
@@ -670,15 +681,32 @@
     if (slots.slice(full + 1).some(x => x.lit >= 0.1)) return null;
     return {full, partial};
   }
-  /* The hero's name, top left in pale yellow, as black on white for the OCR. */
+  /* The hero's name, top left in pale yellow, as black on white for the OCR. Phones differ in shape and
+     in how far the game sits below the status bar, so the name's line is found by its ink: in the top
+     part of the screen, right of the rank letter, the densest band of pale yellow print. Its top and
+     bottom come back on the image as nameTop and nameBottom. */
+  const nameInk = (d, j) => d[j] > 215 && d[j + 1] > 185 && d[j] - d[j + 2] > 40;
+  function heroNameBand(img) {
+    const W = img.width, u = W / 1054, d = img.data, x0 = Math.round(W * 0.17), x1 = Math.round(W * 0.62), Y = Math.round(img.height * 0.16);
+    const runs = [];
+    let run = null;
+    for (let y = 0; y < Y; y++) {
+      let n = 0; for (let x = x0; x < x1; x++) if (nameInk(d, (y * W + x) * 4)) n++;
+      if (n >= 3) { if (run && y - run.b <= 4 * u) { run.b = y; run.ink += n; } else runs.push(run = {t: y, b: y, ink: n}); }
+    }
+    const fit = runs.filter(r => r.b - r.t + 1 >= 25 * u && r.b - r.t + 1 <= 110 * u).sort((a, b) => b.ink - a.ink);
+    return fit.length && fit[0].ink >= 600 * u * u ? {top: fit[0].t, bottom: fit[0].b} : null;
+  }
   function heroNameImage(img) {
-    const W = img.width, x0 = Math.round(W * 0.17), x1 = Math.round(W * 0.62), y0 = Math.round(img.height * 0.035), y1 = Math.round(img.height * 0.072);
+    const W = img.width, u = W / 1054, band = heroNameBand(img);
+    const x0 = Math.round(W * 0.17), x1 = Math.round(W * 0.62);
+    const y0 = band ? Math.max(0, band.top - Math.round(10 * u)) : Math.round(img.height * 0.035), y1 = band ? Math.min(img.height, band.bottom + Math.round(10 * u)) : Math.round(img.height * 0.072);
     const w = x1 - x0, h = y1 - y0, out = new Uint8ClampedArray(w * h * 4).fill(255), d = img.data;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const j = ((y + y0) * W + x + x0) * 4, k = (y * w + x) * 4;
-      if (d[j] > 215 && d[j + 1] > 185 && d[j] - d[j + 2] > 40) out[k] = out[k + 1] = out[k + 2] = 0;
+      if (nameInk(d, j)) out[k] = out[k + 1] = out[k + 2] = 0;
     }
-    return {width: w, height: h, data: out};
+    return {width: w, height: h, data: out, nameTop: band ? band.top : null, nameBottom: band ? band.bottom : null};
   }
   /* The Mythic "+N" on a gear tile, yellow print just above the hexes, as black on white at 3x for
      the OCR. Two cut-offs give two reads; a digit only counts when both agree. */
@@ -694,19 +722,50 @@
     return {width: W2, height: H2, data: out};
   }
   const plusDigit = t => { const m = String(t || '').replace(/\s/g, '').match(/^\+([0-6])$/); return m ? +m[1] : null; };
-  /* What one screenshot shows. ocr: {width, height, name, dark, white}. */
+  /* A screenshot from a phone with few pixels, scaled up (bilinear) so the OCR sees print the size it
+     reads well. The game draws by the screen's width, so 1054 px wide is the size the readers know. */
+  function scaleImage(img, f) {
+    const W = Math.round(img.width * f), H = Math.round(img.height * f), out = new Uint8ClampedArray(W * H * 4), d = img.data, w = img.width, h = img.height;
+    for (let y = 0; y < H; y++) {
+      const sy = Math.min(h - 1, Math.max(0, (y + 0.5) / f - 0.5)), y0 = Math.floor(sy), y1 = Math.min(h - 1, y0 + 1), fy = sy - y0;
+      for (let x = 0; x < W; x++) {
+        const sx = Math.min(w - 1, Math.max(0, (x + 0.5) / f - 0.5)), x0 = Math.floor(sx), x1 = Math.min(w - 1, x0 + 1), fx = sx - x0, o = (y * W + x) * 4;
+        for (let c = 0; c < 4; c++) {
+          const a = d[(y0 * w + x0) * 4 + c], b = d[(y0 * w + x1) * 4 + c], e = d[(y1 * w + x0) * 4 + c], g = d[(y1 * w + x1) * 4 + c];
+          out[o + c] = (a * (1 - fx) + b * fx) * (1 - fy) + (e * (1 - fx) + g * fx) * fy;
+        }
+      }
+    }
+    return {width: W, height: H, data: out};
+  }
+  /* What one screenshot shows. ocr: {width, height, name, nameY, dark, white, plus, level}.
+     When the name doesn't read but the shot plainly is a hero screen (two or more gear tiles, the power
+     popup, or the power under the hero), the read comes back with hero null for the player to name. */
   function readHeroShot(ocr, heroes, img) {
     const pl = heroPowerLines(ocr.dark || []);
     const names = heroes.map(h => ({id: h.key, name: h.name}));
     const hit = matchName(ocr.name, names);
-    if (!hit) return {flag: 'hero-name', read: ocr.name};
-    const popup = Object.values(pl.lines).some(v => v != null);
-    const gear = heroGear(ocr.white || [], ocr.width, ocr.height, popup ? pl.top : Infinity);
+    const popup = Object.values(pl.lines).filter(v => v != null).length >= 2;
+    const stats = heroScreenStats(ocr.white || [], ocr.width);
+    // The power read on its own (digits only) is trusted over the line read, which can take in the icon.
+    if (stats && ocr.power !== undefined) stats.power = heroPowerText(ocr.power);
+    const gear = heroGear(ocr.white || [], ocr.width, ocr.height, popup ? pl.top : Infinity, {nameY: ocr.nameY, powerY: stats ? stats.box[1] : null});
+    if (!hit && !popup && !stats && gear.filter(Boolean).length < 2) return {flag: 'hero-name', read: ocr.name};
     if (img) gear.forEach(g => { if (g && !g.covered) g.hex = gearHexes(img, g.box); });
     // Without the popup, the hero screen still shows the level, the power and ATK, DEF and troops.
-    const screen = popup ? null : heroScreenStats(ocr.white || [], ocr.width);
+    const screen = popup ? null : stats && stats.power ? stats : null;
     if (screen) screen.level = heroScreenLevel(ocr.level);
-    return {hero: hit.id, lines: popup ? pl.lines : null, total: pl.total, screen, gear: gear.map((g, i) => g && {level: g.level, hex: g.hex || null, mythic: (ocr.plus || [])[i] ?? null, box: g.box, covered: g.covered})};
+    return {hero: hit ? hit.id : null, lines: popup ? pl.lines : null, total: pl.total, power: stats ? stats.power : pl.total, screen, gear: gear.map((g, i) => g && {level: g.level, hex: g.hex || null, mythic: (ocr.plus || [])[i] ?? null, box: g.box, covered: g.covered})};
+  }
+  /* Shots whose name didn't read join the hero of another shot with the same power, when only one
+     hero has it. The rest stay unnamed for the player to pick. */
+  function joinUnnamed(reads) {
+    for (const r of reads) {
+      if (r.hero || r.power == null) continue;
+      const same = [...new Set(reads.filter(x => x.hero && x.power === r.power).map(x => x.hero))];
+      if (same.length === 1) { r.hero = same[0]; r.joined = true; }
+    }
+    return reads;
   }
   /* The hero screen's power (the one number with two or more comma groups) and the ATK, DEF and troop
      numbers in the row under the level bar: left, middle and right thirds. */
@@ -721,6 +780,28 @@
     };
     return {power: +big[0].m[0].replace(/,/g, ''), box: p.b, atk: at(0, 1 / 3), def: at(1 / 3, 2 / 3), troops: at(2 / 3, 1)};
   }
+  /* The power number alone, cut away from the shield icon on its left and the (i) on its right, as
+     black on white for a digits-only OCR: on small screenshots the icon reads as a leading "1". The
+     white print is split into blobs by the gaps between them; the number is the widest group of blobs
+     that sit close together. */
+  function heroPowerImage(img, box) {
+    const u = img.width / 1054, d = img.data, y0 = Math.max(0, box[1]), y1 = Math.min(img.height, box[3]);
+    const cols = [];
+    for (let x = Math.max(0, box[0] - 10); x < Math.min(img.width, box[2] + 10); x++) {
+      let n = 0; for (let y = y0; y < y1; y++) if (gray(d, (y * img.width + x) * 4) >= 236) n++;
+      cols.push({x, on: n >= 2});
+    }
+    const groups = [];
+    let g = null, gap = 0;
+    for (const c of cols) {
+      if (c.on) { if (g && gap < 20 * u) g.b = c.x; else groups.push(g = {a: c.x, b: c.x}); gap = 0; } else gap++;
+    }
+    const best = groups.sort((p, q) => (q.b - q.a) - (p.b - p.a))[0];
+    if (!best || best.b - best.a < 80 * u) return null;
+    return inkImage(img, best.a - 4 * u, y0 - 4 * u, best.b - best.a + 8 * u, y1 - y0 + 8 * u, (r, g2, b) => (r * 299 + g2 * 587 + b * 114) / 1000 >= 200, 2);
+  }
+  // A power read is kept only when it is one number with two or more comma groups.
+  const heroPowerText = t => { const m = String(t || '').replace(/\s/g, '').replace(/[.]/g, ',').match(/^(\d{1,3}(?:,\d{3}){2,})$/); return m ? +m[1].replace(/,/g, '') : null; };
   // The "Lv.160" on the bar under the power: pale yellow print, as black on white for the OCR.
   function heroLevelImage(img, box) {
     const u = img.width / 1054;
@@ -1682,6 +1763,6 @@
   }
 
   return {refugeeJob, refugeeListWhole, isRefugeeList, refugeeCards, refugeeCard, refugeeCardImages, refugeePopupImages, refugeePopupGrade, readRefugeePopup, mergeRefugeeReads, invertImage, vehicleImages, vehicleShotKind, readVehicleUpgrade, modBar, readModify, readModule, mergeVehicleReads, squadTab, squadBadges, squadTiles, badgeDigit, squadFace, faceBottom, iconGray, faceScore, matchFace, isTicked, badgeImages, squadHeaderImages, squadDigit, squadPower, squadTroops, lightCards, cardImage, cardNumberImage, capacityLines, troopRow, troopCount, mergeSquadReads,
-    inkImage, labelGlyphs, confirmLabel, colorWords, RESEARCH_INK, strictInk, wordImage, researchLabel, treeTitleImage, placeTreeShot, overviewNameImages, treeNameCost, assignTrees, gearPlusImage, plusDigit, mergeHeroReads, heroNameImage, heroPowerLines, heroScreenStats, heroLevelImage, solveHeroScreen, heroGear, gearHexes, readHeroShot, solveHero, whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
+    inkImage, labelGlyphs, confirmLabel, colorWords, RESEARCH_INK, strictInk, wordImage, researchLabel, treeTitleImage, placeTreeShot, overviewNameImages, treeNameCost, assignTrees, gearPlusImage, plusDigit, mergeHeroReads, heroNameImage, heroNameBand, joinUnnamed, scaleImage, heroPowerImage, heroPowerText, heroPowerLines, heroScreenStats, heroLevelImage, solveHeroScreen, heroGear, gearHexes, readHeroShot, solveHero, whichTab, readLevel, levelGlyphs, nameImage, levelImage, popupMasks, glyphs, vector, classifyDigit, loadTemplates, encodeTemplate,
     buildingNames, matchName, findGrid, slotTiles, grayOf, slotDiff, alignShots, joinShots, assign, orderFlags, pluginParts, matchPlugin, pluginLevels, readPlugin, assignPlugins, isStarUp, skillSlots, powerReads, statValue, readStarUp, GW, GH};
 });

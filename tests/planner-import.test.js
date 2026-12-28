@@ -424,6 +424,70 @@ test('the hero screen\'s power and stat row are read only where they sit, one nu
   assert.strictEqual(I.heroScreenStats([...white, {t: '1,234,567', b: [272, 900, 600, 950]}], 1054), null);
 });
 
+/* Phones of other shapes: the hero's name, the gear rows and the power are found by what's on screen,
+   not at fixed heights made for one phone. */
+test('the hero name line is found by its ink wherever the phone puts it, and its band comes back with it', () => {
+  const NAME = [245, 225, 150], BG = [150, 110, 60];
+  for (const [w, h, top] of [[1054, 2576, 119], [868, 1886, 130], [1179, 2556, 260], [720, 1600, 70]]) {
+    const img = blank(w, h, BG), u = w / 1054, th = Math.round(55 * u);
+    // The name, and the smaller badge row under it that must not be taken for it.
+    for (let k = 0; k < 4; k++) fill(img, Math.round(w * 0.21) + k * Math.round(40 * u), top, Math.round(26 * u), th, NAME);
+    fill(img, Math.round(w * 0.21), top + th + Math.round(20 * u), Math.round(40 * u), Math.round(50 * u), NAME);
+    const b = I.heroNameBand(img);
+    assert.ok(b && Math.abs(b.top - top) <= 1 && Math.abs(b.bottom - (top + th - 1)) <= 1, `${w}x${h}: ${JSON.stringify(b)}`);
+    const n = I.heroNameImage(img);
+    assert.strictEqual(n.nameTop, b.top);
+    assert.ok(n.height < 120 * u);
+  }
+  // No name at all: the band is the usual place, and nothing is said about where the name is.
+  assert.strictEqual(I.heroNameImage(blank(1054, 2576, BG)).nameTop, null);
+});
+
+test('gear rows are told apart by the gap between them, on any phone shape, and a dot misread as 7 still reads', () => {
+  const line = (t, x, y) => ({t, b: [x, y, x + 100, y + 30]});
+  // An iPhone-shaped shot: the upper row sits lower than on the phone the old fixed heights were made for.
+  const tall = [line('Lv.65', 58, 523), line('L¥.60', 744, 523), line('Lv760', 58, 851), line('Lv.60', 744, 851), line('You got a Lv.60 Boomer Spoils!', 263, 600)];
+  assert.deepStrictEqual(I.heroGear(tall, 868, 1886, Infinity, {nameY: 150, powerY: 1290}).map(g => g && g.level), [65, 60, 60, 60]);
+  assert.deepStrictEqual(I.heroGear(tall, 868, 1886, Infinity).map(g => g && g.level), [65, 60, 60, 60]);
+  // One row in sight: upper or lower by whether it sits nearer the name or the power.
+  assert.deepStrictEqual(I.heroGear(tall.slice(0, 2), 868, 1886, Infinity, {nameY: 150, powerY: 1290}).map(g => g && g.level), [65, 60, null, null]);
+  assert.deepStrictEqual(I.heroGear(tall.slice(2, 4), 868, 1886, Infinity, {nameY: 150, powerY: 1290}).map(g => g && g.level), [null, null, 60, 60]);
+  // A real 100 stays 100; three digits over 100 can't be a gear level.
+  assert.deepStrictEqual(I.heroGear([line('Lv.100', 58, 523), line('Lv.60', 744, 523)], 868, 1886, Infinity).map(g => g && g.level).slice(0, 2), [100, 60]);
+});
+
+test('the power is read on its own, and only a clean number with comma groups is kept', () => {
+  assert.strictEqual(I.heroPowerText('4,414,463'), 4414463);
+  assert.strictEqual(I.heroPowerText(' 4,230,995\n'), 4230995);
+  assert.strictEqual(I.heroPowerText('4.230.995'), 4230995);
+  assert.strictEqual(I.heroPowerText('4,414,4632'), null);
+  assert.strictEqual(I.heroPowerText('4414463'), null);
+  // The shield icon is cut away: the widest group of close blobs is the number.
+  const W = [250, 250, 250], img = blank(1054, 400, [120, 80, 40]);
+  fill(img, 280, 100, 50, 60, W);
+  for (let k = 0; k < 7; k++) fill(img, 380 + k * 45, 105, 30, 50, W);
+  fill(img, 760, 105, 30, 30, W);
+  const p = I.heroPowerImage(img, [270, 95, 800, 165]);
+  assert.ok(p && p.width >= 2 * 300 && p.width <= 2 * 320, String(p && p.width));
+});
+
+test('a hero screen whose name won\'t read is kept for the player to name, or joins the shot with the same power', () => {
+  const heroes = combat.heroes;
+  const white = [{t: 'Lv.60', b: [71, 595, 173, 628]}, {t: 'Lv.60', b: [917, 596, 1019, 628]}, {t: 'Lv.60', b: [71, 1157, 172, 1185]}, {t: 'Lv.60', b: [917, 1151, 1019, 1185]}, {t: '4,230,995', b: [272, 1817, 796, 1903]}];
+  const r = I.readHeroShot({width: 1054, height: 2576, name: '', dark: [], white, plus: [], level: 'Lv.60', power: '4,230,995'}, heroes, null);
+  assert.strictEqual(r.flag, undefined);
+  assert.strictEqual(r.hero, null);
+  assert.strictEqual(r.screen.power, 4230995);
+  // Nothing that looks like a hero screen: skipped as before.
+  assert.strictEqual(I.readHeroShot({width: 1054, height: 2576, name: '', dark: [], white: [], plus: []}, heroes, null).flag, 'hero-name');
+  // A power that doesn't read cleanly isn't taken as the game's power.
+  assert.strictEqual(I.readHeroShot({width: 1054, height: 2576, name: 'Nyx', dark: [], white, plus: [], power: '14,230,9951'}, heroes, null).screen, null);
+  const joined = I.joinUnnamed([{shot: 1, hero: null, power: 4230995}, {shot: 2, hero: 'nyx', power: 4230995}, {shot: 3, hero: null, power: 1}]);
+  assert.deepStrictEqual(joined.map(x => x.hero), ['nyx', 'nyx', null]);
+  // Two named heroes with the same power: no guess.
+  assert.strictEqual(I.joinUnnamed([{shot: 1, hero: null, power: 5}, {shot: 2, hero: 'nyx', power: 5}, {shot: 3, hero: 'alma', power: 5}])[0].hero, null);
+});
+
 test('promotion hexes are counted slot by slot, and the "+N" label, frame and art above them are not hexes', () => {
   const BG = [160, 126, 55], Y = [250, 230, 40], O = [244, 125, 0], CREAM = [250, 245, 225], DARK = [70, 60, 40];
   const box = [300, 100, 400, 130], X0 = 250, y0 = 100;
