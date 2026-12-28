@@ -1036,36 +1036,53 @@
   }
   // Hero screen and its power popup: the popup's lines are exact, and the hero screen shows the gear tiles the popup covers.
   async function readHeroShots(files){
-    const reads=[],bad=[],a=combatState(),acc=engine.account(a),linesOf=h=>engine.hero(h,a,acc)?.lines||{};
-    const gearIds=[1,2,3,4].map(s=>Object.fromEntries(combatData.equip.filter(e=>e.slot===s).map(e=>[e.quality,combatData.keys.equip[e.id]])));
+    const reads=[],bad=[];
     for(const [n,file] of files.entries()){
       shotStatus(`Reading screenshot ${n+1} of ${files.length}…`);
       let img;try{img=await fileImage(file);}catch(_){bad.push(n+1);continue;}
-      const m=Imp.popupMasks(img),name=(await ocrText(Imp.heroNameImage(img),'7')).trim();
+      // Small screenshots are scaled up to the width the readers know, so their print reads as well.
+      if(img.width<1000)img=Imp.scaleImage(img,1054/img.width);
+      const m=Imp.popupMasks(img),nameImg=Imp.heroNameImage(img),name=(await ocrText(nameImg,'7')).trim(),nameY=nameImg.nameTop!=null?(nameImg.nameTop+nameImg.nameBottom)/2:null;
       const dark=await ocrLines(m.dark,'11'),white=await ocrLines(m.white,'11');
-      const pl=Imp.heroPowerLines(dark),pop=Object.values(pl.lines).some(v=>v!=null);
-      const gear=Imp.heroGear(white,img.width,img.height,pop?pl.top:Infinity),plus=[];
+      const pl=Imp.heroPowerLines(dark),pop=Object.values(pl.lines).filter(v=>v!=null).length>=2,st=Imp.heroScreenStats(white,img.width);
+      const gear=Imp.heroGear(white,img.width,img.height,pop?pl.top:Infinity,{nameY,powerY:st?st.box[1]:null}),plus=[];
       // A Mythic "+N" counts only when two different cut-offs read the same digit.
       for(const g of gear){if(!g||g.covered){plus.push(null);continue;}const x=Imp.plusDigit(await ocrOnly(Imp.gearPlusImage(img,g.box,false),'+0123456')),y=Imp.plusDigit(await ocrOnly(Imp.gearPlusImage(img,g.box,true),'+0123456'));plus.push(x!=null&&x===y?x:null);}
       // Without the popup, the level bar under the power is read too.
-      const st=pop?null:Imp.heroScreenStats(white,img.width),level=st?await ocrText(Imp.heroLevelImage(img,st.box),'7'):'';
-      const r=Imp.readHeroShot({width:img.width,height:img.height,name,dark,white,plus,level},combatData.heroes,img);
+      const level=!pop&&st?await ocrText(Imp.heroLevelImage(img,st.box),'7'):'';
+      // The power under the hero, read again on its own with digits only.
+      const pw=st&&Imp.heroPowerImage(img,st.box),power=pw?await ocrOnly(pw,'0123456789,'):st?null:undefined;
+      const r=Imp.readHeroShot({width:img.width,height:img.height,name,nameY,dark,white,plus,level,power},combatData.heroes,img);
       if(r.flag){bad.push(n+1);continue;}
       reads.push({...r,shot:n+1});
     }
-    const by={},heroes=[];for(const r of reads)(by[r.hero]||=[]).push(r);
+    return heroResult(Imp.joinUnnamed(reads),bad,files.length);
+  }
+  // Works the hero reads out against the planner. Reads with no hero (the name didn't read) wait for the player to name them.
+  function heroResult(reads,bad,files){
+    const a=combatState(),acc=engine.account(a),linesOf=h=>engine.hero(h,a,acc)?.lines||{};
+    const gearIds=[1,2,3,4].map(s=>Object.fromEntries(combatData.equip.filter(e=>e.slot===s).map(e=>[e.quality,combatData.keys.equip[e.id]])));
+    const by={},heroes=[];for(const r of reads)if(r.hero)(by[r.hero]||=[]).push(r);
     for(const [id,list] of Object.entries(by)){
-      const raw=combatData.heroes.find(h=>h.key===id),shots=list.map(r=>r.shot),m=Imp.mergeHeroReads(list);
-      if(m.flag){heroes.push({id,shots,flags:[{type:m.flag}],values:{},set:{}});continue;}
+      const raw=combatData.heroes.find(h=>h.key===id),shots=list.map(r=>r.shot),picked=list.some(r=>r.picked),m=Imp.mergeHeroReads(list);
+      if(m.flag){heroes.push({id,shots,picked,flags:[{type:m.flag}],values:{},set:{}});continue;}
       const s=m.lines?Imp.solveHero(m,raw,gearIds,combatData.heroGates.gearCap,linesOf):Imp.solveHeroScreen(m,raw,gearIds,combatData.heroGates.gearCap,h=>engine.hero(h,a,acc)||{power:0},a.owned[id]||null);
       const set=Object.fromEntries(Object.entries(s.values).filter(([k,v])=>byKey.has(k)&&current(k)!==v));
       const read=k=>k in s.values&&byKey.has(k)?s.values[k]:current(k),b=combatState(read),now=b.owned[id]&&engine.hero(b.owned[id],b,engine.account(b));
       // Lines that come from the account, not the hero: when they differ, the planner's account settings are off.
       const mine=now?.lines||{},account=['structure','techs','vehicle'].filter(k=>m.lines&&m.lines[k]!=null&&Math.round(mine[k]||0)!==m.lines[k]).map(k=>({k,game:m.lines[k],planner:Math.round(mine[k]||0)}));
-      heroes.push({id,shots,flags:s.flags,values:s.values,set,total:m.total??m.screen?.power,screen:!m.lines,after:Math.round(now?.power||0),before:Math.round(a.owned[id]&&engine.hero(a.owned[id],a,acc)?.power||0),account});
+      heroes.push({id,shots,picked,flags:s.flags,values:s.values,set,total:m.total??m.screen?.power,screen:!m.lines,after:Math.round(now?.power||0),before:Math.round(a.owned[id]&&engine.hero(a.owned[id],a,acc)?.power||0),account});
     }
-    const rows=heroes.filter(h=>Object.keys(h.set).length).map(h=>({key:'hero:'+h.id,set:h.set,hero:h,doubt:h.flags.some(f=>f.type==='hero-total'||f.type==='hero-gear-fixed')}));
-    return {kind:'heroes',heroes,rows,flags:[],bad,files:files.length};
+    // A hero picked by the player whose numbers fit no setting is not saved ticked.
+    const rows=heroes.filter(h=>Object.keys(h.set).length).map(h=>({key:'hero:'+h.id,set:h.set,hero:h,doubt:h.flags.some(f=>f.type==='hero-total'||f.type==='hero-gear-fixed')||(h.picked&&h.after!==h.total)}));
+    const unnamed=reads.filter(r=>!r.hero).map(r=>r.shot);
+    return {kind:'heroes',heroes,rows,flags:[],bad,files,reads,unnamed};
+  }
+  // The player names a hero screenshot whose name didn't read; the reads are worked out again with it.
+  function pickShotHero(n,id){
+    const r=shot?.result;if(!r||r.kind!=='heroes'||!combatData.heroes.some(h=>h.key===id))return;
+    const reads=r.reads.map(x=>x.shot===n?{...x,hero:id,picked:true}:x);
+    shot.result=heroResult(reads,r.bad,r.files);
   }
   // Techs overview and tree screens. The overview marks whole trees MAX; a tree screen sets each node it shows.
   async function readResearchShots(files){
@@ -1354,7 +1371,7 @@
         <p class="p-note">Screenshots are read on this device and never uploaded. You'll see every change before anything is saved.</p>`;
     }
     const r=s.result,warn=r.flags.map(fl=>shotFlagText(fl,r)).filter(Boolean);
-    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':r.kind==='squads'?'an Edit Troops screen':r.kind==='vehicle'?'a vehicle Upgrade, Modify or Exterior Module screen':r.kind==='refugees'?'the Refugee List or a refugee popup':r.kind==='heroes'?'a hero screen (no hero name read at the top)':r.kind==='research'?'Techs or a research tree':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
+    if(r.bad.length)warn.unshift(`Screenshot${r.bad.length>1?'s':''} ${r.bad.join(', ')} didn't look like ${r.kind==='plugins'?'a plugin popup':r.kind==='squads'?'an Edit Troops screen':r.kind==='vehicle'?'a vehicle Upgrade, Modify or Exterior Module screen':r.kind==='refugees'?'the Refugee List or a refugee popup':r.kind==='heroes'?'a hero screen (no hero name, gear or power read)':r.kind==='research'?'Techs or a research tree':'the Building List'}, so ${r.bad.length>1?'they were':'it was'} skipped.`);
     const list=warn.length?`<ul class="p-shot-flags">${warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:'';
     const changed=r.rows.filter(x=>x.set||x.to!==x.from||(x.key2&&x.to2!==x.from2));
     let body;
@@ -1401,12 +1418,16 @@
         const name=hero(h.id)?.name||title(h.id),row=r.rows.find(x=>x.hero===h),notes=h.flags.map(f=>heroFlagText(f,name)).filter(Boolean);
         // The hero screen alone gives the level and gear; the rest of the hero shows only in the power popup.
         if(h.screen&&h.after!==h.total&&!h.flags.some(f=>f.type==='hero-screen-gear'))notes.push(`Only the hero screen was read, so ${name}'s level and gear were taken. Stars, skills, exclusive weapon and Hall of Honor show in the power popup (tap the power), so add it to match the game.`);
+        if(h.picked)notes.push(h.after===h.total?`You named ${name} on a screenshot, and the game's power matches, so the read fits.`:`You named ${name} on a screenshot. The power doesn't match yet, so it starts unticked: check it's the right hero.`);
         for(const x of h.account||[])notes.push(`${name}'s popup shows ${heroLineName[x.k]} ${fmt(x.game)}; the planner gives ${fmt(x.planner)} from your account settings, so those settings are off, not ${name}.`);
         const check=h.total!=null?` Power in the game ${fmt(h.total)}, planner ${h.after===h.total?`<strong>${fmt(h.after)}, a match</strong>`:fmt(h.after)}${h.after!==h.before?` after saving (${fmt(h.before)} now)`:''}.`:'';
         const changes=row?Object.entries(row.set).map(([k,v])=>`${esc(byKey.get(k).name.slice(name.length+1))} ${fmt(current(k))} → ${fmt(v)}`).join(', '):'';
         return `<li class="${row?.doubt?'doubt':''}">${row?`<input type="checkbox" data-shot-row="${esc(row.key)}" ${row.doubt?'':'checked'} aria-label="Save ${esc(name)}"> `:''}<strong>${esc(name)}</strong> (screenshot ${h.shots.join(', ')}).${check} ${row?`<small>${changes}</small>`:h.flags.some(f=>f.type==='hero-popup'||f.type==='hero-differ')?'':'<small>Already matches the planner.</small>'}${notes.length?`<ul class="p-shot-flags">${notes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</li>`;
       }).join('');
-      body=`<p>Read ${r.heroes.length} hero${r.heroes.length===1?'':'es'} from ${r.files} screenshot${r.files>1?'s':''}.</p>${list}<ul class="p-shot-reads">${items}</ul>`;
+      // Hero screens whose name didn't read: the player says which hero each one is.
+      const choices=combatData.heroes.map(h=>({id:h.key,name:hero(h.key)?.name||title(h.key)})).sort((x,y)=>x.name.localeCompare(y.name));
+      const ask=(r.unnamed||[]).map(n=>`<li class="doubt">Screenshot ${n} is a hero screen, but the hero's name didn't read. Which hero is it? <span class="p-shot-form"><select data-shot-hero="${n}" aria-label="Hero on screenshot ${n}"><option value="">Pick the hero</option>${choices.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select> <button class="p-shot-open" data-action="shot-hero-pick" data-shot="${n}">Read it as this hero</button></span></li>`).join('');
+      body=`<p>Read ${r.heroes.length} hero${r.heroes.length===1?'':'es'} from ${r.files} screenshot${r.files>1?'s':''}.</p>${list}${ask?`<ul class="p-shot-reads">${ask}</ul>`:''}<ul class="p-shot-reads">${items}</ul>`;
     }else if(r.kind==='plugins'){
       const pops=r.reads.map(x=>x.flag?`<li class="warn">Screenshot ${x.shot}: ${esc(shotReadText[x.flag]||shotReadText.stats)}</li>`:`<li>Screenshot ${x.shot}: ${esc(pluginName(x.chip+1))}, ${plugStep(combatData.chips[x.chip],x.level)}, power ${fmt(x.power)}${x.checked?', stats match':''}</li>`).join('');
       body=`<p>Formation ${ROMAN[r.formation]}: read ${r.rows.length} of 4 plugins.</p><ul class="p-shot-reads">${pops}</ul>${list}
@@ -1823,6 +1844,7 @@
     if (action === 'import') { root.querySelector('[data-import]').click(); return; }
     if (action === 'shot-open') { shot={kind:['plugins','heroes','research','squads','vehicle','refugees'].includes(b.dataset.kind)?b.dataset.kind:'buildings',formation:formation||0,result:null,busy:false,error:''}; drawer(shotView(),'shot-import'); return; }
     if (action === 'shot-again') { if(shot){shot.result=null;shot.error='';drawer(shotView(),'shot-import');} return; }
+    if (action === 'shot-hero-pick') { const n=Number(b.dataset.shot),id=root.querySelector(`[data-shot-hero="${n}"]`)?.value;if(shot&&id){pickShotHero(n,id);drawer(shotView(),'shot-import');} return; }
     if (action === 'shot-apply') return applyShots();
     if (action === 'requirements') return includeRequirements();
     if (action === 'undo' && undo) { const old=clone(store); store=undo; undo=old; save(); message='Previous edit restored. Undo again to redo.'; render(); return; }
