@@ -23,6 +23,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "g49jROKrqA4",
+          "title": "Last Z: Survival Shooter | Thank You, Everyone!",
+          "format": "video",
+          "published": "2026-12-28",
+          "duration": 50,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "wFpMAkymrxc",
           "title": "موسم الديناصورات (2): أفضل المكافآت | Last Z: Survival Shooter",
           "format": "video",
