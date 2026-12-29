@@ -61,6 +61,11 @@ class BaseLink:
     def take_replies(self) -> List[Reply]:
         raise NotImplementedError
 
+    def server_messages(self) -> Optional[int]:
+        """How many messages from the game server the reply handler has seen since the helpers
+        loaded, replies to other screens and server pushes included; None if unknown."""
+        return None
+
     def close(self) -> None:
         pass
 
@@ -144,6 +149,12 @@ class GameLink(BaseLink):
 
     def agent_stats(self) -> dict:
         return self.script.exports_sync.stats()
+
+    def server_messages(self) -> Optional[int]:
+        try:
+            return int(self.agent_stats().get("handlerCalls"))
+        except Exception:  # unknown is safer than a wrong count
+            return None
 
     def close(self) -> None:
         try:

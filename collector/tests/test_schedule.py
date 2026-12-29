@@ -12,7 +12,7 @@ from pow_collector.publish import PublishError
 from pow_collector.store import read_json, write_json
 from pow_collector.timeutil import iso, utc_now
 
-from .helpers import AID
+from .helpers import AID, FakeGame
 from .test_alliances import game, run_cli
 
 GOOD = {"result": "ok", "reason": None, "lastGoodCollectedAt": "2026-12-12T13:00:38Z",
@@ -283,3 +283,92 @@ def test_attach_failure_like_dec_14_counts_as_not_ready(tmp_path, monkeypatch):
     code = cli.cmd_collect(config_mod.load_config(local=False), cli.build_parser().parse_args(["collect"]))
     assert code == cli.EXIT_NOT_READY and "unable to find process" in status(tmp_path)["reason"]
     assert not list((tmp_path / "collector" / "runs").glob("attempts-*.json"))
+
+
+# -- a game kicked by the server while still showing its player (2026-12-28 to 12-29) ------------
+
+class Counting:
+    """Wraps a fake game with the reply handler's message count, like the real agent's."""
+
+    def __init__(self, g, chatter=0):
+        self.g, self.chatter, self.n = g, chatter, 0
+
+    def __getattr__(self, name):
+        return getattr(self.g, name)
+
+    def request(self, spec):
+        before = len(self.g.replies)
+        cmd = self.g.request(spec)
+        self.n += len(self.g.replies) - before
+        return cmd
+
+    def server_messages(self):
+        self.n += self.chatter  # server pushes that aren't replies to us
+        return self.n
+
+
+def test_kicked_game_that_answers_nothing_is_restarted_once_and_read(tmp_path, monkeypatch):
+    # Dec 28: the client still showed the spare account's player, but every request went
+    # unanswered (the game had been kicked by the server). The run restarts it and reads.
+    dead, fresh = Counting(FakeGame({})), Counting(game())
+    calls, connect, ensure, close = _restart_world(monkeypatch, dead, fresh)
+    code = _run_with(tmp_path, monkeypatch, connect, ensure, close, ("collect", "--launch"),
+                     {"observer_uid": "1638000000000864"})
+    assert code == cli.EXIT_OK
+    assert calls["ensure"] == [True, True] and calls["closed"] == 2
+    assert status(tmp_path)["result"] == "ok"
+
+
+def test_kicked_game_without_launch_fails_with_the_reason(tmp_path, monkeypatch):
+    dead = Counting(FakeGame({}))
+    calls, connect, ensure, close = _restart_world(monkeypatch, dead, game())
+    code = _run_with(tmp_path, monkeypatch, connect, ensure, close, ("collect",), {})
+    assert code == cli.EXIT_FAILED and calls["closed"] == 0
+    assert "server connection is down" in status(tmp_path)["reason"]
+
+
+def test_still_dead_after_one_restart_fails_without_a_second_restart(tmp_path, monkeypatch):
+    calls, connect, ensure, close = _restart_world(monkeypatch, Counting(FakeGame({})), Counting(FakeGame({})))
+    code = _run_with(tmp_path, monkeypatch, connect, ensure, close, ("collect", "--launch"), {})
+    assert code == cli.EXIT_FAILED and calls["ensure"] == [True, True]
+    assert "server connection is down" in status(tmp_path)["reason"]
+
+
+def test_unanswered_requests_while_the_server_still_talks_is_not_a_dead_link(tmp_path, monkeypatch):
+    # The server is pushing messages, so the connection is alive: a missing reply is some other
+    # problem, and restarting the game would not fix it.
+    quiet = Counting(FakeGame({}), chatter=1)
+    calls, connect, ensure, close = _restart_world(monkeypatch, quiet, game())
+    code = _run_with(tmp_path, monkeypatch, connect, ensure, close, ("collect", "--launch"), {})
+    assert code == cli.EXIT_FAILED and calls["closed"] == 0
+    assert "server connection is down" not in status(tmp_path)["reason"]
+
+
+def test_check_reports_a_logged_out_client_and_does_not_crash(monkeypatch, capsys):
+    # PR 70 shipped `check` with a NameError on its new login line; it must run end to end.
+    class Stub:
+        def __init__(self, uid):
+            self.uid = uid
+
+        def status(self):
+            return {"network": True, "msgDefines": True, "handler": True}
+
+        def own_account(self):
+            return {"uid": self.uid}
+
+        def own_alliance_id(self):
+            return ""
+
+        def agent_stats(self):
+            return {"handlerCalls": 0}
+
+        def eval(self, expr, timeout=15.0):
+            return {}
+
+        def close(self):
+            pass
+
+    for uid, code, word in (("1638000000000864", 0, "READY"), ("", 2, "no player is logged in")):
+        monkeypatch.setattr(cli, "connect", lambda cfg, timeout, s=Stub(uid): s)
+        assert cli.cmd_check({"game": {}}, None) == code
+        assert word in capsys.readouterr().out

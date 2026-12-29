@@ -28,8 +28,9 @@ from typing import List, Optional
 
 from . import __version__
 from . import artlinks
+from . import game
 from .alliance_reads import build_info, build_tech, tech_catalog
-from .collect import CollectError, Options, run_collection, wait_until_ready
+from .collect import CollectError, Options, heard_nothing, run_collection, wait_until_ready
 from .config import REPO_ROOT, ConfigError, alliance_dir, alliances, load_config, main_alliance, repo_path
 from .link import GameLink, LinkError
 from .normalize import build_snapshot
@@ -225,8 +226,6 @@ def cmd_collect(cfg: dict, args) -> int:
 
 
 def _collect(cfg: dict, args) -> int:
-    from . import game
-
     repo = REPO_ROOT
     pub = cfg["publish"]
     targets = alliances(cfg, args.alliance)
@@ -262,31 +261,63 @@ def _collect(cfg: dict, args) -> int:
         login_wait = float(cfg["game"].get("login_wait_s", 120))
         link = connect(cfg, timeout=ready_timeout if launched else 60)
         wait_until_ready(link, ready_timeout if launched else 60)
-        try:
-            game.wait_until_logged_in(link, ready_timeout if launched else login_wait)
-        except game.NotLoggedIn as exc:
-            # A game left open can be disconnected back to its login screen and never log in again
-            # by itself. Restart it once through game.launch; a fresh start logs in on its own.
-            if launched or not args.launch or not cfg["game"].get("restart_if_logged_out", True):
-                raise
-            log.warning("%s Restarting the game.", exc)
-            link.close()
-            link = None
+        # A game left open can lose its server session two ways and never recover by itself:
+        # sent back to its login screen (2026-12-18), or kicked while the client still shows its
+        # player (2026-12-28). Either way a scheduled run (--launch) restarts it once through
+        # game.launch, and a fresh start logs in on its own. Never more than one restart a run.
+        can_restart = (not launched and args.launch and cfg["game"].get("restart_if_logged_out", True))
+
+        def restart(why: str):
+            nonlocal link, launched
+            log.warning("%s Restarting the game.", why)
+            if link is not None:
+                link.close()
+                link = None
             game.close(cfg["game"])
             launched = game.ensure_running(cfg["game"], allow_launch=True)
             link = connect(cfg, timeout=ready_timeout)
             wait_until_ready(link, ready_timeout)
             game.wait_until_logged_in(link, ready_timeout)
+
+        try:
+            game.wait_until_logged_in(link, ready_timeout if launched else login_wait)
+        except game.NotLoggedIn as exc:
+            if not can_restart:
+                raise
+            can_restart = False
+            restart(str(exc))
         game.check_account(link, cfg["game"], [a.get("id") for a in cfg["alliances"]])
         # Every alliance's last good list, not just this run's: an alliance found by its tag
         # keeps its ID, and a player who moved between alliances keeps their profile.
         previous = {key: st.previous() for key, st in stores.items()}
-        opts = Options(profiles=not args.no_profiles, rankings=not args.no_rankings,
-                       extended_wait_s=ready_timeout if launched else 0,
-                       all_profiles=args.all_profiles, previous=previous, only=[a["key"] for a in targets],
-                       alliance_info=not args.no_alliance_reads, alliance_tech=not args.no_alliance_reads,
-                       tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]})
-        collection = run_collection(link, cfg, opts)
+
+        def collect_once():
+            opts = Options(profiles=not args.no_profiles, rankings=not args.no_rankings,
+                           extended_wait_s=ready_timeout if launched else 0,
+                           all_profiles=args.all_profiles, previous=previous, only=[a["key"] for a in targets],
+                           alliance_info=not args.no_alliance_reads, alliance_tech=not args.no_alliance_reads,
+                           tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]})
+            before = link.server_messages()
+            got = run_collection(link, cfg, opts)
+            after = link.server_messages()
+            # Dead only if nothing came back AND the game's reply handler heard nothing at all from
+            # the server meanwhile: a slow or refusing server still sends something. An unknown
+            # count never counts as dead, so the game is only restarted on proof.
+            silent = before is not None and after is not None and after == before
+            return got, heard_nothing(got) and silent
+
+        collection, dead = collect_once()
+        if dead:
+            reason = ("the game's server connection is down: no request got a reply and the client "
+                      "heard nothing from the server")
+            if can_restart:
+                can_restart = False
+                restart(reason + ".")
+                game.check_account(link, cfg["game"], [a.get("id") for a in cfg["alliances"]])
+                collection, dead = collect_once()
+            if dead:
+                for ac in collection.alliances.values():
+                    ac.error = f"{reason}; {ac.error}"
     except (game.WrongAccount, game.GameNotReady) as exc:
         return fail(str(exc), EXIT_NOT_READY)
     except LinkError as exc:
