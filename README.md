@@ -376,6 +376,10 @@ Type a name or a line and get the game's colour tags to paste into a profile sig
 
 The State 713 page also draws the map scan (`data/intel/map713.json`, written by `collector/pow_collector/worldscan.py`): every tile read on the game's hex grid, coloured by alliance, with the capital zone outlined, a tag filter, tap-to-see, and a "Shields up" list that counts down. The scan is off by default (`worldscan` in `collector/config.json`). Each run reads at most `max_requests` cells with the usual 4 to 12 second gaps: the capital zone first (`focus`), then the next part of a slow sweep of the whole map. A record field is published only once `worldscan.fields` says which one it is (learned with `discover --map-bytes` and `decode-points`); until then only X and Y are.
 
+## Duel planner (`?view=duelplan`)
+
+Each Alliance Duel day's theme (from `data/events/schedule.json`) and, once the game's own points table is in `data/duel/points.json`, a score sheet per day and a "Where to spend" list: type what you have saved and each item goes to the day it scores most. `points.json` ships empty on purpose: points are added only from the game's data tables, each with its source row. Plans stay on the phone. `?view=duel` still opens Events, as before.
+
 ## Leaders' war kit
 
 - **Members → Download spreadsheet (CSV)**: the whole member list of the alliance on screen from the daily read: name, player ID, rank, power, kills, HQ, peak power, migration power, the five-part power split, likes, flag, home state, join date and when the profile was read. Opens in Excel, Google Sheets and Numbers. Names that start like a formula get a `'` in front so they can never run as one. Built by `export-core.js`.

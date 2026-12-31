@@ -73,3 +73,11 @@
 .pow-statemap .sm-legend i { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .3rem; vertical-align: middle; }
 .pow-statemap .small-btn.on { outline: 2px solid currentColor; }
 .pow-statemap .sm-find { font: inherit; padding: .35rem .6rem; margin-left: .4rem; }
+
+/* Duel planner */
+.pow-duel .dl-days { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
+.pow-duel .small-btn.on { outline: 2px solid currentColor; }
+.pow-duel .dl-h { font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+.pow-duel .dl-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.pow-duel .dl-table th, .pow-duel .dl-table td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid rgba(127,127,127,.25); }
+.pow-duel .dl-table input { width: 6.5rem; font: inherit; padding: .3rem .4rem; }

@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "source": null,
+  "note": "Points per action for each Alliance Duel day, from the game's own data tables. Empty until they are read and checked; the planner shows only the themes until then.",
+  "days": {}
+}
