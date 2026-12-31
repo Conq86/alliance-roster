@@ -351,6 +351,16 @@ Open Menu → War room → **Participation**, or `?view=attendance` (`&event=<id
 - **Leaders** press **New event**: title, kind, date, the line (60% by default) and which alliances count (POW, POWX). Then add a check for the start, middle and end of the fight, each one of three ways: **Read screenshots** of an in-game list of the players in the fight (read on the device with the planner's screenshot reader; nothing is uploaded), **paste names** (for example text copied from a screenshot with press and hold in Photos), or **tick members**. A line matches a member when it holds their whole name, or is one letter off it (two for long names) and no other member is as close; everything else is listed as unmatched for a tick by hand. Only player IDs are saved, and each event keeps a snapshot of who counted, so later roster changes never rewrite it.
 - **Saving** uses the same war-room boards and leaders' key as the SvS plan (`participation` kind; one board per event and an `index` board listing them) on a `Participation` tab. Rules and matching: `participation-core.js`. Tests: `tests/participation-core.test.js`.
 
+## Join POW (recruiting)
+
+Open Menu → Alliance → **Join POW**, or `?view=recruit` (also `?view=join`). Replaces the spreadsheet shuffle for players moving to POW or POWX.
+
+- **What each alliance asks**: power and HQ needed, members and whether it is full, straight from the game's own alliance settings in the daily read (`data/roster/info.json`, `data/alliances/<key>/info.json`), with how old that read is.
+- **Apply**: game name, player ID, state, power, migration score, which alliance, an invite code if a leader gave one, and how to reach them. A player ID can apply once a day; at most 80 applications a day in all. The page reminds movers not to raise power before migrating.
+- **Leaders** open **Leaders: applications and invite codes** with their game name and the leaders' key (the key is never stored on the device): every application with whether the typed power meets the line, whether the code was a real invite, and, for a player already in POW or POWX, their numbers from the daily read; set **Waiting / Accepted / Declined / Joined**; **Download spreadsheet (CSV)**; make or remove **invite codes** (kept in a private Script Property, `RECRUIT_CODES`, and never sent to members).
+- **Where it is kept**: a private `Recruits` tab of the submissions Sheet (`recruitApply`, `recruitList`, `recruitStatus`, `recruitCodes` in `apps-script/submissions/Code.gs`). Nothing about applicants is published on the site. Rules: `recruit-core.js`. Tests: `tests/recruit-core.test.js`.
+- **Not yet**: reading an applicant's game profile by their player ID needs a step in the daily read on the PC; until it is switched on, power and migration score are as the player typed them, and the page says so.
+
 ## Leaders' war kit
 
 - **Members → Download spreadsheet (CSV)**: the whole member list of the alliance on screen from the daily read: name, player ID, rank, power, kills, HQ, peak power, migration power, the five-part power split, likes, flag, home state, join date and when the profile was read. Opens in Excel, Google Sheets and Numbers. Names that start like a formula get a `'` in front so they can never run as one. Built by `export-core.js`.

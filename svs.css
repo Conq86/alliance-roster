@@ -42,3 +42,16 @@
 .pow-participation .pt-rows li.under b { color: #ff8a8a; }
 .pow-participation .pt-actions { gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
 .pow-participation .pt-text { white-space: pre-wrap; user-select: all; -webkit-user-select: all; font-size: 13px; padding: 10px; border-radius: 10px; background: rgba(255,255,255,.06); }
+/* Recruiting (recruit.js) */
+.pow-recruit .rc-needs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.pow-recruit .field { display: grid; gap: 4px; margin: 8px 0; }
+.pow-recruit .rc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 10px; }
+.pow-recruit .rc-said, .pow-recruit .rc-msg { margin-top: 8px; }
+.pow-recruit .rc-leaders summary { cursor: pointer; font-weight: 700; }
+.pow-recruit .rc-list { list-style: none; padding: 0; display: grid; gap: 10px; margin: 10px 0; }
+.pow-recruit .rc-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.pow-recruit .rc-head small, .pow-recruit .rc-codes small { color: var(--muted, #9aa4b1); }
+.pow-recruit .rc-check.yes { color: #6be08f; } .pow-recruit .rc-check.no { color: #ff8a8a; }
+.pow-recruit .rc-codes { list-style: none; padding: 0; display: grid; gap: 6px; }
+.pow-recruit .rc-codes code { font-weight: 700; letter-spacing: .04em; }
+.pow-recruit .row { gap: 8px; flex-wrap: wrap; }

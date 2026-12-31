@@ -77,7 +77,7 @@ const day = v => v ? new Date(v).toLocaleDateString(undefined, { month: 'short',
 const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v));
 
 // ---------- state and the address bar ----------
-const names = { hq: 'Headquarters', me: 'My Player', events: 'Events', svs: 'SvS plan', attendance: 'Participation', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
+const names = { hq: 'Headquarters', me: 'My Player', events: 'Events', svs: 'SvS plan', attendance: 'Participation', recruit: 'Join POW', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
 const Home = window.POWHome;
 const tabNames = { roster: 'Members', rankings: 'Rankings', growth: 'Growth', history: 'History', cities: 'Cities' };
 const slugOf = a => a.label.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -524,6 +524,14 @@ function render() {
     page.innerHTML = '<div id="powEvents"></div>';
     window.POWEvents.mount(document.getElementById('powEvents'), { focus: state.eventsFocus });
     state.eventsFocus = null; document.title = title(); return;
+  }
+  if (state.view === 'recruit') {
+    page.innerHTML = '<div id="powRecruit"><p>Loading…</p></div>';
+    Promise.all(index.map(a => soft(a.dir + '/info.json', null).then(info => ({ key: a.key, label: a.label, info })))).then(alliances => {
+      const box = document.getElementById('powRecruit');
+      if (box && state.view === 'recruit') window.POWRecruit.mount(box, { alliances, people: Me ? meLists() : [] });
+    });
+    document.title = title(); return;
   }
   if (state.view === 'attendance') {
     page.innerHTML = '<div id="powPt"></div>';

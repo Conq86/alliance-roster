@@ -14,7 +14,7 @@
   //   ?view=me                                       My Player: the member this device is linked to
   //   ?view=svs&edit=1                               the SvS plan, or its editor
   //   ?view=attendance&event=svs-2027-01-03&edit=1   participation: the events, one event, or its editor
-  var VIEWS = ['hq', 'me', 'members', 'artwork', 'resources', 'community', 'planner', 'events', 'canyon', 'svs', 'attendance'];
+  var VIEWS = ['hq', 'me', 'members', 'artwork', 'resources', 'community', 'planner', 'events', 'canyon', 'svs', 'attendance', 'recruit'];
   var TABS = ['roster', 'rankings', 'growth', 'history', 'cities'];
   var BOARDS = ['power', 'kills', 'hq', 'hero-power', 'strongest-hero', 'alliance-power', 'alliance-kills'];
   var COMMUNITY = ['videos', 'music', 'fanart'];
@@ -22,7 +22,7 @@
   var ALIASES = { characters: 'artwork', badges: 'artwork', guides: 'resources', tools: 'resources',
                   media: 'community', fanart: 'community', submit: 'community',
                   calendar: 'events', duel: 'events', schedule: 'events',
-                  'canyon-clash': 'canyon', canyonclash: 'canyon', war: 'svs', 'svs-planner': 'svs', participation: 'attendance', myplayer: 'me', 'my-player': 'me' };
+                  'canyon-clash': 'canyon', canyonclash: 'canyon', war: 'svs', 'svs-planner': 'svs', participation: 'attendance', join: 'recruit', apply: 'recruit', migration: 'recruit', recruiting: 'recruit', myplayer: 'me', 'my-player': 'me' };
   var UID = /^\d{1,24}$/, SLUG = /^[a-z0-9_-]{1,60}$/, KEY = /^[a-z0-9][a-z0-9_-]{0,30}$/;
 
   function pick(value, list) { return list.indexOf(value) >= 0 ? value : null; }

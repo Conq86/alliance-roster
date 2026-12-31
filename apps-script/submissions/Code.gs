@@ -14,9 +14,11 @@
  *   DRIVE_FOLDER_ID — private Drive folder for submitted originals (created by Admin setupDrive).
  *   SHEET_ID        — tracking Sheet (same one the Admin project uses).
  *   CANYON_KEY_TEAM1, CANYON_KEY_TEAM2 — editor keys for each Canyon Clash team's weekly plan
- *   WARROOM_KEY — the leaders' key for the war-room boards (SvS plan, participation records)
  *                     (any long random text; give each to that team's leader only). Without a
  *                     key, that team's plan can't be saved, but members can still read it.
+ *   WARROOM_KEY — the leaders' key (R4/R5) for the war-room boards (SvS plan, participation
+ *                     records) and the recruiting list. Without it those can't be saved or read
+ *                     by leaders, but members can still read the boards.
  *
  * Security notes:
  * - No credentials live in this file. The only secrets are the two IDs above, which are
@@ -154,6 +156,10 @@ function doPost(e) {
       nonce = text_(p.nonce, 64);
       if (p.action === 'canyonSave') return answer_(canyonSave_(p, nonce));
       if (p.action === 'boardSave') return answer_(boardSave_(p, nonce));
+      if (p.action === 'recruitApply') return answer_(recruitApply_(p, nonce));
+      if (p.action === 'recruitList') return answer_(recruitList_(p, nonce));
+      if (p.action === 'recruitStatus') return answer_(recruitStatus_(p, nonce));
+      if (p.action === 'recruitCodes') return answer_(recruitCodes_(p, nonce));
       if (p.action !== 'submit') fail_('Bad request.');
       if (p.website) fail_('That did not go through. Please try again.'); // honeypot
       var type = text_(p.type, 20);
@@ -399,6 +405,98 @@ function boardSave_(p, nonce) {
   boardSheet_(kind).appendRow([now, slot, editor, text]);
   cache.remove(triesKey);
   return { ok: true, board: true, kind: kind, slot: slot, savedAt: now.toISOString(), nonce: nonce };
+}
+
+// ---- Recruiting (migration hub) ----
+// Players who want to join POW or POWX apply from the site's Recruit page with their player ID. An
+// application is a row on a private 'Recruits' tab; nobody but leaders with the leaders' key can list
+// them. Invite codes (kept in a private Script Property, never sent to members) mark an application
+// as invited and say which alliance the code was for. The site's daily game read can look up an
+// applicant's profile by their player ID; that runs on the owner's PC, never here.
+var RECRUIT_HEADERS = ['id', 'appliedAt', 'uid', 'gameName', 'state', 'power', 'migration', 'alliance', 'code', 'invited', 'contact', 'note', 'status', 'statusBy', 'statusAt'];
+var RECRUIT_STATUS = { waiting: true, accepted: true, declined: true, joined: true };
+var RECRUIT_DAILY_CAP = 80;
+
+function recruitSheet_() {
+  var id = props_().getProperty('SHEET_ID');
+  if (!id) fail_('Recruiting is not configured yet.');
+  var ss = SpreadsheetApp.openById(id), sh = ss.getSheetByName('Recruits') || ss.insertSheet('Recruits');
+  if (sh.getLastRow() === 0) sh.appendRow(RECRUIT_HEADERS);
+  return sh;
+}
+function recruitCodeList_() {
+  try { var list = JSON.parse(props_().getProperty('RECRUIT_CODES') || '[]'); return Array.isArray(list) ? list : []; } catch (e) { return []; }
+}
+function leaderKey_(p) {
+  var expected = props_().getProperty('WARROOM_KEY');
+  if (!expected) fail_('The leaders\' key is not set up yet.');
+  var cache = CacheService.getScriptCache(), tries = Number(cache.get('recruitTries') || 0);
+  if (tries >= BOARD_MAX_TRIES) fail_('Too many wrong leader keys. Try again in 15 minutes.');
+  if (typeof p.key !== 'string' || !sameText_(p.key, expected)) { cache.put('recruitTries', String(tries + 1), 900); fail_('That leader key is not right.'); }
+  cache.remove('recruitTries');
+}
+function count_(v) { var n = Number(String(v || '').replace(/[^\d.]/g, '')); return isFinite(n) && n >= 0 && n < 1e13 ? Math.round(n) : ''; }
+
+function recruitApply_(p, nonce) {
+  if (p.website) fail_('That did not go through. Please try again.'); // honeypot
+  var uid = text_(p.uid, 24);
+  if (!/^\d{6,24}$/.test(uid)) fail_('Enter your player ID: the number the game copies from your profile.');
+  var name = text_(p.gameName, 24);
+  if (!name) fail_('Enter your game name.');
+  var alliance = text_(p.alliance, 8);
+  var cache = CacheService.getScriptCache(), dayKey = 'recruitDay' + Utilities.formatDate(new Date(), 'UTC', 'yyyyMMdd');
+  var today = Number(cache.get(dayKey) || 0);
+  if (today >= RECRUIT_DAILY_CAP) fail_('Too many applications today. Please try again tomorrow.');
+  if (cache.get('recruitUid' + uid)) fail_('This player ID already applied today. A leader will look at it.');
+  var code = text_(p.code, 24).toUpperCase(), invited = '';
+  if (code) recruitCodeList_().forEach(function (c) { if (c && String(c.code).toUpperCase() === code) invited = String(c.alliance || alliance || 'yes'); });
+  var row = [Utilities.getUuid(), new Date(), uid, name, count_(p.state), count_(p.power), count_(p.migration), alliance, code, invited,
+    text_(p.contact, 60), text_(p.note, 400), 'waiting', '', ''];
+  recruitSheet_().appendRow(row);
+  cache.put(dayKey, String(today + 1), 86400);
+  cache.put('recruitUid' + uid, '1', 86400);
+  return { ok: true, recruit: true, invited: !!invited, nonce: nonce };
+}
+
+function recruitList_(p, nonce) {
+  leaderKey_(p);
+  var sh = recruitSheet_(), last = sh.getLastRow();
+  var rows = last < 2 ? [] : sh.getRange(Math.max(2, last - 299), 1, Math.min(300, last - 1), RECRUIT_HEADERS.length).getValues();
+  var list = rows.map(function (r) {
+    var o = {};
+    RECRUIT_HEADERS.forEach(function (h, i) { o[h] = r[i] instanceof Date ? r[i].toISOString() : r[i]; });
+    o.uid = String(o.uid); o.invited = String(o.invited);
+    return o;
+  }).reverse();
+  return { ok: true, recruit: true, list: list, codes: recruitCodeList_(), nonce: nonce };
+}
+
+function recruitStatus_(p, nonce) {
+  leaderKey_(p);
+  var id = text_(p.id, 40), status = text_(p.status, 12), by = text_(p.editor, 24);
+  if (!RECRUIT_STATUS[status]) fail_('Unknown status.');
+  if (!by) fail_('Enter your game name.');
+  var sh = recruitSheet_(), last = sh.getLastRow();
+  if (last < 2) fail_('That application was not found.');
+  var ids = sh.getRange(2, 1, last - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === id) {
+      sh.getRange(i + 2, RECRUIT_HEADERS.indexOf('status') + 1, 1, 3).setValues([[status, by, new Date()]]);
+      return { ok: true, recruit: true, id: id, status: status, nonce: nonce };
+    }
+  }
+  fail_('That application was not found.');
+}
+
+function recruitCodes_(p, nonce) {
+  leaderKey_(p);
+  var list;
+  try { list = JSON.parse(typeof p.codes === 'string' ? p.codes : '[]'); } catch (e) { fail_('The codes did not arrive intact.'); }
+  if (!Array.isArray(list) || list.length > 40) fail_('Up to 40 invite codes.');
+  var clean = list.map(function (c) { return { code: text_(String(c && c.code || ''), 24).toUpperCase(), alliance: text_(String(c && c.alliance || ''), 8), note: text_(String(c && c.note || ''), 60) }; })
+    .filter(function (c) { return /^[A-Z0-9-]{4,24}$/.test(c.code); });
+  props_().setProperty('RECRUIT_CODES', JSON.stringify(clean));
+  return { ok: true, recruit: true, codes: clean, nonce: nonce };
 }
 
 // The answer is a tiny page that postMessages the result to the site. The form on the

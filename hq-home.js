@@ -38,6 +38,7 @@
       { id: 'history', label: 'Joined and left', icon: 'history', act: ['hqtab', 'history'], group: 'alliance', words: 'history membership new left renamed' },
       { id: 'cities', label: 'Cities', icon: 'city', act: ['hqtab', 'cities'], group: 'alliance', words: 'territory towns buildings map' },
       ...sister,
+      { id: 'recruit', label: 'Join POW', icon: 'members', act: ['go', 'recruit'], group: 'alliance', words: 'join apply recruit recruiting migration migrate transfer invite code application' },
       { id: 'me', label: 'My player', icon: 'me', act: ['go', 'me'], group: 'tools', words: 'me my profile player id uid link dashboard my numbers' },
       { id: 'planner', label: 'POW Planner', icon: 'planner', act: ['go', 'planner'], group: 'tools', words: 'upgrades research buildings heroes resources' },
       { id: 'warbook', label: 'Warbook and guides', icon: 'book', act: ['go', 'resources'], group: 'tools', words: 'resources guide season field' },
