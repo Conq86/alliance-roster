@@ -316,6 +316,10 @@ def _collect(cfg: dict, args) -> int:
                 game.check_account(link, cfg["game"], [a.get("id") for a in cfg["alliances"]])
                 collection, dead = collect_once()
             if dead:
+                # A restart can't fix a login that the game wants redone by hand (Dec 30: the spare
+                # account's login needed resetting before any request got an answer again).
+                reason += ("; if a restart didn't bring it back, open Last Z on the PC and redo the "
+                           "spare account's login")
                 for ac in collection.alliances.values():
                     ac.error = f"{reason}; {ac.error}"
     except (game.WrongAccount, game.GameNotReady) as exc:

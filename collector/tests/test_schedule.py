@@ -331,7 +331,8 @@ def test_still_dead_after_one_restart_fails_without_a_second_restart(tmp_path, m
     calls, connect, ensure, close = _restart_world(monkeypatch, Counting(FakeGame({})), Counting(FakeGame({})))
     code = _run_with(tmp_path, monkeypatch, connect, ensure, close, ("collect", "--launch"), {})
     assert code == cli.EXIT_FAILED and calls["ensure"] == [True, True]
-    assert "server connection is down" in status(tmp_path)["reason"]
+    reason = status(tmp_path)["reason"]
+    assert "server connection is down" in reason and "redo the spare account's login" in reason
 
 
 def test_unanswered_requests_while_the_server_still_talks_is_not_a_dead_link(tmp_path, monkeypatch):
