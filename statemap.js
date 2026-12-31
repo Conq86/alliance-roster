@@ -23,14 +23,14 @@
       const tags = Object.keys(colours).filter(t => list.some(x => x.tag === t)).slice(0, 12);
       el.innerHTML = `<div class="section-head"><h2>Map of 713</h2></div>`
         + `<p class="small muted">${list.length.toLocaleString()} cities and turrets, last read ${esc(age(doc.collectedAt))}. Each tile keeps its own read time.${doc.source ? ' ' + esc(doc.source) : ''}</p>`
-        + `<div class="row">${Object.keys(VIEWS).map(k => `<button class="small-btn${view === k ? ' on' : ''}" data-sm-view="${k}">${VIEWS[k].label}</button>`).join('')}`
+        + `<div class="row">${Object.keys(VIEWS).map(k => `<button class="btn${view === k ? ' primary' : ''}" aria-pressed="${view === k}" data-sm-view="${k}">${VIEWS[k].label}</button>`).join('')}`
         + (known.has('tag') ? ` <input type="search" class="sm-find" placeholder="Show one alliance tag" value="${esc(find)}" aria-label="Show one alliance">` : '') + `</div>`
         + `<canvas class="sm-canvas" aria-label="Map of state 713"></canvas>`
         + (tags.length ? `<p class="sm-legend small">${tags.map(t => `<span><i style="background:${colours[t]}"></i>${esc(t)}</span>`).join('')}</p>` : '')
         + `<p class="sm-picked small" role="status">${picked ? esc(Core.label(picked)) + (picked.shieldEnd ? ' · shield ' + esc(Core.leftText(Date.parse(picked.shieldEnd) - now)) : '') + ' · read ' + esc(age(picked.at)) : 'Tap a tile to see who is there.'}</p>`
-        + (guard.length ? `<div class="section-head"><h3>Turret protection</h3></div><ol class="board">${guard.map(t => `<li><div><span class="who-name">${esc(Core.label(t))}<small>read ${esc(age(t.at))}</small></span><b data-sm-end="${esc(t.protectEnd)}">${esc(Core.leftText(t.left))}</b></div></li>`).join('')}</ol>` : '')
+        + (guard.length ? `<div class="section-head"><h3>Turret protection</h3></div><ol class="board norank">${guard.map(t => `<li><div><span class="who-name">${esc(Core.label(t))}<small>read ${esc(age(t.at))}</small></span><b data-sm-end="${esc(t.protectEnd)}">${esc(Core.leftText(t.left))}</b></div></li>`).join('')}</ol>` : '')
         + (up ? `<div class="section-head"><h3>Shields up (${up.length})</h3></div>`
-          + (up.length ? `<ol class="board">${up.slice(0, 60).map(t => `<li class="${Core.OURS[t.tag] ? 'this' : ''}"><div><span class="who-name" dir="auto">${esc(Core.label(t))}<small>read ${esc(age(t.at))}</small></span><b data-sm-end="${esc(t.shieldEnd)}">${esc(Core.leftText(t.left))}</b></div></li>`).join('')}</ol>` : '<p class="small muted">No shields up in the last read.</p>')
+          + (up.length ? `<ol class="board norank">${up.slice(0, 60).map(t => `<li class="${Core.OURS[t.tag] ? 'this' : ''}"><div><span class="who-name" dir="auto">${esc(Core.label(t))}<small>read ${esc(age(t.at))}</small></span><b data-sm-end="${esc(t.shieldEnd)}">${esc(Core.leftText(t.left))}</b></div></li>`).join('')}</ol>` : '<p class="small muted">No shields up in the last read.</p>')
           : '<p class="small muted">Shield times appear once the map read has them.</p>');
       paint();
       wire();

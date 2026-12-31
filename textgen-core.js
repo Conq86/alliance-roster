@@ -65,7 +65,9 @@
   }
 
   // The tagged text as safe HTML for a preview: only the tags above become styles; everything else is text.
-  function preview(src, baseSize) {
+  // opts.sizes false leaves out <size> (text art uses a tiny size that only reads well in the game).
+  function preview(src, opts) {
+    var sizes = !(opts && opts.sizes === false);
     var out = '', stack = [], re = /<(\/?)(color|b|i|size|line-height|align|cspace|pos|sprite)(?:=?([^<>]{0,40}))?>|<(#[0-9a-f]{3,8})>/gi, last = 0, m;
     var esc = function (s) { return s.replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
     var openSpan = function (style) { out += '<span style="' + style + '">'; stack.push('span'); };
@@ -81,7 +83,7 @@
       if (name === 'color') { var c = hex2rgb(val.replace(/^=?/, '').slice(0, 7)); openSpan(c ? 'color:' + rgb2hex(c) : ''); }
       else if (name === 'b') openSpan('font-weight:800');
       else if (name === 'i') openSpan('font-style:italic');
-      else if (name === 'size') { var n = Number(val); openSpan(isFinite(n) && n > 0 ? 'font-size:' + Math.min(60, n * (baseSize || 1) / 30) + 'em' : ''); }
+      else if (name === 'size') { var n = Number(val); openSpan(sizes && isFinite(n) && n > 0 ? 'font-size:' + Math.min(60, n) / 30 + 'em' : ''); }
     }
     out += esc(src.slice(last)).replace(/\n/g, '<br>');
     while (stack.length) closeOne();

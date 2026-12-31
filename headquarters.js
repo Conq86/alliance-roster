@@ -742,7 +742,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') { e.preventDefault(); guide(open.season, open.i - 1); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-creator],button[data-submit],button[data-retry],button[data-board],button[data-compare],button[data-hqtab],button[data-canyon],button[data-menu],button[data-menuclose],button[data-events],button[data-membersearch],button[data-me]');
+  const b = e.target.closest('button[data-go],button[data-alliance],button[data-alliancego],button[data-tab],button[data-member],button[data-openart],button[data-artdetail],button[data-role],button[data-filter],button[data-arttype],button[data-step],button[data-guide],button[data-community],button[data-creator],button[data-submit],button[data-retry],button[data-board],button[data-compare],button[data-hqtab],button[data-canyon],button[data-menu],button[data-menuclose],button[data-events],button[data-membersearch],button[data-me],button[data-csv]');
   if (!b) return;
   // Anything chosen in the menu sheet closes it first (see leaveMenu).
   if (b.closest('#menuSheet') && b.dataset.menuclose === undefined) { leaveMenu(() => act(b)); return; }

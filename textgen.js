@@ -29,20 +29,20 @@
       const text = out(), long = text.length > Core.MAX_SEEN;
       el.innerHTML = `<div class="eyebrow">Tools · signature</div><h1 class="heading">Coloured text.</h1>`
         + `<p class="subhead">Type it once, copy the tags, paste them into your profile signature in the game.</p>`
-        + `<div class="tg-tabs" role="tablist"><button class="small-btn${o.tab === 'text' ? ' on' : ''}" data-tab="text">Text</button><button class="small-btn${o.tab === 'art' ? ' on' : ''}" data-tab="art">Picture to text art</button></div>`
+        + `<div class="tg-tabs" role="group" aria-label="What to make"><button class="btn${o.tab === 'text' ? ' primary' : ''}" aria-pressed="${o.tab === 'text'}" data-tg-tab="text">Text</button><button class="btn${o.tab === 'art' ? ' primary' : ''}" aria-pressed="${o.tab === 'art'}" data-tg-tab="art">Picture to text art</button></div>`
         + (o.tab === 'text' ? textForm() : artForm())
-        + `<h2 class="tg-h">Preview</h2><div class="tg-preview" aria-live="polite">${text ? Core.preview(text) : '<span class="muted">Nothing yet.</span>'}</div>`
+        + `<h2 class="tg-h">Preview</h2><div class="tg-preview${o.tab === 'art' ? ' tg-art' : ''}" aria-live="polite">${text ? Core.preview(text, o.tab === 'art' ? { sizes: false } : null) : '<span class="muted">Nothing yet.</span>'}</div>`
         + `<p class="small muted">The game draws it a little differently: its font, and sizes scaled to the signature box.</p>`
         + `<h2 class="tg-h">For the game</h2><textarea class="tg-code" readonly rows="4">${esc(text)}</textarea>`
         + `<p class="small${long ? ' notice' : ' muted'}">${text.length.toLocaleString()} characters${long ? '. That is longer than any signature we have seen the game keep, so it may be cut.' : ''}</p>`
-        + `<p><button class="primary-btn" data-copy ${text ? '' : 'disabled'}>Copy for the game</button> <span class="tg-done small" role="status"></span></p>`;
+        + `<p><button class="btn primary" data-copy ${text ? '' : 'disabled'}>Copy for the game</button> <span class="tg-done small" role="status"></span></p>`;
       wire();
     };
     const textForm = () => `<label class="tg-row">Text<input class="tg-text" maxlength="200" value="${esc(o.text)}"></label>`
-      + `<div class="tg-presets">${PRESETS.map((p, i) => `<button class="small-btn" data-preset="${i}">${esc(p.name)}</button>`).join('')}</div>`
+      + `<div class="tg-presets">${PRESETS.map((p, i) => `<button class="btn" data-preset="${i}">${esc(p.name)}</button>`).join('')}</div>`
       + `<label class="tg-row">Style<select class="tg-mode">${[['solid', 'One colour'], ['gradient', 'Fade across letters'], ['rainbow', 'Rainbow'], ['words', 'A colour per word']].map(([v, l]) => `<option value="${v}"${o.mode === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
       + (o.mode === 'rainbow' ? '' : `<div class="tg-colors">${o.colors.map((c, i) => `<input type="color" data-ci="${i}" value="${esc(Core.rgb2hex(Core.hex2rgb(c) || [255, 200, 61]).toLowerCase())}" aria-label="Colour ${i + 1}">`).join('')}`
-        + (o.colors.length < 5 && o.mode !== 'solid' ? '<button class="small-btn" data-add>+ colour</button>' : '') + (o.colors.length > 1 ? '<button class="small-btn" data-drop>− colour</button>' : '') + '</div>')
+        + (o.colors.length < 5 && o.mode !== 'solid' ? '<button class="btn" data-add>+ colour</button>' : '') + (o.colors.length > 1 ? '<button class="btn" data-drop>− colour</button>' : '') + '</div>')
       + `<div class="tg-checks"><label><input type="checkbox" data-k="bold"${o.bold ? ' checked' : ''}> Bold</label> <label><input type="checkbox" data-k="italic"${o.italic ? ' checked' : ''}> Italic</label>`
       + ` <label><input type="checkbox" data-k="short"${o.short ? ' checked' : ''}> Short tags</label></div>`
       + `<label class="tg-row">Size<select class="tg-size">${[[0, 'Normal'], [24, 'Bigger'], [30, 'Big'], [40, 'Huge']].map(([v, l]) => `<option value="${v}"${+o.size === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
@@ -53,7 +53,7 @@
       + (artOut ? `<p class="small muted">${artOut.cols} × ${artOut.rows} characters.</p>` : '');
     const set = (k, v) => { o[k] = v; keep(o); draw(); };
     function wire() {
-      el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => set('tab', b.dataset.tab));
+      el.querySelectorAll('[data-tg-tab]').forEach(b => b.onclick = () => set('tab', b.dataset.tgTab));
       const t = el.querySelector('.tg-text');
       if (t) t.oninput = () => { o.text = t.value; keep(o); const pos = t.selectionStart; draw(); const n = el.querySelector('.tg-text'); n.focus(); n.setSelectionRange(pos, pos); };
       el.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.preset]; o.mode = p.mode; if (p.colors.length) o.colors = p.colors.slice(); set('mode', p.mode); });

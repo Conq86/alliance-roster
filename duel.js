@@ -15,7 +15,9 @@
     el.classList.add('pow-duel');
     el.innerHTML = '<p>Loading the duel…</p>';
     const get = url => fetch(url, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
-    const [schedule, raw] = await Promise.all([window.POWEvents ? POWEvents.load() : get('data/events/schedule.json'), get('data/duel/points.json')]);
+    const [loaded, raw] = await Promise.all([window.POWEvents ? POWEvents.load() : get('data/events/schedule.json'), get('data/duel/points.json')]);
+    // POWEvents.load() gives { schedule, warnings } (checked); the raw file is the schedule itself.
+    const schedule = loaded && loaded.schedule ? loaded.schedule : loaded;
     if (!el.isConnected) return;
     const data = Core.clean(raw || {}), ready = Core.hasData(data), saved = load();
     const stock = saved.stock || {}, plan = saved.plan || {};
@@ -27,7 +29,7 @@
       const best = ready ? Core.bestDays(data) : [], totals = ready ? Core.plan(data, stock) : {};
       el.innerHTML = `<div class="eyebrow">War · Alliance Duel</div><h1 class="heading">Duel planner.</h1>`
         + `<p class="subhead">What scores on each day, and on which day each item is worth the most.</p>`
-        + `<div class="row dl-days">${themes.map(t => `<button class="small-btn${t.weekday === day ? ' on' : ''}" data-dl-day="${t.weekday}">${esc(NAMES[t.weekday].slice(0, 3))} · ${esc(t.short || t.theme)}${t.weekday === today ? ' (today)' : ''}</button>`).join('')}</div>`
+        + `<div class="row dl-days">${themes.map(t => `<button class="btn${t.weekday === day ? ' primary' : ''}" aria-pressed="${t.weekday === day}" data-dl-day="${t.weekday}">${esc(NAMES[t.weekday].slice(0, 3))} · ${esc(t.short || t.theme)}${t.weekday === today ? ' (today)' : ''}</button>`).join('')}</div>`
         + (theme ? `<section class="panel"><h2>${esc(NAMES[day])}: ${esc(theme.theme)}</h2><p><b>Scores:</b> ${esc(theme.scores)}</p><p><b>Save for it:</b> ${esc(theme.save)}</p></section>` : '')
         + (ready
           ? `<h2 class="dl-h">Your ${esc(NAMES[day])} plan</h2><table class="dl-table"><thead><tr><th>Action</th><th>Points each</th><th>How many</th><th>Points</th></tr></thead><tbody>`

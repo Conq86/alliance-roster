@@ -25,7 +25,7 @@
       + `<form class="panel rc-form" novalidate><h3>Apply</h3>`
       + `<label class="field">Game name<input name="gameName" maxlength="24" autocomplete="nickname" required value="${esc(localStorage.getItem(NAME_KEY) || '')}"></label>`
       + `<label class="field">Player ID<input name="uid" inputmode="numeric" maxlength="24" required placeholder="Copy it from your profile in the game"></label>`
-      + `<div class="rc-row"><label class="field">Your state now<input name="state" inputmode="numeric" maxlength="5" placeholder="713"></label><label class="field">Power<input name="power" maxlength="16" placeholder="412M"></label><label class="field">Migration score<input name="migration" maxlength="16" placeholder="If you are moving state"></label></div>`
+      + `<div class="rc-row"><label class="field">Your state now<input name="state" inputmode="numeric" maxlength="5" placeholder="713"></label><label class="field">Power<input name="power" maxlength="16" placeholder="412M"></label><label class="field">Migration score<input name="migration" maxlength="16" placeholder="If moving"></label></div>`
       + `<label class="field">Alliance<select name="alliance">${needs.map(n => `<option value="${esc(n.tag)}">${esc(n.tag)}</option>`).join('')}<option value="">Either</option></select></label>`
       + `<label class="field">Invite code (if a leader gave you one)<input name="code" maxlength="24" autocapitalize="characters"></label>`
       + `<label class="field">How to reach you (Discord or LINE name, optional)<input name="contact" maxlength="60"></label>`

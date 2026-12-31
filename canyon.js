@@ -179,7 +179,7 @@
     if (!svg) return;
     const box = fig.getBoundingClientRect(), S = 900 / box.width, side = 420, W = 900 + side, H = Math.max(900 + 90, 0);
     const clone = svg.cloneNode(true), live = svg.querySelectorAll('*'), copy = clone.querySelectorAll('*');
-    live.forEach((n, i) => { const cs = getComputedStyle(n); ['fill', 'stroke', 'opacity', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin'].forEach(k => { const v = cs.getPropertyValue(k); if (v) copy[i].style.setProperty(k, v); }); });
+    live.forEach((n, i) => { const cs = getComputedStyle(n); ['fill', 'stroke', 'opacity', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'font-size', 'font-weight', 'font-family', 'text-anchor', 'dominant-baseline', 'paint-order', 'letter-spacing', 'display', 'visibility'].forEach(k => { const v = cs.getPropertyValue(k); if (v) copy[i].style.setProperty(k, v); }); });
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); clone.setAttribute('width', '900'); clone.setAttribute('height', String(Math.round(box.height * S)));
     const img = new Image();
     img.onload = () => {
@@ -201,7 +201,13 @@
         g.fillStyle = '#fff4dc'; g.fillText(pin.textContent.trim().slice(0, 40), x + 6, y + h / 2);
       });
       // the phase beside the map
-      let y = top + 10; const x0 = 920, line = (t, f, c) => { g.font = f || '15px system-ui, sans-serif'; g.fillStyle = c || '#fff4dc'; g.fillText(t.slice(0, 48), x0, y); y += 24; };
+      // Long lines wrap inside the side panel instead of being cut off.
+      let y = top + 10; const x0 = 920, room = W - x0 - 16, line = (t, f, c) => {
+        g.font = f || '15px system-ui, sans-serif'; g.fillStyle = c || '#fff4dc';
+        const lead = (t.match(/^\s*/) || [''])[0]; let cur = '';
+        for (const word of t.trim().split(/\s+/)) { const next = cur ? cur + ' ' + word : word;
+          if (cur && g.measureText(lead + next).width > room) { g.fillText(lead + cur, x0, y); y += 22; cur = '  ' + word; } else cur = next; }
+        g.fillText(lead + cur, x0, y); y += 24; };
       if (p.timers.length) { line('Timers', 'bold 17px system-ui, sans-serif'); p.timers.forEach(t => line(`${t.at}  ${t.title}${t.squads.length ? ' (' + t.squads.join(' ') + ')' : ''}`)); y += 8; }
       if (p.orders.length) { line('Squad orders', 'bold 17px system-ui, sans-serif'); p.orders.forEach(o => line(`${o.squad}: ${o.text || o.places.map(placeName).join(' and ')}`, null, { A: '#ffd86a', B: '#7fb8ff', C: '#6be08f', D: '#c49bff' }[o.squad])); y += 8; }
       if (p.assign.length) { line('Who goes where', 'bold 17px system-ui, sans-serif'); p.assign.forEach(a => { line(placeName(a.place), 'bold 15px system-ui, sans-serif'); if (a.names.length) line('  ' + a.names.join(', '), '14px system-ui, sans-serif', '#d8b98f'); }); }

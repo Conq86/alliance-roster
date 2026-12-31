@@ -55,6 +55,8 @@
     const G = geo(map, px), w = G.w, h = G.h, top = o.header || 0, side = o.legend || 0, ratio = o.ratio || 1;
     cv.width = Math.round((w + side) * ratio); cv.height = Math.round((h + top) * ratio);
     cv.style.width = (w + side) + 'px'; cv.style.height = (h + top) + 'px';
+    // What this canvas was drawn with, so a tap is read against the same grid even after a resize.
+    cv._svs = { px, w: w + side, h: h + top, top };
     const g = cv.getContext('2d');
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.fillStyle = '#121a24'; g.fillRect(0, 0, w + side, h + top);
@@ -74,7 +76,7 @@
       for (let y = G.b.y0; y <= G.b.y1; y++) for (let x = G.b.x0; x <= G.b.x1; x++) hexPath(g, G.cx(x, y), G.cy(y), G.hexH / 2);
       g.stroke(); }
     g.fillStyle = 'rgba(255,255,255,.5)'; g.font = `${Math.max(9, px * .9)}px system-ui, sans-serif`; g.textBaseline = 'top';
-    for (let x = Math.ceil(G.b.x0 / 10) * 10; x <= G.b.x1; x += 10) g.fillText(String(x), G.cx(x, G.b.y0) - px / 2, 1);
+    for (let x = Math.ceil(G.b.x0 / 10) * 10; x <= G.b.x1; x += 10) { const lx = G.cx(x, G.b.y0) - px / 2; if (lx > 28) g.fillText(String(x), lx, 1); }  // the corner belongs to the row numbers
     g.textBaseline = 'middle';
     for (let y = Math.ceil(G.b.y0 / 10) * 10; y <= G.b.y1; y += 10) g.fillText(String(y), 1, G.cy(y));
     // missile zones
@@ -143,7 +145,24 @@
   }
   // Pixels a tile so the map fills the box it sits in, times the zoom.
   const fit = (el, map, zoom) => Math.max(3, Math.floor(Math.min(el.clientWidth || 360, 900) / (map.bounds.x1 - map.bounds.x0 + 1.5)) * zoom);
-  const tileAt = (cv, map, px, ev) => { const r = cv.getBoundingClientRect(); return tileAtPoint(map, px, ev.clientX - r.left, ev.clientY - r.top); };
+  // The tile under a tap. Reads the grid the canvas was last drawn with (not the box's width now) and
+  // scales for any CSS stretching, so a resize or a phone turned sideways can't shift the tile picked.
+  const tileAt = (cv, map, px, ev) => {
+    const r = cv.getBoundingClientRect(), d = cv._svs || { px, w: r.width, h: r.height, top: 0 };
+    const sx = r.width ? d.w / r.width : 1, sy = r.height ? d.h / r.height : 1;
+    return tileAtPoint(map, d.px, (ev.clientX - r.left) * sx, (ev.clientY - r.top) * sy - d.top);
+  };
+  // Redraw whenever the box the map sits in changes width, for as long as the map is on the page.
+  function onResize(el, redraw) {
+    let last = el.clientWidth;
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(() => { if (!el.isConnected) return ro.disconnect(); if (el.clientWidth !== last) { last = el.clientWidth; redraw(); } });
+      ro.observe(el);
+    } else {
+      const h = () => { if (!el.isConnected) return window.removeEventListener('resize', h); if (el.clientWidth !== last) { last = el.clientWidth; redraw(); } };
+      window.addEventListener('resize', h);
+    }
+  }
 
   function freshLine(source, plan) {
     const age = plan.updatedAt && Fresh ? Fresh.ago(plan.updatedAt, Date.now()) : '';
@@ -174,7 +193,7 @@
     el.querySelector('[data-svs-link]').onclick = () => { const url = location.origin + location.pathname + '?view=svs';
       const said = el.querySelector('.svs-said'); (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { said.textContent = 'Link copied.'; }, () => { said.textContent = url; }); };
     el.querySelector('[data-svs-edit]').onclick = () => c.onRoute({ edit: true });
-    window.addEventListener('resize', draw, { once: true });
+    onResize(el, draw);
   }
 
   // ---------- the editor ----------
@@ -214,6 +233,7 @@
     const paint = () => drawMap(cv(), draft, map, px(), { ratio: window.devicePixelRatio || 1, mine: picked >= 0 ? [draft.hqs[picked]] : [] });
     const status = m => { said = m; const s = el.querySelector('.svs-status'); if (s) s.textContent = m || ''; };
     const tile = m => { const s = el.querySelector('.svs-tile'); if (s) s.textContent = m; };
+    onResize(el, () => paint());
     function sides() {
       el.querySelector('#svsSides').innerHTML = draft.alliances.length ? draft.alliances.map((a, i) => `<span class="svs-side${a.tag === side ? ' on' : ''}"><button class="chip" data-svs-side="${esc(a.tag)}" aria-pressed="${a.tag === side}"><i style="background:${esc(a.color)}"></i>${esc(a.tag)}</button><button class="close" data-svs-dropside="${i}" aria-label="Remove ${esc(a.tag)}">×</button></span>`).join('')
         : '<p class="small muted">Add the alliances on your side first, then pick one to place its HQs and ground.</p>';

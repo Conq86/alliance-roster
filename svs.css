@@ -81,3 +81,11 @@
 .pow-duel .dl-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .pow-duel .dl-table th, .pow-duel .dl-table td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid rgba(127,127,127,.25); }
 .pow-duel .dl-table input { width: 6.5rem; font: inherit; padding: .3rem .4rem; }
+
+/* Fixes from the Dec 31 browser check */
+.board.norank li>button, .board.norank li>div { grid-template-columns: minmax(0,1fr) auto; }
+.pow-textgen .tg-tabs .btn, .pow-duel .dl-days .btn, .pow-statemap .row .btn { min-height: 40px; }
+.pow-textgen .tg-preview.tg-art { font: 9px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .5px; white-space: pre; overflow-x: auto; }
+.pow-svs .panel, .pow-participation .panel, .pow-recruit .panel { margin-top: 16px; }
+.pow-participation .row + .panel, .pow-participation .row + section { margin-top: 16px; }
+.pow-statemap .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
