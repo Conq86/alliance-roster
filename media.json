@@ -562,6 +562,15 @@
       "items": [
         {
           "type": "youtube",
+          "youtubeId": "Vm8G3oxZYO8",
+          "title": "Episode 2  | POWer Hour Podcast | Last Z",
+          "format": "video",
+          "published": "2026-12-30",
+          "duration": 4278,
+          "channelSync": true
+        },
+        {
+          "type": "youtube",
           "youtubeId": "U0sqUbFQCe8",
           "title": "Episode 2 | LastZ Podcast | Teaser",
           "format": "video",
