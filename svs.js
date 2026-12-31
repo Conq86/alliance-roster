@@ -27,70 +27,84 @@
   }
 
   // ---------- drawing ----------
+  // The game's hex grid on a canvas: pointy-top hexes `px` wide, odd rows shifted half a hex right.
+  const geo = (map, px) => {
+    const b = map.bounds, hexH = px * 2 / Math.sqrt(3), rowH = hexH * .75;
+    const cx = (x, y) => (x - b.x0 + .5 + (y & 1 ? .5 : 0)) * px, cy = y => (y - b.y0) * rowH + hexH / 2;
+    return { b, px, hexH, rowH, cx, cy, w: (b.x1 - b.x0 + 1.5) * px, h: (b.y1 - b.y0) * rowH + hexH };
+  };
+  function hexPath(g, x, y, size) {
+    g.moveTo(x, y - size);
+    for (let i = 1; i < 6; i++) { const a = Math.PI / 3 * i - Math.PI / 2; g.lineTo(x + size * Math.cos(a), y + size * Math.sin(a)); }
+    g.closePath();
+  }
+  // Fills every tile within r steps of (x, y), one hex at a time.
+  function fillArea(g, G, x, y, r) { g.beginPath(); for (const [tx, ty] of Core.ring(x, y, r)) hexPath(g, G.cx(tx, ty), G.cy(ty), G.hexH / 2 + .3); g.fill(); }
+  // The tile under a point on the canvas: the nearest tile centre.
+  function tileAtPoint(map, px, mx, my) {
+    const G = geo(map, px), row = Math.round((my - G.hexH / 2) / G.rowH) + G.b.y0;
+    let best = null, bd = Infinity;
+    for (let y = row - 1; y <= row + 1; y++) {
+      const col = Math.round(mx / px - .5 - (y & 1 ? .5 : 0)) + G.b.x0;
+      for (let x = col - 1; x <= col + 1; x++) { const d = (G.cx(x, y) - mx) ** 2 + (G.cy(y) - my) ** 2; if (d < bd) { bd = d; best = { x, y }; } }
+    }
+    return best;
+  }
   // Draws the plan on a canvas at `px` pixels a tile. Used for the page, the editor and the exported image.
   function drawMap(cv, plan, map, px, o = {}) {
-    const b = map.bounds, w = (b.x1 - b.x0 + 1) * px, h = (b.y1 - b.y0 + 1) * px, top = o.header || 0, side = o.legend || 0;
-    const ratio = o.ratio || 1;
+    const G = geo(map, px), w = G.w, h = G.h, top = o.header || 0, side = o.legend || 0, ratio = o.ratio || 1;
     cv.width = Math.round((w + side) * ratio); cv.height = Math.round((h + top) * ratio);
     cv.style.width = (w + side) + 'px'; cv.style.height = (h + top) + 'px';
     const g = cv.getContext('2d');
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     g.fillStyle = '#121a24'; g.fillRect(0, 0, w + side, h + top);
     g.save(); g.translate(0, top);
-    const X = x => (x - b.x0) * px, Y = y => (y - b.y0) * px;
     const colorOf = tag => (plan.alliances.find(a => a.tag === tag) || {}).color || '#9aa4b1';
-    // ground
     g.fillStyle = '#2a2f25'; g.fillRect(0, 0, w, h);
-    // painted zones
-    const sets = Core.zoneSets(plan, map);
-    for (const [tag, set] of Object.entries(sets)) {
-      g.fillStyle = colorOf(tag) + '59';
-      for (const key of set) { const [x, y] = key.split(',').map(Number); g.fillRect(X(x), Y(y), px, px); }
+    // the capital zone the game draws with a white border
+    if (map.zone) { g.fillStyle = '#343a2c'; fillArea(g, G, map.zone.x, map.zone.y, map.zone.radius); }
+    // painted ground
+    for (const [tag, set] of Object.entries(Core.zoneSets(plan, map))) {
+      g.fillStyle = colorOf(tag) + '66'; g.beginPath();
+      for (const key of set) { const [x, y] = key.split(',').map(Number); hexPath(g, G.cx(x, y), G.cy(y), G.hexH / 2 + .3); }
+      g.fill();
     }
-    // grid: every tile faint, every 10 tiles stronger with its number
-    if (px >= 6) { g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 1; g.beginPath();
-      for (let x = b.x0; x <= b.x1 + 1; x++) { g.moveTo(X(x) + .5, 0); g.lineTo(X(x) + .5, h); }
-      for (let y = b.y0; y <= b.y1 + 1; y++) { g.moveTo(0, Y(y) + .5); g.lineTo(w, Y(y) + .5); } g.stroke(); }
-    g.strokeStyle = 'rgba(255,255,255,.16)'; g.beginPath();
-    for (let x = Math.ceil(b.x0 / 10) * 10; x <= b.x1; x += 10) { g.moveTo(X(x) + .5, 0); g.lineTo(X(x) + .5, h); }
-    for (let y = Math.ceil(b.y0 / 10) * 10; y <= b.y1; y += 10) { g.moveTo(0, Y(y) + .5); g.lineTo(w, Y(y) + .5); }
-    g.stroke();
-    g.fillStyle = 'rgba(255,255,255,.45)'; g.font = `${Math.max(9, px * .9)}px system-ui, sans-serif`; g.textBaseline = 'top';
-    for (let x = Math.ceil(b.x0 / 10) * 10; x <= b.x1; x += 10) g.fillText(String(x), X(x) + 2, 2);
-    for (let y = Math.ceil(b.y0 / 10) * 10; y <= b.y1; y += 10) g.fillText(String(y), 2, Y(y) + 2);
+    // tile outlines when there is room, and the numbers every 10 tiles
+    if (px >= 7) { g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1; g.beginPath();
+      for (let y = G.b.y0; y <= G.b.y1; y++) for (let x = G.b.x0; x <= G.b.x1; x++) hexPath(g, G.cx(x, y), G.cy(y), G.hexH / 2);
+      g.stroke(); }
+    g.fillStyle = 'rgba(255,255,255,.5)'; g.font = `${Math.max(9, px * .9)}px system-ui, sans-serif`; g.textBaseline = 'top';
+    for (let x = Math.ceil(G.b.x0 / 10) * 10; x <= G.b.x1; x += 10) g.fillText(String(x), G.cx(x, G.b.y0) - px / 2, 1);
+    g.textBaseline = 'middle';
+    for (let y = Math.ceil(G.b.y0 / 10) * 10; y <= G.b.y1; y += 10) g.fillText(String(y), 1, G.cy(y));
     // missile zones
     for (const s of plan.strikes) {
-      g.fillStyle = 'rgba(255,70,70,.22)'; g.strokeStyle = 'rgba(255,90,90,.9)'; g.lineWidth = 2;
-      g.fillRect(X(s.x - s.r), Y(s.y - s.r), (2 * s.r + 1) * px, (2 * s.r + 1) * px);
-      g.strokeRect(X(s.x - s.r) + 1, Y(s.y - s.r) + 1, (2 * s.r + 1) * px - 2, (2 * s.r + 1) * px - 2);
-      g.beginPath(); g.arc(X(s.x) + px / 2, Y(s.y) + px / 2, Math.max(3, px * .7), 0, Math.PI * 2); g.fillStyle = '#ff4646'; g.fill();
+      g.fillStyle = 'rgba(255,70,70,.28)'; fillArea(g, G, s.x, s.y, s.r);
+      g.beginPath(); g.arc(G.cx(s.x, s.y), G.cy(s.y), Math.max(3, px * .7), 0, Math.PI * 2); g.fillStyle = '#ff4646'; g.fill();
     }
-    // landmarks
+    // the capital and the turrets, in the colour of whoever holds them
     for (const l of map.landmarks) {
-      const hh = Math.floor(l.size / 2), t = plan.turrets[l.id];
-      g.fillStyle = t && t.tag ? colorOf(t.tag) : LAND[l.kind]; g.globalAlpha = .9;
-      g.fillRect(X(l.x - hh), Y(l.y - hh), l.size * px, l.size * px); g.globalAlpha = 1;
-      g.strokeStyle = '#0b0f14'; g.lineWidth = 2; g.strokeRect(X(l.x - hh) + 1, Y(l.y - hh) + 1, l.size * px - 2, l.size * px - 2);
-      g.fillStyle = '#0b0f14'; g.font = `bold ${Math.max(10, px * 1.1)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(l.kind === 'turret' ? 'T' + (l.label.match(/\d+/) || [''])[0] : l.label.slice(0, 7), X(l.x) + px / 2, Y(l.y) + px / 2);
+      const t = plan.turrets[l.id];
+      g.fillStyle = t && t.tag ? colorOf(t.tag) : LAND[l.kind]; g.globalAlpha = .92; fillArea(g, G, l.x, l.y, l.radius); g.globalAlpha = 1;
+      g.fillStyle = '#0b0f14'; g.font = `bold ${Math.max(10, px * 1.1)}px system-ui, sans-serif`; g.textAlign = 'center';
+      g.fillText(l.kind === 'turret' ? 'T' + (l.label.match(/\d+/) || [''])[0] : l.label.slice(0, 7), G.cx(l.x, l.y), G.cy(l.y));
       g.textAlign = 'start';
     }
-    // HQs
+    // HQs: a 7-tile hexagon each; white outline for your own, red for one inside a missile zone
     const mine = new Set((o.mine || []).map(h => h.x + ',' + h.y));
     for (const hq of plan.hqs) {
-      const s = map.hqSize * px, x = X(hq.x), y = Y(hq.y), hit = Core.hqHit(plan, map, hq);
-      g.fillStyle = hq.tag ? colorOf(hq.tag) : '#e8edf3'; g.fillRect(x + 1, y + 1, s - 2, s - 2);
-      g.lineWidth = mine.has(hq.x + ',' + hq.y) ? 3 : 1.5; g.strokeStyle = mine.has(hq.x + ',' + hq.y) ? '#ffffff' : hit ? '#ff3b3b' : '#0b0f14';
-      g.strokeRect(x + 1, y + 1, s - 2, s - 2);
-      if (s >= 14) { g.fillStyle = '#0b0f14'; g.font = `bold ${Math.max(8, s * .38)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText((hq.name || '?').slice(0, s >= 30 ? 6 : 2), x + s / 2, y + s / 2); g.textAlign = 'start'; }
+      const x = G.cx(hq.x, hq.y), y = G.cy(hq.y), size = G.hexH * (map.hqRadius + .5), hit = Core.hqHit(plan, map, hq), me = mine.has(hq.x + ',' + hq.y);
+      g.beginPath(); hexPath(g, x, y, size * .92); g.fillStyle = hq.tag ? colorOf(hq.tag) : '#e8edf3'; g.fill();
+      g.lineWidth = me ? 3 : 1.5; g.strokeStyle = me ? '#ffffff' : hit ? '#ff3b3b' : '#0b0f14'; g.stroke();
+      if (size >= 9) { g.fillStyle = '#0b0f14'; g.font = `bold ${Math.max(8, size * .55)}px system-ui, sans-serif`; g.textAlign = 'center';
+        g.fillText((hq.name || '?').slice(0, size >= 22 ? 6 : 2), x, y); g.textAlign = 'start'; }
     }
     // flags
     for (const f of plan.flags) {
-      const x = X(f.x) + px / 2, y = Y(f.y) + px / 2, s = Math.max(8, px * 1.6);
+      const x = G.cx(f.x, f.y), y = G.cy(f.y), s = Math.max(8, px * 1.6);
       g.strokeStyle = '#0b0f14'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - s); g.stroke();
       g.fillStyle = f.color; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s * .8, y - s * .75); g.lineTo(x, y - s * .5); g.closePath(); g.fill();
-      if (f.label && px >= 5) { g.font = `bold ${Math.max(10, px)}px system-ui, sans-serif`; g.fillStyle = '#fff'; g.textBaseline = 'bottom'; g.fillText(f.label, x + s * .9, y - s * .55); }
+      if (f.label && px >= 5) { g.font = `bold ${Math.max(10, px)}px system-ui, sans-serif`; g.fillStyle = '#fff'; g.textBaseline = 'bottom'; g.fillText(f.label, x + s * .9, y - s * .55); g.textBaseline = 'middle'; }
     }
     g.restore();
     // header and legend for the exported image
@@ -103,7 +117,7 @@
       const sum = Core.summary(plan);
       for (const a of plan.alliances) { g.fillStyle = a.color; g.fillRect(x0, y - 7, 14, 14); g.fillStyle = '#e8edf3'; g.fillText(`${a.tag} · ${sum.byAlliance[a.tag] || 0} HQs`, x0 + 22, y); y += 20; }
       y += 8; g.font = 'bold 15px system-ui, sans-serif'; g.fillStyle = '#fff'; line('Turrets'); g.font = '14px system-ui, sans-serif'; g.fillStyle = '#e8edf3';
-      for (const l of map.landmarks.filter(l => l.kind !== 'other')) { const t = plan.turrets[l.id]; line(`${l.label}: ${t && t.tag ? t.tag : 'open'}`); }
+      for (const l of map.landmarks.filter(l => l.kind !== 'other')) { const t = plan.turrets[l.id]; line(`${l.label} (${l.x},${l.y}): ${t && t.tag ? t.tag : 'open'}`); }
       if (plan.strikes.length) { y += 8; g.fillStyle = '#ff8a8a'; line(`${plan.strikes.length} missile zone${plan.strikes.length > 1 ? 's' : ''} (red)`); }
       if (plan.notes.length) { y += 8; g.font = 'bold 15px system-ui, sans-serif'; g.fillStyle = '#fff'; line('Notes'); g.font = '13px system-ui, sans-serif'; g.fillStyle = '#e8edf3';
         for (const n of plan.notes.slice(0, 8)) for (const part of wrap(g, n, side - 28)) line(part); }
@@ -128,8 +142,8 @@
     }, 'image/png');
   }
   // Pixels a tile so the map fills the box it sits in, times the zoom.
-  const fit = (el, map, zoom) => Math.max(3, Math.floor(Math.min(el.clientWidth || 360, 900) / (map.bounds.x1 - map.bounds.x0 + 1)) * zoom);
-  const tileAt = (cv, map, px, ev) => { const r = cv.getBoundingClientRect(); return { x: map.bounds.x0 + Math.floor((ev.clientX - r.left) / px), y: map.bounds.y0 + Math.floor((ev.clientY - r.top) / px) }; };
+  const fit = (el, map, zoom) => Math.max(3, Math.floor(Math.min(el.clientWidth || 360, 900) / (map.bounds.x1 - map.bounds.x0 + 1.5)) * zoom);
+  const tileAt = (cv, map, px, ev) => { const r = cv.getBoundingClientRect(); return tileAtPoint(map, px, ev.clientX - r.left, ev.clientY - r.top); };
 
   function freshLine(source, plan) {
     const age = plan.updatedAt && Fresh ? Fresh.ago(plan.updatedAt, Date.now()) : '';
@@ -143,7 +157,7 @@
     let zoom = 1;
     const turretRows = map.landmarks.filter(l => l.kind !== 'other').map(l => { const t = plan.turrets[l.id] || {}; return `<li><b>${esc(l.label)}</b><span>${t.tag ? esc(t.tag) : 'Open'}${t.note ? ' · ' + esc(t.note) : ''}</span><small>${l.x},${l.y}</small></li>`; }).join('');
     el.innerHTML = `<div class="eyebrow">SvS · war room</div><h1 class="heading">${esc(plan.title || 'SvS plan')}</h1><p class="subhead">${freshLine(c.source, plan)}</p>`
-      + (map.confirmed ? '' : `<p class="notice small">The capital and turret positions on this map are a first draft and not yet checked against the game.</p>`)
+      + (map.confirmed ? '' : `<p class="notice small">The capital and turret positions on this map are a first draft and not yet checked against the game.</p>`) + `<p class="small muted">The game’s own hex tiles: capital at 500,500, turrets at ${map.landmarks.filter(l => l.kind === 'turret').map(l => l.x + ',' + l.y).join(', ')}.</p>`
       + (mine.length ? `<section class="panel svs-mine"><h3>Your HQ spot</h3><p>${mine.map(h => `X ${h.x}, Y ${h.y}${h.tag ? ' with ' + esc(h.tag) : ''}`).join(' · ')}. Your square has a white outline.</p></section>` : who ? '' : `<p class="small muted">Link your player on My Player to see your own HQ spot marked.</p>`)
       + `<div class="svs-bar row"><span class="small muted">${sum.hqs} HQ${sum.hqs === 1 ? '' : 's'} planned${sum.strikes ? ` · ${sum.strikes} missile zone${sum.strikes > 1 ? 's' : ''}` : ''}</span><span class="svs-zoom"><button class="btn" data-svs-zoom="-1" aria-label="Zoom out">−</button><button class="btn" data-svs-zoom="1" aria-label="Zoom in">+</button></span></div>`
       + `<div class="svs-wrap"><canvas class="svs-map" role="img" aria-label="SvS plan map"></canvas></div><p class="small muted svs-tile" aria-live="polite">Tap the map to see a tile’s coordinates.</p>`
@@ -154,7 +168,7 @@
     const cv = el.querySelector('canvas'), draw = () => drawMap(cv, plan, map, fit(el, map, zoom), { mine, ratio: window.devicePixelRatio || 1 });
     draw();
     el.querySelectorAll('[data-svs-zoom]').forEach(bt => bt.onclick = () => { zoom = Math.min(4, Math.max(1, zoom + Number(bt.dataset.svsZoom))); draw(); });
-    cv.onclick = ev => { const t = tileAt(cv, map, fit(el, map, zoom), ev), hq = plan.hqs.find(h => t.x >= h.x && t.x < h.x + map.hqSize && t.y >= h.y && t.y < h.y + map.hqSize), l = Core.landmarkAt(map, t.x, t.y);
+    cv.onclick = ev => { const t = tileAt(cv, map, fit(el, map, zoom), ev), hq = plan.hqs[Core.hqAt(plan, map, t.x, t.y)], l = Core.landmarkAt(map, t.x, t.y);
       el.querySelector('.svs-tile').textContent = `X ${t.x}, Y ${t.y}` + (hq ? ` · HQ: ${hq.name || 'unnamed'}${hq.tag ? ' (' + hq.tag + ')' : ''}` : l ? ' · ' + l.label : ''); };
     el.querySelector('[data-svs-export]').onclick = () => exportImage(plan, map);
     el.querySelector('[data-svs-link]').onclick = () => { const url = location.origin + location.pathname + '?view=svs';
@@ -171,7 +185,7 @@
     try { const d = store.get(DRAFT); draft = d ? Core.clean(JSON.parse(d), map).plan : null; } catch (e) { draft = null; }
     const fromDevice = !!draft;
     if (!draft) draft = JSON.parse(JSON.stringify(c.plan));
-    let tool = 'hq', side = (draft.alliances[0] || {}).tag || '', brush = 3, radius = 5, zoom = 2, said = fromDevice ? 'Your unsaved changes on this device are back.' : '', picked = -1, busy = false;
+    let tool = 'hq', side = (draft.alliances[0] || {}).tag || '', brush = 2, radius = 5, zoom = 2, said = fromDevice ? 'Your unsaved changes on this device are back.' : '', picked = -1, busy = false;
     let sets = Core.zoneSets(draft, map);
     const keep = () => { Core.setZones(draft, sets); store.set(DRAFT, JSON.stringify(draft)); };
     const people = c.people || [];
@@ -207,9 +221,9 @@
     function opts() {
       const box = el.querySelector('#svsOpts');
       el.querySelectorAll('[data-svs-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.svsTool === tool)));
-      box.innerHTML = tool === 'hq' ? `<label class="field">Player for the next HQ<input id="svsWho" list="svsPeople" maxlength="24" placeholder="Pick a member or type a name"></label><datalist id="svsPeople">${people.map(p => `<option value="${esc(p.name)}">${esc(p.label || '')}</option>`).join('')}</datalist><p class="small muted">Tap a tile to place an HQ there for the alliance you picked. An HQ takes ${map.hqSize}×${map.hqSize} tiles.</p>`
-        : tool === 'paint' || tool === 'erase' ? `<label class="field">Brush size<select id="svsBrush">${[1, 3, 5, 7].map(n => `<option value="${n}"${n === brush ? ' selected' : ''}>${n}×${n} tiles</option>`).join('')}</select></label><p class="small muted">${tool === 'paint' ? 'Drag over the map to paint ground for the alliance you picked.' : 'Drag over the map to clear painted ground.'}</p>`
-        : tool === 'strike' ? `<label class="field">Missile radius<input id="svsRadius" type="number" min="1" max="${Core.LIMITS.radius}" value="${radius}"></label><p class="small muted">Tap where the missile lands. Tap the centre of a missile zone again to remove it. HQs in a zone get a red outline.</p>`
+      box.innerHTML = tool === 'hq' ? `<label class="field">Player for the next HQ<input id="svsWho" list="svsPeople" maxlength="24" placeholder="Pick a member or type a name"></label><datalist id="svsPeople">${people.map(p => `<option value="${esc(p.name)}">${esc(p.label || '')}</option>`).join('')}</datalist><p class="small muted">Tap a tile to put an HQ’s centre there for the alliance you picked. An HQ covers ${Core.ring(0, 0, map.hqRadius).length} tiles, and two HQs need ${map.minHqDistance} tiles between centres, as in the game.</p>`
+        : tool === 'paint' || tool === 'erase' ? `<label class="field">Brush size<select id="svsBrush">${[0, 1, 2, 3, 5].map(n => `<option value="${n}"${n === brush ? ' selected' : ''}>${n ? n + ' tiles out (' + Core.ring(0, 0, n).length + ' tiles)' : 'One tile'}</option>`).join('')}</select></label><p class="small muted">${tool === 'paint' ? 'Drag over the map to paint ground for the alliance you picked.' : 'Drag over the map to clear painted ground.'}</p>`
+        : tool === 'strike' ? `<label class="field">Missile radius<input id="svsRadius" type="number" min="1" max="${Core.LIMITS.radius}" value="${radius}"></label><p class="small muted">Tap where the missile lands; it hits every tile that many steps out. Tap the centre of a missile zone again to remove it. HQs in a zone get a red outline.</p>`
         : tool === 'flag' ? `<label class="field">Flag label<input id="svsFlag" maxlength="40" placeholder="Rally point"></label><p class="small muted">Tap to place a flag in the picked alliance’s colour. Flags are markers only.</p>`
         : `<p class="small muted">Tap an HQ or a flag to pick it, then tap a free spot to move it. ${picked >= 0 ? '<button class="btn danger" data-svs-remove>Remove the picked HQ</button>' : ''}</p>`;
       const on = (id, fn) => { const i = box.querySelector(id); if (i) i.onchange = fn; };
@@ -256,7 +270,7 @@
         draft.flags.push({ x: t.x, y: t.y, label: ((el.querySelector('#svsFlag') || {}).value || '').trim().slice(0, 40), color: (draft.alliances.find(a => a.tag === side) || {}).color || Core.PALETTE[0] });
         keep(); paint();
       } else if (tool === 'move') {
-        const hit = draft.hqs.findIndex(h => t.x >= h.x && t.x < h.x + map.hqSize && t.y >= h.y && t.y < h.y + map.hqSize);
+        const hit = Core.hqAt(draft, map, t.x, t.y);
         const flag = draft.flags.findIndex(f => f.x === t.x && f.y === t.y);
         if (hit >= 0) { picked = hit; opts(); hqList(); paint(); return; }
         if (flag >= 0) { draft.flags.splice(flag, 1); keep(); paint(); return status('Flag removed.'); }
@@ -328,5 +342,5 @@
     const b = await loadBase(), { plan } = await loadPlan(b);
     return Core.findMine(plan, who);
   }
-  window.POWSvs = { mount, mine, drawMap };
+  window.POWSvs = { mount, mine, drawMap, tileAtPoint, geo };
 })();

@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   // SvS (state vs state) war plans around the enemy capital: the shape of a plan and every check on it,
-  // as pure functions so the page, the editor and the tests share them. The map is a square grid of game
+  // as pure functions so the page, the editor and the tests share them. The map is the game's hex grid of
   // tiles, numbered as the game numbers them (x, y). data/svs/map.json gives the planning area and the
   // fixed landmarks (the capital and its turrets). A plan is what POW's leaders post before the war:
   //
@@ -24,41 +24,54 @@
   function int(v) { return typeof v === 'number' && isFinite(v) ? Math.round(v) : NaN; }
 
   // ---------- the map ----------
+  // The game's map is a grid of pointy-top hexes in straight rows: x grows to the right, y downward, and
+  // odd rows (odd y) sit half a tile to the right (seen on the state 713 map, Dec 31 2026). Every
+  // building is a hexagon of tiles around its centre tile: everything within `radius` steps of it.
+  function axialQ(x, y) { return x - (y - (y & 1)) / 2; }
+  function dist(ax, ay, bx, by) {
+    var dq = axialQ(ax, ay) - axialQ(bx, by), dr = ay - by;
+    return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr));
+  }
+  // Every tile within r steps of (x, y), as [x, y] pairs.
+  function ring(x, y, r) {
+    var out = [];
+    for (var ty = y - r; ty <= y + r; ty++) for (var tx = x - r - 1; tx <= x + r + 1; tx++) if (dist(x, y, tx, ty) <= r) out.push([tx, ty]);
+    return out;
+  }
   // Checks data/svs/map.json. A broken file stops the page with a message saying what is wrong.
   function checkMap(raw) {
     if (!raw || typeof raw !== 'object') throw Error('The SvS map file is empty or not JSON.');
     var b = raw.bounds || {};
     ['x0', 'y0', 'x1', 'y1'].forEach(function (k) { if (!Number.isInteger(b[k])) throw Error('bounds.' + k + ' must be a whole tile number.'); });
     if (b.x1 <= b.x0 || b.y1 <= b.y0 || b.x1 - b.x0 > 200 || b.y1 - b.y0 > 200) throw Error('bounds must be a box up to 200 tiles a side.');
-    var size = raw.hqSize;
-    if (!Number.isInteger(size) || size < 1 || size > 5) throw Error('hqSize must be 1 to 5 tiles.');
+    var hq = raw.hqRadius;
+    if (!Number.isInteger(hq) || hq < 0 || hq > 4) throw Error('hqRadius must be 0 to 4 tiles.');
+    var gap = Number.isInteger(raw.minHqDistance) ? raw.minHqDistance : 2 * hq + 1;
+    var z = raw.zone && Number.isInteger(raw.zone.x) && Number.isInteger(raw.zone.y) && Number.isInteger(raw.zone.radius) ? { x: raw.zone.x, y: raw.zone.y, radius: raw.zone.radius } : null;
     var seen = {}, landmarks = (Array.isArray(raw.landmarks) ? raw.landmarks : []).map(function (l, i) {
       if (!l || typeof l.id !== 'string' || !/^[a-z0-9-]{1,30}$/.test(l.id)) throw Error('landmarks[' + i + '] needs an id like turret-1.');
       if (seen[l.id]) throw Error('landmarks lists ' + l.id + ' twice.');
       seen[l.id] = true;
-      if (!Number.isInteger(l.x) || !Number.isInteger(l.y) || !Number.isInteger(l.size) || l.size < 1) throw Error('landmarks[' + i + '] needs whole x, y and size.');
-      return { id: l.id, label: str(l.label, 40) || l.id, kind: l.kind === 'capital' ? 'capital' : l.kind === 'turret' ? 'turret' : 'other', x: l.x, y: l.y, size: l.size };
+      if (!Number.isInteger(l.x) || !Number.isInteger(l.y) || !Number.isInteger(l.radius) || l.radius < 0) throw Error('landmarks[' + i + '] needs whole x, y and radius.');
+      return { id: l.id, label: str(l.label, 40) || l.id, kind: l.kind === 'capital' ? 'capital' : l.kind === 'turret' ? 'turret' : 'other', x: l.x, y: l.y, radius: l.radius };
     });
-    return { bounds: { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 }, hqSize: size, landmarks: landmarks,
-      confirmed: raw.confirmed === true, source: str(raw.source, 300) };
+    return { bounds: { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 }, hqRadius: hq, minHqDistance: gap, zone: z, landmarks: landmarks,
+      confirmed: raw.confirmed === true, source: str(raw.source, 400) };
   }
   function inside(map, x, y) { var b = map.bounds; return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; }
-  // A landmark covers a size × size square centred on its tile.
+  function inZone(map, x, y) { return !map.zone || dist(x, y, map.zone.x, map.zone.y) <= map.zone.radius; }
   function landmarkAt(map, x, y) {
-    for (var i = 0; i < map.landmarks.length; i++) {
-      var l = map.landmarks[i], h = Math.floor(l.size / 2);
-      if (x >= l.x - h && x < l.x - h + l.size && y >= l.y - h && y < l.y - h + l.size) return l;
-    }
+    for (var i = 0; i < map.landmarks.length; i++) { var l = map.landmarks[i]; if (dist(x, y, l.x, l.y) <= l.radius) return l; }
     return null;
   }
-  // The tiles an HQ at (x, y) covers: hqSize × hqSize from its top-left tile.
-  function footprint(map, x, y) {
-    var out = [];
-    for (var dy = 0; dy < map.hqSize; dy++) for (var dx = 0; dx < map.hqSize; dx++) out.push([x + dx, y + dy]);
-    return out;
+  // The tiles an HQ centred on (x, y) covers.
+  function footprint(map, x, y) { return ring(x, y, map.hqRadius); }
+  function hqAt(plan, map, x, y) {
+    for (var i = 0; i < plan.hqs.length; i++) if (dist(x, y, plan.hqs[i].x, plan.hqs[i].y) <= map.hqRadius) return i;
+    return -1;
   }
-  // Whether an HQ fits at (x, y): every tile inside the area, on no landmark and under no other HQ.
-  // `skip` is the index of an HQ being moved, so it doesn't block itself. Gives '' or the reason.
+  // Whether an HQ fits centred on (x, y): every tile inside the area and off every landmark, and far enough
+  // from other HQs. `skip` is the index of an HQ being moved, so it doesn't block itself. Gives '' or the reason.
   function hqProblem(plan, map, x, y, skip) {
     var tiles = footprint(map, x, y);
     for (var i = 0; i < tiles.length; i++) {
@@ -70,17 +83,13 @@
     for (var j = 0; j < plan.hqs.length; j++) {
       if (j === skip) continue;
       var o = plan.hqs[j];
-      if (Math.abs(o.x - x) < map.hqSize && Math.abs(o.y - y) < map.hqSize) return 'That spot overlaps ' + (o.name || 'another HQ') + '.';
+      if (dist(o.x, o.y, x, y) < map.minHqDistance) return 'That spot overlaps ' + (o.name || 'another HQ') + '.';
     }
     return '';
   }
-  // A missile hits every tile within r tiles of its impact, counted the way the map grid counts
-  // (a square ring of tiles around the impact).
-  function inStrike(s, x, y) { return Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) <= s.r; }
-  function hqHit(plan, map, hq) {
-    var tiles = footprint(map, hq.x, hq.y);
-    return plan.strikes.some(function (s) { return tiles.some(function (t) { return inStrike(s, t[0], t[1]); }); });
-  }
+  // A missile hits every tile within r steps of where it lands.
+  function inStrike(s, x, y) { return dist(x, y, s.x, s.y) <= s.r; }
+  function hqHit(plan, map, hq) { return plan.strikes.some(function (s) { return dist(hq.x, hq.y, s.x, s.y) <= s.r + map.hqRadius; }); }
 
   // ---------- painted zones ----------
   // A zone's tiles as text, one row at a time: "501:480-489,495;502:480-489". Short enough to save
@@ -120,13 +129,13 @@
     });
     return set;
   }
-  // Paints (or with tag null, erases) a square brush of tiles. A tile belongs to one alliance at a time.
-  // zones is { tag: Set }; returns how many tiles changed.
-  function paint(zones, map, x, y, brush, tag) {
-    var changed = 0, h = Math.floor((brush || 1) / 2), total = 0;
+  // Paints (or with tag null, erases) every tile within `radius` steps of (x, y). A tile belongs to one
+  // alliance at a time. zones is { tag: Set }; returns how many tiles changed.
+  function paint(zones, map, x, y, radius, tag) {
+    var changed = 0, total = 0, tiles = ring(x, y, radius || 0);
     Object.keys(zones).forEach(function (k) { total += zones[k].size; });
-    for (var dy = -h; dy < (brush || 1) - h; dy++) for (var dx = -h; dx < (brush || 1) - h; dx++) {
-      var tx = x + dx, ty = y + dy, key = tx + ',' + ty;
+    for (var i = 0; i < tiles.length; i++) {
+      var tx = tiles[i][0], ty = tiles[i][1], key = tx + ',' + ty;
       if (!inside(map, tx, ty)) continue;
       Object.keys(zones).forEach(function (k) { if (k !== tag && zones[k].delete(key)) { changed++; total--; } });
       if (tag) {
@@ -214,7 +223,7 @@
       strikes: plan.strikes.length, flags: plan.flags.length, painted: plan.zones.reduce(function (n, z) { return n + decodeTiles(z.tiles).size; }, 0) };
   }
 
-  var api = { LIMITS: LIMITS, PALETTE: PALETTE, checkMap: checkMap, inside: inside, landmarkAt: landmarkAt, footprint: footprint,
+  var api = { LIMITS: LIMITS, PALETTE: PALETTE, dist: dist, ring: ring, checkMap: checkMap, inside: inside, inZone: inZone, landmarkAt: landmarkAt, footprint: footprint, hqAt: hqAt,
     hqProblem: hqProblem, inStrike: inStrike, hqHit: hqHit, encodeTiles: encodeTiles, decodeTiles: decodeTiles, paint: paint,
     zoneSets: zoneSets, setZones: setZones, clean: clean, serialize: serialize, findMine: findMine, summary: summary };
   if (typeof module === 'object' && module.exports) module.exports = api;

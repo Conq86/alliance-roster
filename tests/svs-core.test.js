@@ -8,50 +8,68 @@ const read = f => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
 const map = S.checkMap(read('data/svs/map.json'));
 const empty = () => S.clean({ alliances: [{ tag: 'P0W' }, { tag: 'ENEMY', color: '#ff0000' }] }, map).plan;
 
-test('the shipped map and starting plan are valid', () => {
-  assert.equal(map.bounds.x0, 460); assert.equal(map.hqSize, 2);
-  assert.ok(map.landmarks.some(l => l.kind === 'capital'));
-  assert.equal(map.confirmed, false, 'the draft layout says it is not yet checked');
+test('the shipped map is the one measured in the game', () => {
+  assert.equal(map.hqRadius, 1); assert.equal(map.minHqDistance, 3); assert.equal(map.confirmed, true);
+  assert.deepEqual(map.landmarks.map(l => [l.id, l.x, l.y, l.radius]),
+    [['capital', 500, 500, 4], ['turret-1', 492, 516, 2], ['turret-2', 492, 484, 2], ['turret-3', 515, 499, 2]]);
   const r = S.clean(read('data/svs/plan.json'), map);
   assert.equal(r.dropped, 0); assert.deepEqual(r.plan.alliances.map(a => a.tag), ['P0W', 'P0WX']);
 });
 
-test('a broken map file stops with a plain reason', () => {
-  assert.throws(() => S.checkMap({ bounds: { x0: 0, y0: 0, x1: 0, y1: 10 }, hqSize: 2 }), /bounds must be a box/);
-  assert.throws(() => S.checkMap({ bounds: { x0: 0, y0: 0, x1: 10, y1: 10 }, hqSize: 9 }), /hqSize/);
-  assert.throws(() => S.checkMap({ bounds: { x0: 0, y0: 0, x1: 10, y1: 10 }, hqSize: 2, landmarks: [{ id: 'a', x: 1, y: 1, size: 1 }, { id: 'a', x: 2, y: 2, size: 1 }] }), /twice/);
+test('hex distance matches every tile tapped in the game on Dec 31', () => {
+  // Inside the capital (radius 4) and just outside it.
+  for (const [x, y] of [[504, 500], [500, 504]]) assert.equal(S.landmarkAt(map, x, y).id, 'capital', `${x},${y}`);
+  for (const [x, y] of [[505, 500], [495, 500], [500, 505], [503, 504]]) assert.notEqual((S.landmarkAt(map, x, y) || {}).id, 'capital', `${x},${y}`);
+  // Turret 1 (radius 2).
+  for (const [x, y] of [[494, 516], [492, 518]]) assert.equal(S.landmarkAt(map, x, y).id, 'turret-1');
+  for (const [x, y] of [[495, 516], [489, 516], [492, 519], [494, 518]]) assert.equal(S.landmarkAt(map, x, y), null, `${x},${y}`);
+  // Every turret is 16 tiles from the capital; the zone corners are 35 out and the next tiles 36.
+  for (const l of map.landmarks.slice(1)) assert.equal(S.dist(500, 500, l.x, l.y), 16);
+  for (const [x, y] of [[482, 465], [517, 465], [465, 500], [535, 500], [482, 535], [517, 535]]) assert.equal(S.dist(500, 500, x, y), 35);
+  for (const [x, y] of [[482, 464], [482, 536], [464, 500]]) assert.equal(S.dist(500, 500, x, y), 36);
+  assert.equal(S.inZone(map, 482, 465), true); assert.equal(S.inZone(map, 482, 464), false);
+  // The pointId the map requests use for Turret 1 is Y * 1000 + X + 1.
+  assert.equal(516 * 1000 + 492 + 1, 516493);
+  assert.deepEqual([S.ring(0, 0, 4).length, S.ring(9, 9, 2).length, S.ring(0, 1, 1).length], [61, 19, 7]);
 });
 
-test('an HQ needs free ground inside the area, off landmarks and other HQs', () => {
+test('a broken map file stops with a plain reason', () => {
+  assert.throws(() => S.checkMap({ bounds: { x0: 0, y0: 0, x1: 0, y1: 10 }, hqRadius: 1 }), /bounds must be a box/);
+  assert.throws(() => S.checkMap({ bounds: { x0: 0, y0: 0, x1: 10, y1: 10 }, hqRadius: 9 }), /hqRadius/);
+  assert.throws(() => S.checkMap({ bounds: { x0: 0, y0: 0, x1: 10, y1: 10 }, hqRadius: 1, landmarks: [{ id: 'a', x: 1, y: 1, radius: 1 }, { id: 'a', x: 2, y: 2, radius: 1 }] }), /twice/);
+});
+
+test('an HQ needs free ground inside the area, off landmarks, and 3 tiles from other HQs', () => {
   const plan = empty();
   assert.equal(S.hqProblem(plan, map, 470, 470, -1), '');
-  assert.match(S.hqProblem(plan, map, 540, 470, -1), /runs off/);           // 2 tiles wide from the last column
-  assert.match(S.hqProblem(plan, map, 499, 499, -1), /Capital/);
+  assert.match(S.hqProblem(plan, map, 540, 470, -1), /runs off/);
+  assert.match(S.hqProblem(plan, map, 505, 500, -1), /Capital/, 'its edge would sit on the capital');
   plan.hqs.push({ x: 470, y: 470, name: 'Conq86', uid: '', tag: 'P0W' });
-  assert.match(S.hqProblem(plan, map, 471, 471, -1), /overlaps Conq86/);
-  assert.equal(S.hqProblem(plan, map, 471, 471, 0), '', 'an HQ being moved does not block itself');
-  assert.equal(S.hqProblem(plan, map, 472, 470, -1), '', 'side by side is fine');
+  assert.match(S.hqProblem(plan, map, 472, 470, -1), /overlaps Conq86/);
+  assert.equal(S.hqProblem(plan, map, 472, 470, 0), '', 'an HQ being moved does not block itself');
+  assert.equal(S.hqProblem(plan, map, 473, 470, -1), '', 'three tiles apart is fine');
+  assert.equal(S.hqAt(plan, map, 471, 470), 0); assert.equal(S.hqAt(plan, map, 472, 470), -1);
 });
 
-test('missile zones mark the HQs they cover', () => {
+test('missile zones mark the HQs they reach', () => {
   const plan = empty();
   plan.hqs.push({ x: 470, y: 470, name: 'A', uid: '', tag: 'P0W' }, { x: 480, y: 470, name: 'B', uid: '', tag: 'P0W' });
-  plan.strikes.push({ x: 474, y: 471, r: 3 });
-  assert.equal(S.hqHit(plan, map, plan.hqs[0]), true);   // its right column (471) is 3 tiles from 474
+  plan.strikes.push({ x: 474, y: 470, r: 3 });
+  assert.equal(S.hqHit(plan, map, plan.hqs[0]), true);   // its edge (471) is 3 steps from 474
   assert.equal(S.hqHit(plan, map, plan.hqs[1]), false);
+  assert.equal(S.inStrike(plan.strikes[0], 477, 470), true); assert.equal(S.inStrike(plan.strikes[0], 478, 470), false);
 });
 
 test('painted ground saves short, reads back the same, and one tile has one owner', () => {
   const sets = {};
-  assert.equal(S.paint(sets, map, 480, 480, 3, 'P0W'), 9);
-  S.paint(sets, map, 481, 480, 1, 'ENEMY');
-  assert.equal(sets.P0W.size, 8); assert.equal(sets.ENEMY.size, 1);
-  assert.equal(S.paint(sets, map, 480, 480, 1, null), 1, 'erase');
+  assert.equal(S.paint(sets, map, 480, 480, 1, 'P0W'), 7);
+  S.paint(sets, map, 481, 480, 0, 'ENEMY');
+  assert.equal(sets.P0W.size, 6); assert.equal(sets.ENEMY.size, 1);
+  assert.equal(S.paint(sets, map, 480, 480, 0, null), 1, 'erase');
   const text = S.encodeTiles(sets.P0W);
-  assert.equal(text, '479:479-481;480:479;481:479-481');
   assert.deepEqual([...S.decodeTiles(text, map)].sort(), [...sets.P0W].sort());
   assert.equal(S.decodeTiles('479:1-5;bad;480:470', map).size, 1, 'tiles outside the map and bad pieces are skipped');
-  assert.equal(S.paint(sets, map, 460, 460, 5, 'P0W') <= 9, true, 'the brush stops at the map edge');
+  assert.ok(S.paint(sets, map, 460, 460, 2, 'P0W') < 19, 'the brush stops at the map edge');
 });
 
 test('cleaning drops what does not fit and keeps the rest', () => {
@@ -98,4 +116,18 @@ test('the SvS page has its own address, and the editor too', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   for (const f of ['board-store.js', 'svs-core.js', 'svs.js']) assert.ok(html.indexOf('src="' + f) > 0 && html.indexOf('src="' + f) < html.indexOf('src="headquarters.js'), f);
   assert.match(fs.readFileSync(path.join(root, 'hq-home.js'), 'utf8'), /id: 'svs', label: 'SvS plan'/);
+});
+
+test('a tap on the drawn hex map lands on the tile drawn there', () => {
+  const ctx = { Math, Object, Array, JSON, Set, Number, String, Promise }; ctx.window = ctx; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'svs-core.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'svs.js'), 'utf8'), ctx);
+  const m = ctx.POWSvsCore.checkMap(read('data/svs/map.json'));
+  for (const px of [4, 10, 23]) {
+    const G = ctx.POWSvs.geo(m, px);
+    for (let y = 461; y < 540; y += 7) for (let x = 461; x < 540; x += 5) {
+      const t = ctx.POWSvs.tileAtPoint(m, px, G.cx(x, y) + px * .2, G.cy(y) - px * .2);
+      assert.deepEqual([t.x, t.y], [x, y], `${x},${y} at ${px}px`);
+    }
+  }
 });
