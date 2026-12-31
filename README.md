@@ -361,6 +361,13 @@ Open Menu → Alliance → **Join POW**, or `?view=recruit` (also `?view=join`).
 - **Where it is kept**: a private `Recruits` tab of the submissions Sheet (`recruitApply`, `recruitList`, `recruitStatus`, `recruitCodes` in `apps-script/submissions/Code.gs`). Nothing about applicants is published on the site. Rules: `recruit-core.js`. Tests: `tests/recruit-core.test.js`.
 - **Not yet**: reading an applicant's game profile by their player ID needs a step in the daily read on the PC; until it is switched on, power and migration score are as the player typed them, and the page says so.
 
+## State 713 (live data)
+
+Open Menu → Alliance → **State 713**, or `?view=state` (also `?view=intel`). Every big alliance on our own server and who is in it: search any player on 713 by name or player ID, open an alliance's member list, download it as a spreadsheet. POW and POWX come from their own daily lists, players in neither from the state power board, and the other alliances from the **state read**.
+
+- **State read** (`collector/pow_collector/intel.py`): one `al.rank [allianceId]` request per alliance in the top `intel.top_alliances` (15) of the server alliance list the run already reads, leaving out POW and POWX. Same random 4 to 12 second gaps as every other request; two failed reads in a row stop it for that run. At most once every `intel.every_hours` (20). Server 713 only, public fields only (name, player ID, rank, power, kills, HQ, home state, join date); no other alliance's profiles are read. Saved to `data/intel/server713.json`.
+- **Off by default**: set `"intel": { "enabled": true }` in `collector/config.json` to switch it on. Until then the page shows POW, POWX and the power board and says the rest is waiting. Tests: `collector/tests/test_intel.py`, `tests/intel-view.test.js`.
+
 ## Leaders' war kit
 
 - **Members → Download spreadsheet (CSV)**: the whole member list of the alliance on screen from the daily read: name, player ID, rank, power, kills, HQ, peak power, migration power, the five-part power split, likes, flag, home state, join date and when the profile was read. Opens in Excel, Google Sheets and Numbers. Names that start like a formula get a `'` in front so they can never run as one. Built by `export-core.js`.

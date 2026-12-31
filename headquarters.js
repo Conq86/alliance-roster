@@ -77,7 +77,7 @@ const day = v => v ? new Date(v).toLocaleDateString(undefined, { month: 'short',
 const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v));
 
 // ---------- state and the address bar ----------
-const names = { hq: 'Headquarters', me: 'My Player', events: 'Events', svs: 'SvS plan', attendance: 'Participation', recruit: 'Join POW', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
+const names = { hq: 'Headquarters', me: 'My Player', events: 'Events', svs: 'SvS plan', attendance: 'Participation', recruit: 'Join POW', state: 'State 713', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
 const Home = window.POWHome;
 const tabNames = { roster: 'Members', rankings: 'Rankings', growth: 'Growth', history: 'History', cities: 'Cities' };
 const slugOf = a => a.label.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -524,6 +524,13 @@ function render() {
     page.innerHTML = '<div id="powEvents"></div>';
     window.POWEvents.mount(document.getElementById('powEvents'), { focus: state.eventsFocus });
     state.eventsFocus = null; document.title = title(); return;
+  }
+  if (state.view === 'state') {
+    page.innerHTML = '<div id="powIntel"></div>';
+    const own = ctxList.filter(c => c.published).map(c => { const al = c.roster.alliance || {}, row = (boardOf(c.a.server, 'alliance-power') || { rows: [] }).rows.find(r => r.uid === al.id);
+      return { id: al.id || c.a.key, tag: c.a.tag, name: c.a.name || al.name || '', power: row ? row.fightpower : al.power, rank: row ? row.rank : al.serverRank, members: c.roster.members || [], at: c.roster.collectedAt }; });
+    window.POWIntel.mount(document.getElementById('powIntel'), { own, board: boardOf(MAIN.server, 'power') });
+    document.title = title(); return;
   }
   if (state.view === 'recruit') {
     page.innerHTML = '<div id="powRecruit"><p>Loading…</p></div>';

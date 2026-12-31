@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 from typing import List, Optional
 
+from .intel import build_intel, due as intel_due
 from . import __version__
 from . import artlinks
 from . import game
@@ -135,6 +136,10 @@ def cmd_check(cfg: dict, args) -> int:
 
 def _board(reply) -> dict:
     return {"cmd": reply.cmd, "receivedAt": iso(reply.received_at), "data": reply.data}
+
+
+def intel_path(cfg: dict) -> Path:
+    return repo_path(cfg, "data_dir") / "intel" / f"server{int((cfg.get('intel') or {}).get('server', 713))}.json"
 
 
 def tech_path(cfg: dict, alliance: dict) -> Path:
@@ -296,7 +301,8 @@ def _collect(cfg: dict, args) -> int:
                            extended_wait_s=ready_timeout if launched else 0,
                            all_profiles=args.all_profiles, previous=previous, only=[a["key"] for a in targets],
                            alliance_info=not args.no_alliance_reads, alliance_tech=not args.no_alliance_reads,
-                           tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]})
+                           tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]},
+                           intel=not args.no_alliance_reads and intel_due(cfg, read_json(intel_path(cfg))))
             before = link.server_messages()
             got = run_collection(link, cfg, opts)
             after = link.server_messages()
@@ -384,6 +390,10 @@ def _collect(cfg: dict, args) -> int:
         write_json(run_dir / "rankings.json", {"boards": boards, "errors": collection.ranking_errors})
     changed += Store(repo_path(cfg, "data_dir")).save_rankings(boards, collection.ranking_errors)
     changed += Store(repo_path(cfg, "data_dir")).save_territories(collection.territories)
+    intel_doc = build_intel(collection, cfg)
+    changed += Store(repo_path(cfg, "data_dir")).save_intel(intel_doc)
+    if intel_doc or collection.intel_errors:
+        write_json(run_dir / 'intel.json', {'document': intel_doc, 'errors': collection.intel_errors})
     if collection.territories or collection.territory_errors:
         write_json(run_dir / 'territory.json', {'documents': collection.territories,
                                               'errors': collection.territory_errors})

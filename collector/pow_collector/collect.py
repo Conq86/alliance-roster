@@ -54,6 +54,8 @@ class Collection:
     ranking_errors: Dict[str, str] = field(default_factory=dict)
     territories: Dict[int, dict] = field(default_factory=dict)
     territory_errors: Dict[int, str] = field(default_factory=dict)
+    intel: Dict[str, Any] = field(default_factory=dict)  # alliance ID -> (target, member rows, received_at); intel.py
+    intel_errors: Dict[str, str] = field(default_factory=dict)
     tech_table: Optional[List[dict]] = None  # the client's alliance tech table, read only when tech was read
     warnings: List[str] = field(default_factory=list)  # run-wide, shown on every alliance's snapshot
 
@@ -69,6 +71,7 @@ class Options:
     alliance_info: bool = True  # get.al.info once per alliance (cfg alliance_info.enabled)
     alliance_tech: bool = True  # science.data.refresh, own alliance only (cfg alliance_tech.enabled)
     tech_previous: Dict[str, Optional[dict]] = field(default_factory=dict)  # alliance key -> last good tech file
+    intel: bool = False  # other big alliances' member lists on our server this run (intel.py; set when due)
 
 
 def pause(cfg: dict, rng: random.Random) -> float:
@@ -505,5 +508,8 @@ def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[fl
         fetch_rankings(link, cfg, collection, sleep, rng)
     if opts.alliance_info and cfg.get('territory', {}).get('enabled') and not collection.ranking_errors:
         fetch_territories(link, cfg, collection, gap)
+    if opts.intel and not collection.ranking_errors:
+        from .intel import fetch_intel
+        fetch_intel(link, cfg, collection, gap, _request_and_wait)
     collection.finished_at = utc_now()
     return collection

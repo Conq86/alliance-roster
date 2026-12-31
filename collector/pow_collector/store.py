@@ -194,6 +194,14 @@ class Store:
         write_json(latest, doc)
         return [history, latest]
 
+    def save_intel(self, doc: Optional[dict]) -> List[Path]:
+        """The other alliances on our server (intel.py): latest only, written when the read held together."""
+        if not doc or not doc.get('validation', {}).get('ok'):
+            return []
+        path = self.data_dir / 'intel' / f"server{doc['server']}.json"
+        write_json(path, doc)
+        return [path]
+
     def save_territories(self, documents: Dict[int, dict]) -> List[Path]:
         paths = []
         for server, doc in documents.items():

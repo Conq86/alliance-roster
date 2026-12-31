@@ -211,5 +211,12 @@
   },
   "territory": {
     "enabled": true
+  },
+  "intel": {
+    "enabled": false,
+    "server": 713,
+    "top_alliances": 15,
+    "every_hours": 20,
+    "timeout_s": 20
   }
 }
