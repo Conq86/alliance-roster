@@ -14,6 +14,7 @@
  *   DRIVE_FOLDER_ID — private Drive folder for submitted originals (created by Admin setupDrive).
  *   SHEET_ID        — tracking Sheet (same one the Admin project uses).
  *   CANYON_KEY_TEAM1, CANYON_KEY_TEAM2 — editor keys for each Canyon Clash team's weekly plan
+ *   WARROOM_KEY — the leaders' key for the war-room boards (SvS plan, participation records)
  *                     (any long random text; give each to that team's leader only). Without a
  *                     key, that team's plan can't be saved, but members can still read it.
  *
@@ -137,6 +138,7 @@ function doGet(e) {
   // Handshake for the Submit tab: proves the web app itself answered (not a Google error page).
   if (q.action === 'ping') return answer_({ ok: true, ping: true, nonce: text_(q.nonce, 64) });
   if (q.action === 'canyon') return json_(canyonRead_(q.team));
+  if (q.action === 'board') return json_(boardRead_(q.kind, q.slot));
   var out = { ok: true, service: 'alliance-submissions', version: 1 };
   return ContentService.createTextOutput(JSON.stringify(out))
     .setMimeType(ContentService.MimeType.JSON);
@@ -151,6 +153,7 @@ function doPost(e) {
       var p = (e && e.parameter) || {};
       nonce = text_(p.nonce, 64);
       if (p.action === 'canyonSave') return answer_(canyonSave_(p, nonce));
+      if (p.action === 'boardSave') return answer_(boardSave_(p, nonce));
       if (p.action !== 'submit') fail_('Bad request.');
       if (p.website) fail_('That did not go through. Please try again.'); // honeypot
       var type = text_(p.type, 20);
@@ -327,6 +330,75 @@ function canyonSave_(p, nonce) {
   canyonSheet_().appendRow([now, Number(team), editor, text]);
   cache.remove(triesKey);
   return { ok: true, canyon: true, team: Number(team), savedAt: now.toISOString(), nonce: nonce };
+}
+
+// ---- War-room boards (SvS plan, participation records) ----
+// The same idea as the Canyon plans, for any board the site's leaders post: one tab per kind, one row
+// per save, so every earlier version stays as history; members read the newest row for a slot. Each kind
+// says which Script Property holds its editor key. The site cleans and escapes every board again before
+// showing it, so this only checks size, shape and the key.
+var BOARD_KINDS = {
+  svs: { tab: 'SvS', keyProp: 'WARROOM_KEY', slot: /^(main|next)$/ },
+  participation: { tab: 'Participation', keyProp: 'WARROOM_KEY', slot: /^[a-z0-9-]{1,40}$/ }
+};
+var BOARD_HEADERS = ['savedAt', 'slot', 'editor', 'data'];
+var BOARD_MAX_CHARS = 48000;    // a Sheet cell holds 50,000
+var BOARD_MAX_TRIES = 10;       // wrong keys per kind per 15 minutes before saving pauses
+
+function boardSheet_(kind) {
+  var id = props_().getProperty('SHEET_ID');
+  if (!id) fail_('Boards are not configured yet.');
+  var ss = SpreadsheetApp.openById(id), tab = BOARD_KINDS[kind].tab;
+  var sh = ss.getSheetByName(tab) || ss.insertSheet(tab);
+  if (sh.getLastRow() === 0) sh.appendRow(BOARD_HEADERS);
+  return sh;
+}
+
+function boardRead_(kindParam, slotParam) {
+  var kind = text_(kindParam, 20), slot = text_(slotParam, 40), k = BOARD_KINDS[kind];
+  if (!k || !k.slot.test(slot)) return { ok: false, board: true, error: 'Unknown board.' };
+  try {
+    var sh = boardSheet_(kind), last = sh.getLastRow();
+    var rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, BOARD_HEADERS.length).getValues();
+    for (var r = rows.length - 1; r >= 0; r--) {
+      if (String(rows[r][1]) === slot) {
+        return { ok: true, board: true, kind: kind, slot: slot, data: String(rows[r][3]), editor: String(rows[r][2]),
+          savedAt: rows[r][0] instanceof Date ? rows[r][0].toISOString() : String(rows[r][0]) };
+      }
+    }
+    return { ok: true, board: true, kind: kind, slot: slot, data: null };
+  } catch (err) {
+    return { ok: false, board: true, error: 'That board could not be read right now.' };
+  }
+}
+
+function boardSave_(p, nonce) {
+  var kind = text_(p.kind, 20), slot = text_(p.slot, 40), k = BOARD_KINDS[kind];
+  if (!k || !k.slot.test(slot)) fail_('Unknown board.');
+  var expected = props_().getProperty(k.keyProp);
+  if (!expected) fail_('Saving is not switched on for this board yet.');
+  var cache = CacheService.getScriptCache(), triesKey = 'boardTries' + kind;
+  var tries = Number(cache.get(triesKey) || 0);
+  if (tries >= BOARD_MAX_TRIES) fail_('Too many wrong leader keys. Saving is paused for 15 minutes.');
+  if (typeof p.key !== 'string' || !sameText_(p.key, expected)) {
+    cache.put(triesKey, String(tries + 1), 900);
+    fail_('That leader key is not right.');
+  }
+  var editor = text_(p.editor, 24);
+  if (!editor) fail_('Enter your game name.');
+  var raw = typeof p.data === 'string' ? p.data : '';
+  if (!raw || raw.length > BOARD_MAX_CHARS) fail_('That is too big to save.');
+  var data;
+  try { data = JSON.parse(raw); } catch (e) { fail_('It did not arrive intact. Please try again.'); }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) fail_('Bad request.');
+  var now = new Date();
+  data.updatedAt = now.toISOString();
+  data.updatedBy = editor;
+  var text = JSON.stringify(data);
+  if (text.length > BOARD_MAX_CHARS) fail_('That is too big to save.');
+  boardSheet_(kind).appendRow([now, slot, editor, text]);
+  cache.remove(triesKey);
+  return { ok: true, board: true, kind: kind, slot: slot, savedAt: now.toISOString(), nonce: nonce };
 }
 
 // The answer is a tiny page that postMessages the result to the site. The form on the

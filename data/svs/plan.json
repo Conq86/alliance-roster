@@ -1,0 +1,1 @@
+{ "schema": 1, "title": "SvS plan", "alliances": [ { "tag": "P0W", "color": "#ffc83d" }, { "tag": "P0WX", "color": "#2f8bff" } ], "hqs": [], "flags": [], "strikes": [], "zones": [], "turrets": {}, "notes": [] }

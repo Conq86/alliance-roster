@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "confirmed": false,
+  "source": "First draft: the capital at 500,500 and three turrets, as LastZ-Hub's public SvS planner page describes them (game coordinates only, nothing else taken). Not yet checked against the game: send screenshots of the capital area and the turrets with their coordinates, and R4s can correct this file.",
+  "bounds": { "x0": 460, "y0": 460, "x1": 540, "y1": 540 },
+  "hqSize": 2,
+  "landmarks": [
+    { "id": "capital", "label": "Capital", "kind": "capital", "x": 500, "y": 500, "size": 7 },
+    { "id": "turret-1", "label": "Turret 1", "kind": "turret", "x": 482, "y": 535, "size": 3 },
+    { "id": "turret-2", "label": "Turret 2", "kind": "turret", "x": 482, "y": 465, "size": 3 },
+    { "id": "turret-3", "label": "Turret 3", "kind": "turret", "x": 535, "y": 500, "size": 3 }
+  ]
+}

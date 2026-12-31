@@ -333,6 +333,22 @@ Open **Team 1 plan** or **Team 2 plan** on the Events page, or `?view=canyon&tea
 - **One-time setup (owner)**: paste the new `Code.gs` into the Submissions Apps Script project, add the Script Properties `CANYON_KEY_TEAM1` and `CANYON_KEY_TEAM2` (any long random text; give each to that team's leader only), then Deploy → Manage deployments → edit the existing deployment → New version. Editing the existing deployment keeps the same address, so `submit.js` doesn't change.
 - **Before setup**, or when the service can't be reached, members see the starting plan from `data/canyon/plans.json` (or the last plan their device saw), with a line saying it may be out of date. Tests: `tests/canyon-core.test.js` and `tests/canyon-view.test.js`.
 
+## SvS plan (war room)
+
+Open Menu → War room → **SvS plan**, or `?view=svs` (`&edit=1` for the editor). Leaders plan the war around the enemy capital on our own tile map; every member sees it.
+
+- **Members** see each alliance's planned HQ spots, painted ground, the turrets and who holds them, missile zones (red) and the notes. A member who linked their player on My Player sees **Your HQ spot** and their square outlined in white. Tap the map for a tile's coordinates. **Export image** saves a PNG with a legend for Discord or the leaders' chat (on phones it opens the share sheet). **Copy link** copies `?view=svs`.
+- **Leaders** press **Edit plan**: add the alliances on our side with a colour, then use the tools: **HQ** (pick a member from the list or type a name; a member picked from the list is saved with their player ID), **Move or remove**, **Paint ground** and **Erase ground** (drag, brush 1 to 7 tiles), **Missile** (tap where it lands, radius 1 to 15 tiles; HQs inside get a red outline), **Flag**. Set each turret's alliance and a note, and the notes for everyone. Changes stay on the device until **Save and post** with their game name and the leaders' key. **Download plan file** and **Load plan file** move a plan between devices.
+- **Map**: `data/svs/map.json` gives the planning area (game tile numbers), the HQ size in tiles and the landmarks (capital, turrets). The first layout is a draft (`"confirmed": false`, and the page says so) until it is checked against screenshots of the capital area. Change the file, then set `confirmed` to `true`. Rules and checks: `svs-core.js`. Starting plan: `data/svs/plan.json`. Tests: `tests/svs-core.test.js`.
+- **Saving** goes through the submissions Apps Script as a war-room board (`board-store.js`; `?action=board&kind=svs&slot=main` to read, `action=boardSave` to save) on an `SvS` tab of the submissions Sheet. Every save is a new row, so earlier plans stay as history. Ten wrong keys in 15 minutes pause saving.
+- **One-time setup (owner)**: paste the new `apps-script/submissions/Code.gs` into the Submissions Apps Script project, add the Script Property `WARROOM_KEY` (any long random text; give it to R4s and R5s only), then Deploy → Manage deployments → edit the existing deployment → New version. Until then members see the starting plan and leaders can use Download plan file.
+
+## Leaders' war kit
+
+- **Members → Download spreadsheet (CSV)**: the whole member list of the alliance on screen from the daily read: name, player ID, rank, power, kills, HQ, peak power, migration power, the five-part power split, likes, flag, home state, join date and when the profile was read. Opens in Excel, Google Sheets and Numbers. Names that start like a formula get a `'` in front so they can never run as one. Built by `export-core.js`.
+- **How old every reading is**: every number from the daily read now shows its time and its age, like "read 6 h ago" (`fresh-core.js`), on the member list, the rankings, cities and each member's profile.
+- **Events → Copy for game chat**: today's server time, the reset, the duel, the Full Preparedness round and the next alliance events in server time, ready to paste into the alliance chat (`chatText` in `events-core.js`). Where the browser blocks copying, the text is shown to press and hold. Tests: `tests/war-kit.test.js`.
+
 ## POW Planner
 
 Open Resources → POW Planner, the HQ shortcut, or `?view=planner`. The planner uses the existing alliance shell and phone PWA, with Resources selected in the five-item navigation. Research, Buildings, Heroes, Squads, Vehicle and Plans & items tabs are inside that shell. No new backend or subscription.

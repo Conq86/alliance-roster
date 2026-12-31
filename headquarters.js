@@ -77,14 +77,14 @@ const day = v => v ? new Date(v).toLocaleDateString(undefined, { month: 'short',
 const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v));
 
 // ---------- state and the address bar ----------
-const names = { hq: 'Headquarters', me: 'My Player', events: 'Events', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
+const names = { hq: 'Headquarters', me: 'My Player', events: 'Events', svs: 'SvS plan', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
 const Home = window.POWHome;
 const tabNames = { roster: 'Members', rankings: 'Rankings', growth: 'Growth', history: 'History', cities: 'Cities' };
 const slugOf = a => a.label.toLowerCase().replace(/[^a-z0-9]/g, '');
 const routeOpts = { main: MAIN.key, alliances: Object.fromEntries(index.map(a => [a.key, true])),
   shortNames: Object.fromEntries(index.filter(a => a.key !== MAIN.key).flatMap(a => [[a.key, a.key], [slugOf(a), a.key]])) };
 const state = { view: 'hq', alliance: MAIN.key, tab: 'roster', query: '', sort: 'power', role: 'all', art: 'ch', filter: 'completed',
-  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '', board: 'power', canyonTeam: null, canyonEdit: false,
+  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '', board: 'power', canyonTeam: null, canyonEdit: false, svsEdit: false,
   meQuery: '', mePick: null, meChanging: false, meCopied: false };
 // The pop-up on screen: { kind: 'member', key } | { kind: 'compare', key, other } | { kind: 'art', key, t } | { kind: 'page', season, i }
 let open = null;
@@ -93,7 +93,7 @@ const cur = () => CTX[state.alliance] || M;
 
 function routeNow() {
   const r = { view: state.view, alliance: state.alliance, tab: state.tab, board: state.board, community: state.community, art: state.art,
-    team: state.canyonTeam, edit: state.canyonEdit };
+    team: state.canyonTeam, edit: state.view === 'svs' ? state.svsEdit : state.canyonEdit };
   if (open?.kind === 'compare') { r.player = open.key; r.compare = open.other; return r; }
   const p = open && (open.kind === 'member' || open.kind === 'art') ? person(open.key) : null;
   if (open?.kind === 'member' && p) { if (p.uid) r.player = p.uid; else if (p.slug) { r.artwork = p.slug; r.art = p.ch ? 'ch' : 'bd'; } }
@@ -108,6 +108,7 @@ function title() {
   if (state.view === 'planner') return 'POW Planner | POW 713';
   if (state.view === 'me') { const me = Me && Me.get(); return (me ? me.name : 'My Player') + ' | POW 713'; }
   if (state.view === 'events') return 'Events and server time | POW 713';
+  if (state.view === 'svs') return 'SvS plan' + (state.svsEdit ? ' editor' : '') + ' | POW 713';
   if (state.view === 'canyon') return `Canyon Clash${state.canyonTeam ? ' Team ' + state.canyonTeam : ''}${state.canyonEdit ? ' editor' : ''} | POW 713`;
   if (state.view === 'members') return (state.alliance !== MAIN.key ? cur().a.label + ' ' : '') + tabNames[state.tab] + ' | POW 713';
   return names[state.view] + ' | POW 713';
@@ -523,6 +524,11 @@ function render() {
     window.POWEvents.mount(document.getElementById('powEvents'), { focus: state.eventsFocus });
     state.eventsFocus = null; document.title = title(); return;
   }
+  if (state.view === 'svs') {
+    page.innerHTML = '<div id="powSvs"></div>';
+    window.POWSvs.mount(document.getElementById('powSvs'), { edit: state.svsEdit, who: meWho(), people: Me ? meLists() : [], onRoute: c => go('svs', { svsEdit: !!c.edit }) });
+    document.title = title(); return;
+  }
   if (state.view === 'canyon') {
     page.innerHTML = '<div id="powCanyon"></div>';
     window.POWCanyon.mount(document.getElementById('powCanyon'), { team: state.canyonTeam, edit: state.canyonEdit, who: meWho(), people: Me ? meLists() : [],
@@ -661,10 +667,10 @@ function submit() { go('community'); page.hidden = true; AllianceSubmit.show(); 
 function applyRoute(r, first) {
   const alliance = CTX[r.alliance] ? r.alliance : MAIN.key;
   const pageChanged = first || r.view !== state.view || (r.view === 'members' && (alliance !== state.alliance || r.tab !== state.tab || (r.tab === 'rankings' && r.board !== state.board))) || (r.view === 'community' && r.community !== state.community)
-    || (r.view === 'canyon' && (r.team !== state.canyonTeam || r.edit !== state.canyonEdit));
+    || (r.view === 'canyon' && (r.team !== state.canyonTeam || r.edit !== state.canyonEdit)) || (r.view === 'svs' && r.edit !== state.svsEdit);
   if (alliance !== state.alliance) { state.query = ''; state.role = 'all'; }
   Object.assign(state, { view: r.view, alliance, tab: r.tab, board: r.board || 'power', community: communityTabs().some(([k]) => k === r.community) ? r.community : 'videos',
-    canyonTeam: r.team === 1 || r.team === 2 ? r.team : null, canyonEdit: !!r.edit });
+    canyonTeam: r.team === 1 || r.team === 2 ? r.team : null, canyonEdit: r.view === 'canyon' && !!r.edit, svsEdit: r.view === 'svs' && !!r.edit });
   if (first) { state.art = r.art; if (r.filter) state.filter = r.filter; }
   if (pageChanged) { AllianceSubmit.hide(); page.hidden = false; nav(); render(); }
   const want = Route.dialogOf(r);
@@ -722,7 +728,7 @@ function downloadCsv(key) {
 function act(b) {
   const a = b.dataset;
   if (a.retry !== undefined) location.reload();
-  else if (a.go) go(a.go);
+  else if (a.go) go(a.go, a.go === 'svs' ? { svsEdit: false } : {});
   else if (a.canyon) go('canyon', { canyonTeam: a.canyon === '2' ? 2 : a.canyon === '1' ? 1 : null, canyonEdit: false });
   else if (a.alliance || a.alliancego) { const k = a.alliance || a.alliancego; if (CTX[k]) go('members', { alliance: k, query: '', role: 'all', tab: a.alliancego ? 'roster' : state.tab }); }
   else if (a.tab) go('members', { tab: a.tab });

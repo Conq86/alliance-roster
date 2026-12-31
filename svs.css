@@ -1,0 +1,30 @@
+/* SvS planner (svs.js) */
+.pow-svs .svs-wrap { overflow: auto; max-width: 100%; border-radius: 12px; border: 1px solid rgba(255,255,255,.08); background: #121a24; -webkit-overflow-scrolling: touch; }
+.pow-svs .svs-map { display: block; }
+.pow-svs .svs-map.edit { cursor: crosshair; }
+.pow-svs .svs-bar { justify-content: space-between; align-items: center; margin: 10px 0 6px; gap: 8px; }
+.pow-svs .svs-zoom { display: inline-flex; gap: 6px; }
+.pow-svs .svs-zoom .btn { min-width: 40px; }
+.pow-svs .svs-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 10px 0; font-size: 13px; }
+.pow-svs .svs-legend i, .pow-svs .svs-side i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.pow-svs .svs-legend i.svs-red { background: rgba(255,70,70,.6); border: 1px solid #ff5a5a; }
+.pow-svs .svs-turrets, .pow-svs .svs-notes, .pow-svs .svs-hqlist { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.pow-svs .svs-turrets li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.pow-svs .svs-turrets small { color: var(--muted, #9aa4b1); grid-column: 1 / -1; }
+.pow-svs .svs-notes li { padding: 8px 12px; border-left: 3px solid #ffc83d; background: rgba(255,255,255,.03); border-radius: 6px; }
+.pow-svs .svs-actions { gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.pow-svs .svs-mine { border-color: rgba(255,255,255,.4); }
+.pow-svs .svs-sides { display: flex; flex-wrap: wrap; gap: 8px; }
+.pow-svs .svs-side { display: inline-flex; align-items: center; gap: 2px; }
+.pow-svs .svs-side .close { background: none; border: 0; color: inherit; font-size: 18px; padding: 0 6px; cursor: pointer; }
+.pow-svs .svs-add { gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.pow-svs .svs-add input[type=color] { width: 44px; height: 38px; padding: 2px; border-radius: 8px; }
+.pow-svs .svs-tools { flex-wrap: wrap; }
+.pow-svs .svs-opts { margin: 8px 0; }
+.pow-svs .svs-turret { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.pow-svs .svs-turret input { grid-column: 1 / -1; }
+.pow-svs .svs-hqlist button { width: 100%; text-align: left; background: rgba(255,255,255,.04); border: 1px solid transparent; border-radius: 10px; padding: 8px 12px; color: inherit; display: grid; }
+.pow-svs .svs-hqlist li.on button { border-color: #fff; }
+.pow-svs .svs-hqlist small { color: var(--muted, #9aa4b1); }
+.pow-svs .svs-load { cursor: pointer; }
+.pow-svs .field { display: grid; gap: 4px; margin: 8px 0; }
