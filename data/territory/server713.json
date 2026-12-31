@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "server": 713,
- "collectedAt": "2026-12-27T12:17:07Z",
+ "collectedAt": "2026-12-31T00:02:16Z",
  "source": {
   "request": "world.get.alliance.city.info",
   "args": [
@@ -82,6 +82,7 @@
    "cityId": 9,
    "tag": "ZRPX",
    "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
+   "name": "Attenborough",
    "state": 1,
    "allianceName": "ZeroPhux",
    "server": 713
@@ -132,16 +133,18 @@
    "cityId": 15,
    "tag": "ZRPX",
    "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
+   "name": "Dern",
    "state": 1,
    "allianceName": "ZeroPhux",
    "server": 713
   },
   {
    "cityId": 16,
-   "tag": "ZRPX",
-   "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
+   "tag": "PLHU",
+   "allianceId": "fef95967709348219cad18bd84d7c9e5",
+   "name": "Pruszków",
    "state": 1,
-   "allianceName": "ZeroPhux",
+   "allianceName": "Poland Husaria",
    "server": 713
   },
   {
@@ -154,10 +157,11 @@
   },
   {
    "cityId": 18,
-   "tag": "P0W",
-   "allianceId": "6e999ab705b6409b81d480b0b27c7718",
+   "tag": "WaR5",
+   "allianceId": "1b46dee5a7a749ebb77abee1188fbe2d",
+   "name": "DEATH STAR",
    "state": 1,
-   "allianceName": "iCe",
+   "allianceName": "YOUNGS",
    "server": 713
   },
   {
@@ -318,7 +322,7 @@
    "cityId": 37,
    "tag": "MSYN",
    "allianceId": "831072ec9c1143769731fbf36e60824e",
-   "name": "Olaf War",
+   "name": "Crybaby",
    "state": 1,
    "allianceName": "MisfitSyndicate",
    "server": 713
@@ -336,6 +340,7 @@
    "cityId": 39,
    "tag": "ObH",
    "allianceId": "da479517b37a4daa9bc10b04a2c38845",
+   "name": "Cold Coffee",
    "state": 1,
    "allianceName": "OutbreakHunters",
    "server": 713
@@ -369,7 +374,7 @@
    "cityId": 43,
    "tag": "LyNx",
    "allianceId": "820f89992a6c4728855b95b52c70db5c",
-   "name": "NEW MOON ",
+   "name": "CRESCENTMOON",
    "state": 1,
    "allianceName": "LyNx Imperium",
    "server": 713
@@ -395,6 +400,7 @@
    "cityId": 47,
    "tag": "ObH",
    "allianceId": "da479517b37a4daa9bc10b04a2c38845",
+   "name": "Quiet Corner",
    "state": 1,
    "allianceName": "OutbreakHunters",
    "server": 713
@@ -408,6 +414,22 @@
    "server": 713
   },
   {
+   "cityId": 49,
+   "tag": "P0W",
+   "allianceId": "6e999ab705b6409b81d480b0b27c7718",
+   "state": 1,
+   "allianceName": "iCe",
+   "server": 713
+  },
+  {
+   "cityId": 50,
+   "tag": "TGS1",
+   "allianceId": "2fa5027d575a48e19a6d636fa333d6c2",
+   "state": 1,
+   "allianceName": "TUGA SURVIVORS",
+   "server": 713
+  },
+  {
    "cityId": 51,
    "tag": "TGS1",
    "allianceId": "2fa5027d575a48e19a6d636fa333d6c2",
@@ -417,9 +439,19 @@
    "server": 713
   },
   {
+   "cityId": 52,
+   "tag": "ZRPX",
+   "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
+   "name": "Ariana",
+   "state": 1,
+   "allianceName": "ZeroPhux",
+   "server": 713
+  },
+  {
    "cityId": 53,
    "tag": "ZRPX",
    "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
+   "name": "Knight",
    "state": 1,
    "allianceName": "ZeroPhux",
    "server": 713
@@ -437,6 +469,7 @@
    "cityId": 58,
    "tag": "ZRPX",
    "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
+   "name": "Mazzello",
    "state": 1,
    "allianceName": "ZeroPhux",
    "server": 713
@@ -450,9 +483,44 @@
    "server": 713
   },
   {
+   "cityId": 60,
+   "tag": "PNEM",
+   "allianceId": "a07901c969b141ad841d9f05bb17b3a1",
+   "name": "IslaDeMuerta",
+   "state": 1,
+   "allianceName": "Pirate Nemesis",
+   "server": 713
+  },
+  {
+   "cityId": 63,
+   "tag": "ZRPX",
+   "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
+   "name": "BIGbubSHII",
+   "state": 1,
+   "allianceName": "ZeroPhux",
+   "server": 713
+  },
+  {
+   "cityId": 67,
+   "tag": "TAC0",
+   "allianceId": "46316a1fc7b64268825b02f9e4b68aec",
+   "state": 1,
+   "allianceName": "THE ACADEMY",
+   "server": 713
+  },
+  {
+   "cityId": 68,
+   "tag": "P0WX",
+   "allianceId": "fa79d643de2d4b62a8ebdd0898c16aba",
+   "state": 1,
+   "allianceName": "CLutcHMasTerZ",
+   "server": 713
+  },
+  {
    "cityId": 72,
    "tag": "ObH",
    "allianceId": "da479517b37a4daa9bc10b04a2c38845",
+   "name": "Grey Area",
    "state": 1,
    "allianceName": "OutbreakHunters",
    "server": 713
@@ -467,6 +535,41 @@
    "server": 713
   },
   {
+   "cityId": 74,
+   "tag": "P0WX",
+   "allianceId": "fa79d643de2d4b62a8ebdd0898c16aba",
+   "state": 1,
+   "allianceName": "CLutcHMasTerZ",
+   "server": 713
+  },
+  {
+   "cityId": 76,
+   "tag": "MSYN",
+   "allianceId": "831072ec9c1143769731fbf36e60824e",
+   "name": "Merci Karen ",
+   "state": 1,
+   "allianceName": "MisfitSyndicate",
+   "server": 713
+  },
+  {
+   "cityId": 77,
+   "tag": "ObH",
+   "allianceId": "da479517b37a4daa9bc10b04a2c38845",
+   "name": "Fair Game",
+   "state": 1,
+   "allianceName": "OutbreakHunters",
+   "server": 713
+  },
+  {
+   "cityId": 78,
+   "tag": "PNEM",
+   "allianceId": "a07901c969b141ad841d9f05bb17b3a1",
+   "name": "Rum Island",
+   "state": 1,
+   "allianceName": "Pirate Nemesis",
+   "server": 713
+  },
+  {
    "cityId": 79,
    "tag": "P0WX",
    "allianceId": "fa79d643de2d4b62a8ebdd0898c16aba",
@@ -476,11 +579,11 @@
   },
   {
    "cityId": 80,
-   "tag": "LyNx",
-   "allianceId": "820f89992a6c4728855b95b52c70db5c",
-   "name": "FULLMOON ",
+   "tag": "MSYN",
+   "allianceId": "831072ec9c1143769731fbf36e60824e",
+   "name": "Narcissist",
    "state": 1,
-   "allianceName": "LyNx Imperium",
+   "allianceName": "MisfitSyndicate",
    "server": 713
   },
   {
@@ -520,6 +623,7 @@
    "cityId": 98,
    "tag": "ObH",
    "allianceId": "da479517b37a4daa9bc10b04a2c38845",
+   "name": "Slow Burn",
    "state": 1,
    "allianceName": "OutbreakHunters",
    "server": 713
