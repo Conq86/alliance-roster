@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from .intel import build_intel, due as intel_due
+from . import recruit
 from . import __version__
 from . import artlinks
 from . import game
@@ -302,7 +303,8 @@ def _collect(cfg: dict, args) -> int:
                            all_profiles=args.all_profiles, previous=previous, only=[a["key"] for a in targets],
                            alliance_info=not args.no_alliance_reads, alliance_tech=not args.no_alliance_reads,
                            tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]},
-                           intel=not args.no_alliance_reads and intel_due(cfg, read_json(intel_path(cfg))))
+                           intel=not args.no_alliance_reads and intel_due(cfg, read_json(intel_path(cfg))),
+                           applicants=recruit.pending(cfg) if not args.no_alliance_reads and recruit.enabled(cfg) else [])
             before = link.server_messages()
             got = run_collection(link, cfg, opts)
             after = link.server_messages()
@@ -390,6 +392,9 @@ def _collect(cfg: dict, args) -> int:
         write_json(run_dir / "rankings.json", {"boards": boards, "errors": collection.ranking_errors})
     changed += Store(repo_path(cfg, "data_dir")).save_rankings(boards, collection.ranking_errors)
     changed += Store(repo_path(cfg, "data_dir")).save_territories(collection.territories)
+    if collection.applicant_profiles:
+        saved = recruit.send(cfg, collection.applicant_profiles)
+        log.info("recruiting: %d applicant profile(s) read, %s saved to the private Sheet", len(collection.applicant_profiles), saved)
     intel_doc = build_intel(collection, cfg)
     changed += Store(repo_path(cfg, "data_dir")).save_intel(intel_doc)
     if intel_doc or collection.intel_errors:

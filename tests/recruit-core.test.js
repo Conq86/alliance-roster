@@ -52,3 +52,9 @@ test('the recruiting page has an address, a menu entry, and the service answers 
   assert.match(gs, /function recruitList_\(p, nonce\) \{\n  leaderKey_\(p\);/, 'listing applications needs the leaders’ key');
   assert.doesNotMatch(gs, /q\.action === 'recruit/, 'applications are never readable by a plain link');
 });
+
+test('a game profile from the daily read is used over what the applicant typed, and only for that player ID', () => {
+  const [a, b] = R.annotate([{ uid: '17', power: '1', profile: JSON.stringify({ uid: '17', power: 3e8, hq: 28 }) }, { uid: '18', profile: '{"uid":"99"}' }], []);
+  assert.equal(a.read.power, 3e8); assert.equal(b.read, null);
+  assert.deepEqual(R.meets(a, { power: 2e8, hq: 29 }, a.read), { power: 'yes', hq: 'no', from: 'game' });
+});

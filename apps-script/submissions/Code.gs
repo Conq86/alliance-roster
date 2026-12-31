@@ -160,6 +160,9 @@ function doPost(e) {
       if (p.action === 'recruitList') return answer_(recruitList_(p, nonce));
       if (p.action === 'recruitStatus') return answer_(recruitStatus_(p, nonce));
       if (p.action === 'recruitCodes') return answer_(recruitCodes_(p, nonce));
+      // The daily game read on the owner's PC: plain JSON answers, not the page the site's frame gets.
+      if (p.action === 'recruitPending') { try { return json_(recruitPending_(p)); } catch (e) { return json_({ ok: false, error: String(e && e.message || e) }); } }
+      if (p.action === 'recruitProfiles') { try { return json_(recruitProfiles_(p)); } catch (e) { return json_({ ok: false, error: String(e && e.message || e) }); } }
       if (p.action !== 'submit') fail_('Bad request.');
       if (p.website) fail_('That did not go through. Please try again.'); // honeypot
       var type = text_(p.type, 20);
@@ -413,7 +416,7 @@ function boardSave_(p, nonce) {
 // them. Invite codes (kept in a private Script Property, never sent to members) mark an application
 // as invited and say which alliance the code was for. The site's daily game read can look up an
 // applicant's profile by their player ID; that runs on the owner's PC, never here.
-var RECRUIT_HEADERS = ['id', 'appliedAt', 'uid', 'gameName', 'state', 'power', 'migration', 'alliance', 'code', 'invited', 'contact', 'note', 'status', 'statusBy', 'statusAt'];
+var RECRUIT_HEADERS = ['id', 'appliedAt', 'uid', 'gameName', 'state', 'power', 'migration', 'alliance', 'code', 'invited', 'contact', 'note', 'status', 'statusBy', 'statusAt', 'profile', 'profileAt'];
 var RECRUIT_STATUS = { waiting: true, accepted: true, declined: true, joined: true };
 var RECRUIT_DAILY_CAP = 80;
 
@@ -451,7 +454,7 @@ function recruitApply_(p, nonce) {
   var code = text_(p.code, 24).toUpperCase(), invited = '';
   if (code) recruitCodeList_().forEach(function (c) { if (c && String(c.code).toUpperCase() === code) invited = String(c.alliance || alliance || 'yes'); });
   var row = [Utilities.getUuid(), new Date(), uid, name, count_(p.state), count_(p.power), count_(p.migration), alliance, code, invited,
-    text_(p.contact, 60), text_(p.note, 400), 'waiting', '', ''];
+    text_(p.contact, 60), text_(p.note, 400), 'waiting', '', '', '', ''];
   recruitSheet_().appendRow(row);
   cache.put(dayKey, String(today + 1), 86400);
   cache.put('recruitUid' + uid, '1', 86400);
@@ -486,6 +489,40 @@ function recruitStatus_(p, nonce) {
     }
   }
   fail_('That application was not found.');
+}
+
+// Player IDs of waiting applicants whose game profile is missing or more than 5 days old, for the daily
+// game read to look up (at most `max`, newest applications first).
+function recruitPending_(p) {
+  leaderKey_(p);
+  var max = Math.max(1, Math.min(20, Number(p.max) || 5)), sh = recruitSheet_(), last = sh.getLastRow();
+  if (last < 2) return { ok: true, uids: [] };
+  var rows = sh.getRange(2, 1, last - 1, RECRUIT_HEADERS.length).getValues(), out = [], seen = {}, old = Date.now() - 5 * 864e5;
+  var S = RECRUIT_HEADERS.indexOf('status'), U = RECRUIT_HEADERS.indexOf('uid'), A = RECRUIT_HEADERS.indexOf('profileAt');
+  for (var i = rows.length - 1; i >= 0 && out.length < max; i--) {
+    var uid = String(rows[i][U]), at = rows[i][A];
+    if (rows[i][S] !== 'waiting' || seen[uid] || !/^\d{6,24}$/.test(uid)) continue;
+    seen[uid] = true;
+    if (!at || (at instanceof Date ? at.getTime() : Date.parse(at)) < old) out.push(uid);
+  }
+  return { ok: true, uids: out };
+}
+
+// The game profiles the daily read found, written beside each application with that player ID.
+function recruitProfiles_(p) {
+  leaderKey_(p);
+  var list;
+  try { list = JSON.parse(typeof p.profiles === 'string' ? p.profiles : '[]'); } catch (e) { fail_('The profiles did not arrive intact.'); }
+  if (!Array.isArray(list) || list.length > 20) fail_('Up to 20 profiles at a time.');
+  var sh = recruitSheet_(), last = sh.getLastRow(), done = 0;
+  if (last < 2) return { ok: true, saved: 0 };
+  var uids = sh.getRange(2, RECRUIT_HEADERS.indexOf('uid') + 1, last - 1, 1).getValues(), col = RECRUIT_HEADERS.indexOf('profile') + 1;
+  list.forEach(function (pr) {
+    if (!pr || !/^\d{6,24}$/.test(String(pr.uid))) return;
+    var text = JSON.stringify(pr).slice(0, 4000);
+    for (var i = 0; i < uids.length; i++) if (String(uids[i][0]) === String(pr.uid)) { sh.getRange(i + 2, col, 1, 2).setValues([[text, new Date()]]); done++; }
+  });
+  return { ok: true, saved: done };
 }
 
 function recruitCodes_(p, nonce) {

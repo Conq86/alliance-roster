@@ -49,7 +49,12 @@
   function annotate(list, people) {
     var by = {};
     (people || []).forEach(function (p) { by[p.uid] = p; });
-    return (list || []).map(function (a) { var p = by[String(a.uid)]; return Object.assign({}, a, { known: p ? { label: p.label, name: p.name, power: p.power, hq: p.hq } : null }); });
+    return (list || []).map(function (a) {
+      var p = by[String(a.uid)], read = null;
+      // The game profile the daily read found for this player ID (recruit.py), saved beside the application.
+      if (a.profile) { try { var g = typeof a.profile === 'string' ? JSON.parse(a.profile) : a.profile; if (g && String(g.uid) === String(a.uid)) read = g; } catch (e) {} }
+      return Object.assign({}, a, { known: p ? { label: p.label, name: p.name, power: p.power, hq: p.hq } : null, read: read });
+    });
   }
   function csv(list, cell) {
     var head = ['Applied (UTC)', 'Game name', 'Player ID', 'State', 'Power', 'Migration score', 'Alliance', 'Invited', 'Contact', 'Note', 'Status', 'Status by'];
