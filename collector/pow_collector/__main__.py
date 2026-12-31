@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from .intel import build_intel, due as intel_due
+from . import worldscan
 from . import recruit
 from . import __version__
 from . import artlinks
@@ -138,6 +139,10 @@ def cmd_check(cfg: dict, args) -> int:
 
 def _board(reply) -> dict:
     return {"cmd": reply.cmd, "receivedAt": iso(reply.received_at), "data": reply.data}
+
+
+def map_path(cfg: dict) -> Path:
+    return repo_path(cfg, "data_dir") / "intel" / f"map{int(worldscan.settings(cfg)['server'])}.json"
 
 
 def intel_path(cfg: dict) -> Path:
@@ -305,6 +310,7 @@ def _collect(cfg: dict, args) -> int:
                            alliance_info=not args.no_alliance_reads, alliance_tech=not args.no_alliance_reads,
                            tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]},
                            intel=not args.no_alliance_reads and intel_due(cfg, read_json(intel_path(cfg))),
+                           worldscan=(read_json(map_path(cfg)) or {}) if not args.no_alliance_reads and worldscan.due(cfg) else None,
                            applicants=recruit.pending(cfg) if not args.no_alliance_reads and recruit.enabled(cfg) else [])
             before = link.server_messages()
             got = run_collection(link, cfg, opts)
@@ -400,6 +406,13 @@ def _collect(cfg: dict, args) -> int:
     changed += Store(repo_path(cfg, "data_dir")).save_intel(intel_doc)
     if intel_doc or collection.intel_errors:
         write_json(run_dir / 'intel.json', {'document': intel_doc, 'errors': collection.intel_errors})
+    if collection.worldscan is not None:
+        scan = collection.worldscan
+        write_json(run_dir / 'worldscan.json', {k: scan[k] for k in ('read', 'cursor', 'errors', 'extent')})
+        if scan["read"]:
+            changed += Store(repo_path(cfg, "data_dir")).save_map(worldscan.merge(read_json(map_path(cfg)), scan, cfg))
+        if scan["read"] and scan["extent"] < max(4, int(worldscan.settings(cfg)["step"])) // 2:
+            log.warning("worldscan: replies reached only %d tiles from a cell centre; lower worldscan.step", scan["extent"])
     if collection.territories or collection.territory_errors:
         write_json(run_dir / 'territory.json', {'documents': collection.territories,
                                               'errors': collection.territory_errors})

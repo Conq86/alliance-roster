@@ -56,6 +56,7 @@ class Collection:
     territory_errors: Dict[int, str] = field(default_factory=dict)
     intel: Dict[str, Any] = field(default_factory=dict)  # alliance ID -> (target, member rows, received_at); intel.py
     intel_errors: Dict[str, str] = field(default_factory=dict)
+    worldscan: Optional[dict] = None  # worldscan.py: this run's map reads (tiles, cells read, cursor)
     applicant_profiles: List[dict] = field(default_factory=list)  # recruit.py, sent to the private Sheet, never saved here
     tech_table: Optional[List[dict]] = None  # the client's alliance tech table, read only when tech was read
     warnings: List[str] = field(default_factory=list)  # run-wide, shown on every alliance's snapshot
@@ -74,6 +75,7 @@ class Options:
     tech_previous: Dict[str, Optional[dict]] = field(default_factory=dict)  # alliance key -> last good tech file
     intel: bool = False  # other big alliances' member lists on our server this run (intel.py; set when due)
     applicants: List[str] = field(default_factory=list)  # applicants' player IDs to read (recruit.py)
+    worldscan: Optional[dict] = None  # the last saved map document when the map scan is on (worldscan.py), else None
 
 
 def pause(cfg: dict, rng: random.Random) -> float:
@@ -513,6 +515,9 @@ def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[fl
     if opts.intel and not collection.ranking_errors:
         from .intel import fetch_intel
         fetch_intel(link, cfg, collection, gap, _request_and_wait)
+    if opts.worldscan is not None and not collection.ranking_errors:
+        from .worldscan import scan
+        collection.worldscan = scan(link, cfg, opts.worldscan, gap, _request_and_wait)
     if opts.applicants and not collection.ranking_errors:
         from .recruit import read_profiles
         collection.applicant_profiles = read_profiles(link, cfg, opts.applicants, gap, _request_and_wait)

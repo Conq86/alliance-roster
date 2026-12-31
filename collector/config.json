@@ -225,5 +225,29 @@
     "key": null,
     "max_per_run": 5,
     "timeout_s": 30
+  },
+  "worldscan": {
+    "enabled": false,
+    "server": 713,
+    "area": {
+      "x0": 0,
+      "y0": 0,
+      "x1": 999,
+      "y1": 999
+    },
+    "step": 24,
+    "view_level": 0,
+    "max_requests": 30,
+    "timeout_s": 20,
+    "fields": {},
+    "focus": [
+      {
+        "x0": 465,
+        "y0": 465,
+        "x1": 535,
+        "y1": 535
+      }
+    ],
+    "_note": "fields: which packed-record field holds name, tag, allianceId, uid, level, kind, shieldEnd, power (e.g. \"10\" or \"4.2\"); set from a decode-points run. Unset fields are not published. focus: areas read first in every run (the capital zone)."
   }
 }

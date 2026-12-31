@@ -372,6 +372,10 @@ Open Menu → Alliance → **State 713**, or `?view=state` (also `?view=intel`).
 
 Type a name or a line and get the game's colour tags to paste into a profile signature, with a live preview: one colour, a fade across the letters (up to five colours), rainbow, or a colour per word, plus bold, italic and size. "Short tags" uses the game's `<#RGB>` form, about half the characters. "Picture to text art" turns a logo into rows of coloured characters, the way some members draw their signatures. Runs on the phone only; nothing is sent. The tags are the TextMeshPro ones the game shows in a signature (checked in the PC client on Dec 31 2026); `textgen-core.js` builds and previews them, and its test previews every real signature in `data/roster/latest.json`.
 
+### State 713 map and shield timers
+
+The State 713 page also draws the map scan (`data/intel/map713.json`, written by `collector/pow_collector/worldscan.py`): every tile read on the game's hex grid, coloured by alliance, with the capital zone outlined, a tag filter, tap-to-see, and a "Shields up" list that counts down. The scan is off by default (`worldscan` in `collector/config.json`). Each run reads at most `max_requests` cells with the usual 4 to 12 second gaps: the capital zone first (`focus`), then the next part of a slow sweep of the whole map. A record field is published only once `worldscan.fields` says which one it is (learned with `discover --map-bytes` and `decode-points`); until then only X and Y are.
+
 ## Leaders' war kit
 
 - **Members → Download spreadsheet (CSV)**: the whole member list of the alliance on screen from the daily read: name, player ID, rank, power, kills, HQ, peak power, migration power, the five-part power split, likes, flag, home state, join date and when the profile was read. Opens in Excel, Google Sheets and Numbers. Names that start like a formula get a `'` in front so they can never run as one. Built by `export-core.js`.

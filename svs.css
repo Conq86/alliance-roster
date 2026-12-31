@@ -66,3 +66,10 @@
 .pow-textgen .tg-preview { background: #1b1e24; color: #e8e8e8; border-radius: 10px; padding: .9rem 1rem; min-height: 2.5rem; overflow-x: auto; line-height: 1.25; font-size: 1.05rem; word-break: break-word; }
 .pow-textgen .tg-code { width: 100%; font: .8rem/1.35 ui-monospace, Menlo, Consolas, monospace; padding: .6rem; box-sizing: border-box; }
 .pow-textgen .tg-sprite { opacity: .6; }
+
+/* State 713 map */
+.pow-statemap .sm-canvas { display: block; width: 100%; border-radius: 10px; margin: .6rem 0; touch-action: manipulation; }
+.pow-statemap .sm-legend { display: flex; flex-wrap: wrap; gap: .4rem .9rem; }
+.pow-statemap .sm-legend i { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .3rem; vertical-align: middle; }
+.pow-statemap .small-btn.on { outline: 2px solid currentColor; }
+.pow-statemap .sm-find { font: inherit; padding: .35rem .6rem; margin-left: .4rem; }

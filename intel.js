@@ -26,7 +26,8 @@
   async function mount(el, opts) {
     el.classList.add('pow-intel');
     el.innerHTML = '<p>Loading state 713…</p>';
-    const doc = await fetch('data/intel/server713.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const get = url => fetch(url, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const [doc, map] = await Promise.all([get('data/intel/server713.json'), get('data/intel/map713.json')]);
     if (!el.isConnected) return;
     const own = opts.own || [], all = players(doc, own, opts.board);
     let q = '', open = null;
@@ -43,7 +44,10 @@
         + (a ? `<section class="panel"><div class="row spread"><h3>${esc(a.tag)} · ${esc(a.name)}</h3><button class="btn quiet" data-intel-close>All alliances</button></div><p class="small muted">#${esc(a.rank)} on 713 · ${num(a.power)} power · ${a.members.length} members · read ${esc(age(a.readAt))}</p><div class="row"><button class="btn" data-intel-csv="${esc(a.id)}">Download spreadsheet (CSV)</button></div></section>`
           + `<ol class="board">${a.members.map((m, i) => `<li><div><span class="rank">${i + 1}</span><span class="who-name" dir="auto">${esc(m.name)}<small>${m.allianceRank ? 'R' + m.allianceRank + ' · ' : ''}HQ ${esc(m.hq ?? '?')} · ${num(m.kills)} kills</small></span><b>${num(m.power)}</b></div></li>`).join('')}</ol>`
           : `<div class="section-head"><h2>Alliances on 713</h2></div><ol class="board">${alliances.map(x => `<li class="${x.ours ? 'this' : ''}"><button data-intel-open="${esc(x.id)}"><span class="rank">#${esc(x.rank ?? '–')}</span><span class="who-name" dir="auto">${esc(x.tag)} · ${esc(x.name)}<small>${x.members.length} members · read ${esc(age(x.readAt))}</small></span><b>${num(x.power)}</b></button></li>`).join('')}</ol>`)
+        + (a ? '' : '<section class="pow-statemap"></section>')
         + (doc && Object.keys(doc.errors || {}).length ? `<p class="small muted">${Object.keys(doc.errors).length} alliance list${Object.keys(doc.errors).length === 1 ? '' : 's'} could not be read in the last run.</p>` : '');
+      const mapBox = el.querySelector('.pow-statemap');
+      if (mapBox && window.POWStateMap) window.POWStateMap.mount(mapBox, map);
       const box = el.querySelector('#intelFind');
       box.oninput = e => { q = e.target.value.trim(); const pos = e.target.selectionStart; draw(); const n = el.querySelector('#intelFind'); n.focus(); n.setSelectionRange(pos, pos); };
     };
