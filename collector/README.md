@@ -120,9 +120,11 @@ The daily script (`windows/run-daily.ps1`) first pulls `main` when the checkout 
    ```
    Don't point `game.launch` at `Game\Survival.exe`. Started directly, the game quits itself about 10 seconds in, at its update check (`[CDN] init`, then `app quit real begin` in `Player.log`); that is why the 2026-12-14 run failed. The stub runs that check and then starts `Survival.exe`, with no click. A start only counts once `Survival.exe` has stayed up for `game.launch_settle_s` (30) seconds; if it quits sooner the run fails with exit code `2`, records why, and the next hourly try starts it again.
 
-## A game left open that logged out
+## A game left open that logged out or was kicked
 
 "Ready" (network module, message names and reply handler loaded) doesn't mean a player is in the game: those load before login. On 2026-12-18 the PC's client, open since Dec 14, was disconnected back to its login screen and never logged in again by itself, and every hourly run failed for two days. So each run now also waits for a logged-in player (`game.login_wait_s`, 120 seconds, for a game it didn't start; `game.ready_timeout_s` for one it did), reading the player ID from the client with no request. If the open game still has no player, a run with `--launch` (the scheduled one) closes it and starts it again through `game.launch` once; a fresh start logs in by itself. It never restarts a game with a player logged in, and never restarts twice in one run. Set `game.restart_if_logged_out` to `false` to stop that. Either way nothing is sent until a player is logged in, and a failure is recorded with the reason (exit code `2`). `check` reports a logged-out client as NOT READY.
+
+The other way a game left open loses its session: the server kicks it (2026-12-28), and the client keeps showing its player but answers nothing. A run counts that as a dead connection only on proof: not one request got a reply, and the game's own reply handler heard nothing at all from the server during the run (a slow or refusing server still sends something). A run with `--launch` then restarts the game once, the same way as above, and reads again. Without `--launch`, or if the restarted game is still silent, the run fails with the reason "the game's server connection is down" (exit code `3`). A restart can't fix a login the game wants redone by hand: on 2026-12-30 the spare account's login had to be reset in Last Z before any request got an answer again, so the failure says to do that.
 
 ## Which account is read
 

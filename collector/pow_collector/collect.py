@@ -406,6 +406,16 @@ def fetch_territories(link: BaseLink, cfg: dict, collection: Collection, gap: Ca
             break
 
 
+def heard_nothing(collection: "Collection") -> bool:
+    """True when not one request of the run got a reply: no member list, no server alliance list,
+    no leaderboard, and every alliance failed. A logged-in client whose server connection has
+    dropped looks exactly like this (seen 2026-12-28: kicked by the server, the client still showed
+    its player, and every request went unanswered for two days)."""
+    if collection.server_lists or collection.rankings or not collection.alliances:
+        return False
+    return all(ac.roster is None and ac.error for ac in collection.alliances.values())
+
+
 def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[float], None] = time.sleep,
                    rng: Optional[random.Random] = None) -> Collection:
     """One paced pass over every configured alliance (or opts.only). Order: member lists of the
