@@ -98,3 +98,20 @@ def test_shields_lists_the_ones_still_up_soonest_first():
     doc = {"tiles": {"1": {"x": 0, "y": 0, "shieldEnd": "2026-12-31T22:00:00Z"}, "2": {"x": 1, "y": 0, "shieldEnd": "2026-12-31T21:00:00Z"},
                      "3": {"x": 2, "y": 0, "shieldEnd": "2026-12-31T19:00:00Z"}, "4": {"x": 3, "y": 0}}}
     assert [t["pointId"] for t in ws.shields(doc, NOW)] == [2, 1]
+
+
+# Two records exactly as the game sent them (explore/warroom/map-bytes/inbound-map.jsonl, Dec 31 2026).
+REAL_CITY = {"$b64": "CLPQKhAGGokBChAxNTc3NTU2MzAzMDAwNzEzELiSi4L2l8noEhiAtRggGjogODIwZjg5OTkyYTZjNDcyODg1NWI5NWI1MmM3MGRiNWNQ85fX2QZYwtX82QZo3BtyCjFzdG5vdGxhc3R6BEx5TniQAf///////////wHAAYCl19kG2gECVVPwAf///////////wGgBriSi4L2l8noErAGyQW4BskF"}        # 418,698, seen shielded on the map
+REAL_TURRET = {"$b64": "CI3DHxALoAatk4uwmaePjxSqBiIIZRDg4t7ZBhgBIKDT39kGQNCGA0j3lJXZBrAB7+yG76c0sAbJBbgGyQXIBgE="}      # Turret 1, 492,516; popup said protected until Jan 1 08:00 (UTC-6)
+
+
+def test_real_city_and_turret_records_from_the_dec_31_recording():
+    import json
+    from pathlib import Path
+    conf = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text(encoding="utf-8"))
+    w = ws.settings(conf)
+    city = ws.tile(698419, REAL_CITY, w["fields"], NOW, w["kinds"])
+    assert (city["x"], city["y"], city["kind"], city["name"], city["tag"], city["level"]) == (418, 698, 6, "1stnotlast", "LyNx", 26)
+    assert city["shieldEnd"] == "2027-01-07T06:03:46Z"
+    turret = ws.tile(516493, REAL_TURRET, w["fields"], NOW, w["kinds"])
+    assert (turret["x"], turret["y"], turret["kind"], turret["protectEnd"]) == (492, 516, 11, "2027-01-01T14:00:00Z")

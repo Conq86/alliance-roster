@@ -11,8 +11,11 @@ saved document), so the whole map is refreshed over many runs instead of in one 
 the `focus` areas (the capital zone by default) are read first in every run, so where the fighting is
 stays fresh while the rest of the map is swept slowly. Off by default (`worldscan.enabled`).
 
-What a record's fields mean is set in config (`worldscan.fields`, field paths such as "10" or "4.2"),
-from comparing records with the map. Until a field is set it is not published: only X and Y are.
+What a record's fields mean is set in config (`worldscan.fields`, field paths such as "2" or "3.14"),
+from comparing records with the map (explore/warroom/map-bytes/NOTES.md on explore/warroom-capture,
+Dec 31 2026: kind 2, and for a city (kind 6) uid 3.1, HQ level 3.4, alliance 3.7, shield end 3.11, name
+3.14, tag 3.15; for a turret (kind 11) protection end 101.2). A field not set is not published.
+`kinds` keeps only those record kinds (cities and turrets), so resource and monster tiles are left out.
 """
 
 from __future__ import annotations
@@ -27,7 +30,8 @@ from .timeutil import iso, parse_iso, utc_now
 log = logging.getLogger(__name__)
 
 REQUEST = "world.get.new"
-NAMES = ("name", "tag", "allianceId", "uid", "level", "kind", "shieldEnd", "power")
+NAMES = ("name", "tag", "allianceId", "uid", "level", "kind", "shieldEnd", "protectEnd", "power")
+TIMES = ("shieldEnd", "protectEnd")
 
 
 def settings(cfg: dict) -> dict:
@@ -39,6 +43,7 @@ def settings(cfg: dict) -> dict:
     w.setdefault("max_requests", 30)
     w.setdefault("timeout_s", 20)
     w.setdefault("fields", {})
+    w.setdefault("kinds", [])
     w.setdefault("focus", [{"x0": 465, "y0": 465, "x1": 535, "y1": 535}])
     return w
 
@@ -86,10 +91,14 @@ def epoch_iso(v: Any) -> Optional[str]:
     return iso(datetime.fromtimestamp(s, tz=timezone.utc))
 
 
-def tile(point_id: int, rec: Any, fields: Dict[str, str], at) -> Optional[dict]:
+def tile(point_id: int, rec: Any, fields: Dict[str, str], at, kinds=()) -> Optional[dict]:
+    """One map record as a tile, or None when it doesn't parse or is a kind not kept (`kinds`, e.g. 6 for
+    cities; empty keeps every kind)."""
     try:
         tree = pw.decode(pw.raw(rec))
     except pw.WireError:
+        return None
+    if kinds and fields.get("kind") and pick(tree, fields["kind"]) not in kinds:
         return None
     x, y = pw.point_xy(point_id)
     t: Dict[str, Any] = {"x": x, "y": y, "at": iso(at)}
@@ -98,7 +107,7 @@ def tile(point_id: int, rec: Any, fields: Dict[str, str], at) -> Optional[dict]:
         if not path:
             continue
         v = pick(tree, path)
-        if name == "shieldEnd":
+        if name in TIMES:
             v = epoch_iso(v)
         elif isinstance(v, bytes) or isinstance(v, dict):
             v = None
@@ -107,12 +116,12 @@ def tile(point_id: int, rec: Any, fields: Dict[str, str], at) -> Optional[dict]:
     return t
 
 
-def tiles_of(reply_data: Any, fields: Dict[str, str], at) -> Dict[str, dict]:
+def tiles_of(reply_data: Any, fields: Dict[str, str], at, kinds=()) -> Dict[str, dict]:
     data = reply_data if isinstance(reply_data, dict) else {}
     out = {}
     for pid, rec in zip(data.get("pointsIds") or [], data.get("points") or []):
         try:
-            t = tile(int(pid), rec, fields, at)
+            t = tile(int(pid), rec, fields, at, kinds)
         except (TypeError, ValueError):
             t = None
         if t:
@@ -150,7 +159,7 @@ def scan(link: BaseLink, cfg: dict, previous: Optional[dict], gap: Callable[[], 
         misses = 0
         if i is not None:
             cursor = (i + 1) % len(plan)
-        got = tiles_of(reply.data, w["fields"], reply.received_at)
+        got = tiles_of(reply.data, w["fields"], reply.received_at, w["kinds"])
         for t in got.values():
             extent = max(extent, abs(t["x"] - x), abs(t["y"] - y))
         tiles.update(got)

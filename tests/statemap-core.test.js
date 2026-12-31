@@ -38,3 +38,12 @@ test('nearest finds the tapped tile on the hex grid', () => {
   assert.strictEqual(S.nearest(t, c.cx + .2, c.cy, 1).id, 516493);
   assert.strictEqual(S.nearest(t, 300, 300, 1), null);
 });
+
+test('turret protection still on, and turret labels', () => {
+  const now = Date.parse('2026-12-31T20:00:00Z');
+  const list = [{ x: 492, y: 516, kind: 11, protectEnd: '2027-01-01T14:00:00Z' }, { x: 1, y: 1, kind: 11, protectEnd: '2026-12-29T02:00:00Z' }, { x: 2, y: 2, kind: 6, protectEnd: '2027-01-02T00:00:00Z' }];
+  const on = S.protections(list, now);
+  assert.deepStrictEqual(on.map(t => t.x), [492]);
+  assert.strictEqual(S.label(on[0]), 'Turret · 492,516');
+  assert.strictEqual(S.label({ x: 418, y: 698, name: '1stnotlast', tag: 'LyNx', level: 26 }), '1stnotlast [LyNx] · HQ 26 · 418,698');
+});

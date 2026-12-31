@@ -19,15 +19,16 @@
     let view = 'zone', find = '', picked = null, timer = null;
     const area = () => view === 'all' ? Core.bounds(list, 4) : VIEWS[view];
     const draw = () => {
-      const now = Date.now(), up = known.has('shieldEnd') ? Core.shields(list, now) : null;
+      const now = Date.now(), up = known.has('shieldEnd') ? Core.shields(list, now) : null, guard = known.has('protectEnd') ? Core.protections(list, now) : [];
       const tags = Object.keys(colours).filter(t => list.some(x => x.tag === t)).slice(0, 12);
       el.innerHTML = `<div class="section-head"><h2>Map of 713</h2></div>`
-        + `<p class="small muted">${list.length.toLocaleString()} tiles from the map scan, last read ${esc(age(doc.collectedAt))}. Each tile keeps its own read time.</p>`
+        + `<p class="small muted">${list.length.toLocaleString()} cities and turrets, last read ${esc(age(doc.collectedAt))}. Each tile keeps its own read time.${doc.source ? ' ' + esc(doc.source) : ''}</p>`
         + `<div class="row">${Object.keys(VIEWS).map(k => `<button class="small-btn${view === k ? ' on' : ''}" data-sm-view="${k}">${VIEWS[k].label}</button>`).join('')}`
         + (known.has('tag') ? ` <input type="search" class="sm-find" placeholder="Show one alliance tag" value="${esc(find)}" aria-label="Show one alliance">` : '') + `</div>`
         + `<canvas class="sm-canvas" aria-label="Map of state 713"></canvas>`
         + (tags.length ? `<p class="sm-legend small">${tags.map(t => `<span><i style="background:${colours[t]}"></i>${esc(t)}</span>`).join('')}</p>` : '')
         + `<p class="sm-picked small" role="status">${picked ? esc(Core.label(picked)) + (picked.shieldEnd ? ' · shield ' + esc(Core.leftText(Date.parse(picked.shieldEnd) - now)) : '') + ' · read ' + esc(age(picked.at)) : 'Tap a tile to see who is there.'}</p>`
+        + (guard.length ? `<div class="section-head"><h3>Turret protection</h3></div><ol class="board">${guard.map(t => `<li><div><span class="who-name">${esc(Core.label(t))}<small>read ${esc(age(t.at))}</small></span><b data-sm-end="${esc(t.protectEnd)}">${esc(Core.leftText(t.left))}</b></div></li>`).join('')}</ol>` : '')
         + (up ? `<div class="section-head"><h3>Shields up (${up.length})</h3></div>`
           + (up.length ? `<ol class="board">${up.slice(0, 60).map(t => `<li class="${Core.OURS[t.tag] ? 'this' : ''}"><div><span class="who-name" dir="auto">${esc(Core.label(t))}<small>read ${esc(age(t.at))}</small></span><b data-sm-end="${esc(t.shieldEnd)}">${esc(Core.leftText(t.left))}</b></div></li>`).join('')}</ol>` : '<p class="small muted">No shields up in the last read.</p>')
           : '<p class="small muted">Shield times appear once the map read has them.</p>');
@@ -51,8 +52,10 @@
         if (t.x < a.x0 || t.x > a.x1 || t.y < a.y0 || t.y > a.y1) return;
         const [px, py] = at(t.x, t.y), dim = f && String(t.tag || '').toUpperCase() !== f;
         g.globalAlpha = dim ? .18 : 1;
-        g.fillStyle = colours[t.tag] || '#cfd3d8';
-        g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill();
+        g.fillStyle = t.kind === Core.TURRET ? '#ffffff' : colours[t.tag] || '#cfd3d8';
+        g.beginPath();
+        if (t.kind === Core.TURRET) g.rect(px - r * 1.6, py - r * 1.6, r * 3.2, r * 3.2); else g.arc(px, py, r, 0, Math.PI * 2);
+        g.fill();
         if (t.shieldEnd && Date.parse(t.shieldEnd) > Date.now() && !dim) { g.strokeStyle = '#7fd3ff'; g.lineWidth = Math.max(1, r / 3); g.stroke(); }
       });
       g.globalAlpha = 1;

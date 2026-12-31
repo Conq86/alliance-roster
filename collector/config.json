@@ -239,7 +239,16 @@
     "view_level": 0,
     "max_requests": 30,
     "timeout_s": 20,
-    "fields": {},
+    "fields": {
+      "kind": "2",
+      "uid": "3.1",
+      "level": "3.4",
+      "allianceId": "3.7",
+      "shieldEnd": "3.11",
+      "name": "3.14",
+      "tag": "3.15",
+      "protectEnd": "101.2"
+    },
     "focus": [
       {
         "x0": 465,
@@ -248,6 +257,10 @@
         "y1": 535
       }
     ],
-    "_note": "fields: which packed-record field holds name, tag, allianceId, uid, level, kind, shieldEnd, power (e.g. \"10\" or \"4.2\"); set from a decode-points run. Unset fields are not published. focus: areas read first in every run (the capital zone)."
+    "kinds": [
+      6,
+      11
+    ],
+    "_note": "fields and kinds from the Dec 31 2026 map-bytes recording (explore/warroom/map-bytes/NOTES.md): city = kind 6, turret = kind 11. shieldEnd matched the 3 cities seen shielded; protectEnd matched Turret 1's on-screen timer. Unset fields are not published. focus: areas read first in every run (the capital zone)."
   }
 }

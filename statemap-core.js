@@ -53,12 +53,22 @@
     return best;
   }
 
+  var TURRET = 11;   // map record kind of a turret (kind 6 is a city), from the Dec 31 2026 recording
+
   // How a tile reads in the list: owner, alliance, coordinates.
   function label(t) {
-    return (t.name || 'Unknown') + (t.tag ? ' [' + t.tag + ']' : '') + ' · ' + t.x + ',' + t.y;
+    if (t.kind === TURRET) return 'Turret · ' + t.x + ',' + t.y;
+    return (t.name || 'Unknown') + (t.tag ? ' [' + t.tag + ']' : '') + (t.level ? ' · HQ ' + t.level : '') + ' · ' + t.x + ',' + t.y;
   }
 
-  var api = { ROW: ROW, OURS: OURS, centre: centre, tiles: tiles, colours: colours, bounds: bounds, leftText: leftText, shields: shields, nearest: nearest, label: label };
+  // Turrets whose protection is still on, soonest to end first.
+  function protections(list, now) {
+    return list.filter(function (t) { return t.kind === TURRET && t.protectEnd && Date.parse(t.protectEnd) > now; })
+      .map(function (t) { return Object.assign({ left: Date.parse(t.protectEnd) - now }, t); })
+      .sort(function (a, b) { return a.left - b.left; });
+  }
+
+  var api = { ROW: ROW, OURS: OURS, centre: centre, tiles: tiles, colours: colours, bounds: bounds, leftText: leftText, shields: shields, protections: protections, nearest: nearest, label: label, TURRET: TURRET };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.POWStateMapCore = api;
 })(typeof window !== 'undefined' ? window : this);
