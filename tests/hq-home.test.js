@@ -106,7 +106,7 @@ test('the menu has every page in four groups, Canyon and SvS first, and Get the 
   const groups = [...html.matchAll(/<h3>([^<]+)<\/h3>/g)].map(m => m[1]);
   assert.deepEqual(groups, ['War room', 'Alliance', 'Tools', 'Creative']);
   const labels = buttons(html).map(b => b.label);
-  assert.deepEqual(labels.slice(0, 5), ['Canyon Team 1', 'Canyon Team 2', 'SvS plan', 'Events', 'Codes and roses']);
+  assert.deepEqual(labels.slice(0, 6), ['Canyon Team 1', 'Canyon Team 2', 'SvS plan', 'Participation', 'Events', 'Codes and roses']);
   for (const l of ['Members', 'Rankings', 'Growth', 'Joined and left', 'Cities', 'POWX', 'POW Planner', 'Warbook and guides', 'Artwork', 'Videos and music', 'Submit', 'Get the app']) assert.ok(labels.includes(l), l);
   assert.match(html, /class="ms-tile canyon" data-canyon="1"/);
   assert.match(html, /data-alliancego="p0wx"/);

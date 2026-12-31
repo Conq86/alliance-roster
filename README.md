@@ -343,6 +343,14 @@ Open Menu → War room → **SvS plan**, or `?view=svs` (`&edit=1` for the edito
 - **Saving** goes through the submissions Apps Script as a war-room board (`board-store.js`; `?action=board&kind=svs&slot=main` to read, `action=boardSave` to save) on an `SvS` tab of the submissions Sheet. Every save is a new row, so earlier plans stay as history. Ten wrong keys in 15 minutes pause saving.
 - **One-time setup (owner)**: paste the new `apps-script/submissions/Code.gs` into the Submissions Apps Script project, add the Script Property `WARROOM_KEY` (any long random text; give it to R4s and R5s only), then Deploy → Manage deployments → edit the existing deployment → New version. Until then members see the starting plan and leaders can use Download plan file.
 
+## Participation (war room)
+
+Open Menu → War room → **Participation**, or `?view=attendance` (`&event=<id>` for one event, `&edit=1` for the editor). It answers "who showed up?" for SvS, capital fights, Canyon Clash, duels and rallies.
+
+- **Members** see each event's % per member (seen in how many of the checks), each alliance's average, who is under the leaders' line, and their own % once linked on My Player. **Copy summary for chat** and **Download spreadsheet (CSV)** for leaders' chats and records.
+- **Leaders** press **New event**: title, kind, date, the line (60% by default) and which alliances count (POW, POWX). Then add a check for the start, middle and end of the fight, each one of three ways: **Read screenshots** of an in-game list of the players in the fight (read on the device with the planner's screenshot reader; nothing is uploaded), **paste names** (for example text copied from a screenshot with press and hold in Photos), or **tick members**. A line matches a member when it holds their whole name, or is one letter off it (two for long names) and no other member is as close; everything else is listed as unmatched for a tick by hand. Only player IDs are saved, and each event keeps a snapshot of who counted, so later roster changes never rewrite it.
+- **Saving** uses the same war-room boards and leaders' key as the SvS plan (`participation` kind; one board per event and an `index` board listing them) on a `Participation` tab. Rules and matching: `participation-core.js`. Tests: `tests/participation-core.test.js`.
+
 ## Leaders' war kit
 
 - **Members → Download spreadsheet (CSV)**: the whole member list of the alliance on screen from the daily read: name, player ID, rank, power, kills, HQ, peak power, migration power, the five-part power split, likes, flag, home state, join date and when the profile was read. Opens in Excel, Google Sheets and Numbers. Names that start like a formula get a `'` in front so they can never run as one. Built by `export-core.js`.

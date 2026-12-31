@@ -29,6 +29,7 @@
       { id: 'canyon1', label: 'Canyon Team 1', icon: 'map', act: ['canyon', '1'], group: 'war', tone: 'canyon', words: 'canyon clash team 1 plan map building desert' },
       { id: 'canyon2', label: 'Canyon Team 2', icon: 'map', act: ['canyon', '2'], group: 'war', tone: 'canyon', words: 'canyon clash team 2 plan map building desert' },
       { id: 'svs', label: 'SvS plan', icon: 'map', act: ['go', 'svs'], group: 'war', words: 'svs state war capital turret missile hq teleport plan export' },
+      { id: 'attendance', label: 'Participation', icon: 'members', act: ['go', 'attendance'], group: 'war', words: 'participation attendance who showed up svs nap threshold percent turnout' },
       { id: 'events', label: 'Events', icon: 'events', act: ['go', 'events'], group: 'war', words: 'calendar duel reset server time schedule preparedness' },
       { id: 'codes', label: 'Codes and roses', icon: 'gift', act: ['events', 'codes'], group: 'war', words: 'gift codes lucky rose redeem number' },
       { id: 'members', label: 'Members', icon: 'members', act: ['hqtab', 'roster'], group: 'alliance', words: 'roster list players power kills' },

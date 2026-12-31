@@ -28,3 +28,17 @@
 .pow-svs .svs-hqlist small { color: var(--muted, #9aa4b1); }
 .pow-svs .svs-load { cursor: pointer; }
 .pow-svs .field { display: grid; gap: 4px; margin: 8px 0; }
+/* Participation (participation.js) */
+.pow-participation .pt-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
+.pow-participation .field { display: grid; gap: 4px; margin: 8px 0; }
+.pow-participation .pt-tags { border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.pow-participation .pt-tags p { flex-basis: 100%; margin: 4px 0 0; }
+.pow-participation .pt-passes { list-style: none; padding: 0; display: grid; gap: 6px; }
+.pow-participation .pt-passes li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.pow-participation .pt-passes span { color: var(--muted, #9aa4b1); font-size: 13px; flex: 1; }
+.pow-participation .pt-ways { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.pow-participation .pt-ticks { list-style: none; padding: 0; margin: 8px 0; max-height: 360px; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 2px 10px; }
+.pow-participation .pt-ticks small, .pow-participation .pt-unmatched { color: var(--muted, #9aa4b1); }
+.pow-participation .pt-rows li.under b { color: #ff8a8a; }
+.pow-participation .pt-actions { gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
+.pow-participation .pt-text { white-space: pre-wrap; user-select: all; -webkit-user-select: all; font-size: 13px; padding: 10px; border-radius: 10px; background: rgba(255,255,255,.06); }

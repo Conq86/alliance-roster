@@ -13,7 +13,8 @@
   //   ?view=canyon&team=2&edit=1                     Canyon Clash: a team's plan, or its editor
   //   ?view=me                                       My Player: the member this device is linked to
   //   ?view=svs&edit=1                               the SvS plan, or its editor
-  var VIEWS = ['hq', 'me', 'members', 'artwork', 'resources', 'community', 'planner', 'events', 'canyon', 'svs'];
+  //   ?view=attendance&event=svs-2027-01-03&edit=1   participation: the events, one event, or its editor
+  var VIEWS = ['hq', 'me', 'members', 'artwork', 'resources', 'community', 'planner', 'events', 'canyon', 'svs', 'attendance'];
   var TABS = ['roster', 'rankings', 'growth', 'history', 'cities'];
   var BOARDS = ['power', 'kills', 'hq', 'hero-power', 'strongest-hero', 'alliance-power', 'alliance-kills'];
   var COMMUNITY = ['videos', 'music', 'fanart'];
@@ -21,7 +22,7 @@
   var ALIASES = { characters: 'artwork', badges: 'artwork', guides: 'resources', tools: 'resources',
                   media: 'community', fanart: 'community', submit: 'community',
                   calendar: 'events', duel: 'events', schedule: 'events',
-                  'canyon-clash': 'canyon', canyonclash: 'canyon', war: 'svs', 'svs-planner': 'svs', myplayer: 'me', 'my-player': 'me' };
+                  'canyon-clash': 'canyon', canyonclash: 'canyon', war: 'svs', 'svs-planner': 'svs', participation: 'attendance', myplayer: 'me', 'my-player': 'me' };
   var UID = /^\d{1,24}$/, SLUG = /^[a-z0-9_-]{1,60}$/, KEY = /^[a-z0-9][a-z0-9_-]{0,30}$/;
 
   function pick(value, list) { return list.indexOf(value) >= 0 ? value : null; }
@@ -33,7 +34,7 @@
     var alliances = opts.alliances || {}, shortNames = opts.shortNames || {};
     var r = { view: 'hq', alliance: opts.main || null, tab: 'roster', community: 'videos', art: 'ch',
               filter: null, board: 'power', player: null, compare: null, artwork: null, season: null, page: null, submit: false, canonical: false,
-              team: null, edit: false };
+              team: null, edit: false, event: '' };
     if (pick(requested, VIEWS)) r.view = requested;
     else if (shortNames[requested]) { r.view = 'members'; r.alliance = shortNames[requested]; r.canonical = true; }
     else if (ALIASES[requested]) { r.view = ALIASES[requested]; r.canonical = true; }
@@ -58,6 +59,7 @@
     // No team named means "my team": the page opens on the team whose plan names the linked player.
     if (r.view === 'canyon') { var t = q.get('team'); r.team = t === '1' ? 1 : t === '2' ? 2 : null; r.edit = q.get('edit') === '1'; }
     if (r.view === 'svs') r.edit = q.get('edit') === '1';
+    if (r.view === 'attendance') { var ev = q.get('event') || ''; r.event = /^(new|[a-z0-9][a-z0-9-]{0,39})$/.test(ev) ? ev : ''; r.edit = !!r.event && q.get('edit') === '1'; }
     var season = q.get('season'), page = Number(q.get('page'));
     if (season && SLUG.test(season)) {
       r.season = season;
@@ -78,6 +80,7 @@
     }
     if (r.view === 'canyon') { if (r.team === 1 || r.team === 2) q.set('team', String(r.team)); if (r.edit) q.set('edit', '1'); }
     if (r.view === 'svs' && r.edit) q.set('edit', '1');
+    if (r.view === 'attendance' && r.event) { q.set('event', r.event); if (r.edit) q.set('edit', '1'); }
     if (r.view === 'community' && r.community && r.community !== 'videos') q.set('community', r.community);
     if (r.view === 'artwork' && r.art === 'bd' && !r.player && !r.artwork) q.set('type', 'bd');
     if (r.player) { q.set('player', r.player); if (r.compare) q.set('compare', r.compare); }
