@@ -82,3 +82,10 @@ def test_without_the_switch_no_extra_request_is_sent():
     g = intel_game()
     run_collection(g, c, Options(profiles=False, alliance_info=False, alliance_tech=False), sleep=lambda s: None)
     assert not any(cmd == "al.rank" and args and args[0] in (ZID, QID) for cmd, args in g.sent)
+
+
+def test_protocols_lists_matching_request_names_without_sending_anything():
+    from pow_collector.__main__ import DEFAULT_MATCH, build_parser, matching_defines
+    d = {"AlRank": "al.rank", "WorldGetMarchInfos": "world.get.march.infos", "GetCityShield": "city.protect.info", "Chat": "chat.send"}
+    assert list(matching_defines(d, DEFAULT_MATCH)) == ["GetCityShield", "WorldGetMarchInfos"]
+    assert build_parser().parse_args(["protocols"]).command == "protocols"

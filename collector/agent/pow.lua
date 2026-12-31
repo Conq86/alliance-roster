@@ -158,6 +158,17 @@ function P.status()
   }
 end
 
+-- Every request name the client knows (MsgDefines: name -> command string), for learning which
+-- requests a screen uses. Reads the client's own table; sends nothing to the server.
+function P.allDefines()
+  local md, out = rawget(_G, "MsgDefines"), {}
+  if type(md) ~= "table" then return out end
+  for k, v in pairs(md) do
+    if type(k) == "string" and (type(v) == "string" or type(v) == "number") then out[k] = v end
+  end
+  return out
+end
+
 function P.defines(names)
   local out = {}
   for _, name in ipairs(names) do out[name] = define(name) end

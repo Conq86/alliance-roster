@@ -619,6 +619,32 @@ def cmd_discover(cfg: dict, args) -> int:
     return 0
 
 
+DEFAULT_MATCH = r"world|map|tile|block|march|shield|protect|city|point|svs|king|throne|capital|turret|war|teleport|burn"
+
+
+def matching_defines(defines: dict, pattern: str) -> dict:
+    """The client's request names whose name or command matches pattern (case-insensitive), sorted."""
+    import re
+    rx = re.compile(pattern, re.I)
+    return {k: defines[k] for k in sorted(defines) if rx.search(k) or rx.search(str(defines[k]))}
+
+
+def cmd_protocols(cfg: dict, args) -> int:
+    """List the client's request names (MsgDefines). Reads the client only; sends nothing to the server."""
+    run_dir = new_run_dir(cfg)
+    link = connect(cfg, timeout=60)
+    try:
+        wait_until_ready(link, 120)
+        defines = link.eval("__pow.allDefines()") or {}
+    finally:
+        link.close()
+    write_json(run_dir / "defines.json", defines)
+    hits = matching_defines(defines, args.match)
+    print(json.dumps(hits, indent=1, ensure_ascii=False))
+    print(f"{len(hits)} of {len(defines)} request names match. All saved to {run_dir / 'defines.json'}.")
+    return 0 if defines else 2
+
+
 def cmd_validate(cfg: dict, args) -> int:
     snapshot = read_json(Path(args.file))
     if snapshot is None:
@@ -667,6 +693,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("discover", parents=common, help="record the game's own requests and replies")
     p.add_argument("--minutes", type=float, default=5)
     p.add_argument("--roster", action="store_true", help="also send one roster request at the start")
+    p = sub.add_parser("protocols", parents=common, help="list the client's request names; sends nothing to the server")
+    p.add_argument("--match", default=DEFAULT_MATCH, help="regular expression for the names to print (all are saved)")
     p = sub.add_parser("validate", parents=common, help="check a saved snapshot")
     p.add_argument("file")
     p.add_argument("--previous")
@@ -699,7 +727,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"config problem: {exc}")
         return 1
     setup_logging(cfg, args.verbose)
-    handlers = {"check": cmd_check, "collect": cmd_collect, "discover": cmd_discover, "validate": cmd_validate,
+    handlers = {"check": cmd_check, "collect": cmd_collect, "discover": cmd_discover, "protocols": cmd_protocols, "validate": cmd_validate,
                 "link-art": cmd_link_art, "site-index": cmd_site_index,
                 "rebuild": cmd_rebuild, "due": cmd_due, "health": cmd_health}
     try:
