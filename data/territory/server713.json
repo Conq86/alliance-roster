@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "server": 713,
- "collectedAt": "2026-12-31T00:02:16Z",
+ "collectedAt": "2026-12-31T12:45:33Z",
  "source": {
   "request": "world.get.alliance.city.info",
   "args": [
@@ -210,7 +210,7 @@
    "cityId": 24,
    "tag": "PNEM",
    "allianceId": "a07901c969b141ad841d9f05bb17b3a1",
-   "name": "Tortuga",
+   "name": "Castaway Bay",
    "state": 1,
    "allianceName": "Pirate Nemesis",
    "server": 713
@@ -466,6 +466,23 @@
    "server": 713
   },
   {
+   "cityId": 55,
+   "tag": "P0W",
+   "allianceId": "6e999ab705b6409b81d480b0b27c7718",
+   "state": 1,
+   "allianceName": "iCe",
+   "server": 713
+  },
+  {
+   "cityId": 57,
+   "tag": "ZRPX",
+   "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
+   "name": "Inviscity",
+   "state": 1,
+   "allianceName": "ZeroPhux",
+   "server": 713
+  },
+  {
    "cityId": 58,
    "tag": "ZRPX",
    "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
@@ -501,6 +518,23 @@
    "server": 713
   },
   {
+   "cityId": 64,
+   "tag": "PNEM",
+   "allianceId": "a07901c969b141ad841d9f05bb17b3a1",
+   "name": "Mayaritavill",
+   "state": 1,
+   "allianceName": "Pirate Nemesis",
+   "server": 713
+  },
+  {
+   "cityId": 66,
+   "tag": "TAC0",
+   "allianceId": "46316a1fc7b64268825b02f9e4b68aec",
+   "state": 1,
+   "allianceName": "THE ACADEMY",
+   "server": 713
+  },
+  {
    "cityId": 67,
    "tag": "TAC0",
    "allianceId": "46316a1fc7b64268825b02f9e4b68aec",
@@ -514,6 +548,22 @@
    "allianceId": "fa79d643de2d4b62a8ebdd0898c16aba",
    "state": 1,
    "allianceName": "CLutcHMasTerZ",
+   "server": 713
+  },
+  {
+   "cityId": 69,
+   "tag": "P0WX",
+   "allianceId": "fa79d643de2d4b62a8ebdd0898c16aba",
+   "state": 1,
+   "allianceName": "CLutcHMasTerZ",
+   "server": 713
+  },
+  {
+   "cityId": 71,
+   "tag": "ObH",
+   "allianceId": "da479517b37a4daa9bc10b04a2c38845",
+   "state": 1,
+   "allianceName": "OutbreakHunters",
    "server": 713
   },
   {
@@ -540,6 +590,15 @@
    "allianceId": "fa79d643de2d4b62a8ebdd0898c16aba",
    "state": 1,
    "allianceName": "CLutcHMasTerZ",
+   "server": 713
+  },
+  {
+   "cityId": 75,
+   "tag": "MSYN",
+   "allianceId": "831072ec9c1143769731fbf36e60824e",
+   "name": "Sugar Daddy",
+   "state": 1,
+   "allianceName": "MisfitSyndicate",
    "server": 713
   },
   {
@@ -605,10 +664,10 @@
   },
   {
    "cityId": 95,
-   "tag": "P0WX",
-   "allianceId": "fa79d643de2d4b62a8ebdd0898c16aba",
+   "tag": "LyNx",
+   "allianceId": "820f89992a6c4728855b95b52c70db5c",
    "state": 1,
-   "allianceName": "CLutcHMasTerZ",
+   "allianceName": "LyNx Imperium",
    "server": 713
   },
   {
