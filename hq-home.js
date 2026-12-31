@@ -43,6 +43,7 @@
       { id: 'me', label: 'My player', icon: 'me', act: ['go', 'me'], group: 'tools', words: 'me my profile player id uid link dashboard my numbers' },
       { id: 'planner', label: 'POW Planner', icon: 'planner', act: ['go', 'planner'], group: 'tools', words: 'upgrades research buildings heroes resources' },
       { id: 'warbook', label: 'Warbook and guides', icon: 'book', act: ['go', 'resources'], group: 'tools', words: 'resources guide season field' },
+      { id: 'text', label: 'Coloured text', icon: 'art', act: ['go', 'text'], group: 'creative', words: 'coloured colored text colour color signature name gradient rainbow mail tags font art' },
       { id: 'artwork', label: 'Artwork', icon: 'art', act: ['go', 'artwork'], group: 'creative', words: 'character badge gallery' },
       { id: 'videos', label: 'Videos and music', icon: 'play', act: ['community', 'videos'], group: 'creative', words: 'community youtube songs fan art' },
       { id: 'submit', label: 'Submit', icon: 'upload', act: ['submit', ''], group: 'creative', words: 'share upload send music fan art video' },

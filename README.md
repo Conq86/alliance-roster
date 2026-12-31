@@ -368,6 +368,10 @@ Open Menu → Alliance → **State 713**, or `?view=state` (also `?view=intel`).
 - **State read** (`collector/pow_collector/intel.py`): one `al.rank [allianceId]` request per alliance in the top `intel.top_alliances` (15) of the server alliance list the run already reads, leaving out POW and POWX. Same random 4 to 12 second gaps as every other request; two failed reads in a row stop it for that run. At most once every `intel.every_hours` (20). Server 713 only, public fields only (name, player ID, rank, power, kills, HQ, home state, join date); no other alliance's profiles are read. Saved to `data/intel/server713.json`.
 - **Off by default**: set `"intel": { "enabled": true }` in `collector/config.json` to switch it on. Until then the page shows POW, POWX and the power board and says the rest is waiting. Tests: `collector/tests/test_intel.py`, `tests/intel-view.test.js`.
 
+## Coloured text (`?view=text`)
+
+Type a name or a line and get the game's colour tags to paste into a profile signature, with a live preview: one colour, a fade across the letters (up to five colours), rainbow, or a colour per word, plus bold, italic and size. "Short tags" uses the game's `<#RGB>` form, about half the characters. "Picture to text art" turns a logo into rows of coloured characters, the way some members draw their signatures. Runs on the phone only; nothing is sent. The tags are the TextMeshPro ones the game shows in a signature (checked in the PC client on Dec 31 2026); `textgen-core.js` builds and previews them, and its test previews every real signature in `data/roster/latest.json`.
+
 ## Leaders' war kit
 
 - **Members → Download spreadsheet (CSV)**: the whole member list of the alliance on screen from the daily read: name, player ID, rank, power, kills, HQ, peak power, migration power, the five-part power split, likes, flag, home state, join date and when the profile was read. Opens in Excel, Google Sheets and Numbers. Names that start like a formula get a `'` in front so they can never run as one. Built by `export-core.js`.
