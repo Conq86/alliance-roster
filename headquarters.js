@@ -21,6 +21,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const num = v => typeof v === 'number' ? new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(v) : '—';
 const full = v => typeof v === 'number' ? v.toLocaleString('en') : '—';
 const when = v => v ? new Date(v).toLocaleString() : '';
+// A reading's time with how old it is (fresh-core.js), for every number that comes from the daily game read.
+const readAt = v => v ? when(v) + (window.POWFresh && POWFresh.ago(v, Date.now()) ? ' (' + POWFresh.ago(v, Date.now()) + ')' : '') : '';
 const id = p => p.uid || p.slug;
 const asset = p => './' + p;
 // Small WebP copies of member artwork (thumbs/, made by tools/make_thumbs.py). Lists and grids use the copy
@@ -40,7 +42,7 @@ function makeCtx(a, d, r, g, log) {
   const people = d.people.map(p => ({ uid: p.uid, slug: p.slug, name: p.name, artName: p.artName, alias: p.aliasNames, status: p.status,
     ch: p.character && p.character.src, bd: p.badge && p.badge.src, renamed: p.renamed, search: p.search, ctx: a.key,
     m: p.member ? { r: p.member.allianceRank, p: p.member.power, k: p.member.kills, hq: p.member.hq } : null }));
-  const at = roster.collectedAt ? when(roster.collectedAt) : 'Unavailable';
+  const at = roster.collectedAt ? readAt(roster.collectedAt) : 'Unavailable';
   return { a, dir: d, roster, status, growth: g, membership: log, published: !!r.roster.data, P: people, live: people.filter(p => p.status === 'current'),
     C: d.counts || { members: 0, characters: 0, badges: 0, both: 0, characterPct: 0, badgePct: 0 },
     freshness: d.membership === 'live' ? 'Daily snapshot · ' + at : r.roster.data ? 'Roster outdated · last snapshot: ' + at : 'Not read from the game yet' };
@@ -205,7 +207,7 @@ function memberRows() {
   const mine = Me && Me.get() ? Me.get().uid : null;   // the linked player's row is marked "You"
   const rows = x.live.filter(p => (p.search + ' ' + p.name).toLowerCase().includes(q) && (state.role === 'all' || (state.role === 'lead' ? p.m.r >= 4 : String(p.m.r) === state.role)));
   rows.sort((a, b) => state.sort === 'name' ? a.name.localeCompare(b.name) : state.sort === 'rank' ? (b.m.r - a.m.r || b.m.p - a.m.p) : b.m.p - a.m.p);
-  return `<div class="info-line">${rows.length} of ${C.members} ${esc(x.a.label)} members · daily snapshot, not real-time presence</div><div class="member-head" aria-hidden="true"><span>Member</span><div class="metrics"><span>Power</span><span>Kills</span><span>HQ</span></div><span>Artwork</span></div><div class="member-list">${rows.map(p => `<article class="member-row${p.uid === mine ? ' me-row' : ''}"><button class="who" data-member="${esc(id(p))}">${badge(p)}<span class="identity"><b>${esc(p.name)}</b><small>${p.uid === mine ? '<span class="you-tag">You</span> View your details' : 'View member details'}</small></span><span class="role" data-rank="${p.m.r}">R${p.m.r}</span></button><div class="metrics"><div class="metric"><strong>${num(p.m.p)}</strong><label>Power</label></div><div class="metric"><strong>${num(p.m.k)}</strong><label>Kills</label></div><div class="metric"><strong>${p.m.hq ?? '—'}</strong><label>HQ</label></div></div><div class="art-actions">${artCell(p)}</div></article>`).join('') || '<div class="empty">No member matches this search.</div>'}</div>`;
+  return `<div class="info-line">${rows.length} of ${C.members} ${esc(x.a.label)} members · ${esc(x.freshness)} · not real-time presence <button class="btn small-btn" data-csv="${esc(x.a.key)}">Download spreadsheet (CSV)</button></div><div class="member-head" aria-hidden="true"><span>Member</span><div class="metrics"><span>Power</span><span>Kills</span><span>HQ</span></div><span>Artwork</span></div><div class="member-list">${rows.map(p => `<article class="member-row${p.uid === mine ? ' me-row' : ''}"><button class="who" data-member="${esc(id(p))}">${badge(p)}<span class="identity"><b>${esc(p.name)}</b><small>${p.uid === mine ? '<span class="you-tag">You</span> View your details' : 'View member details'}</small></span><span class="role" data-rank="${p.m.r}">R${p.m.r}</span></button><div class="metrics"><div class="metric"><strong>${num(p.m.p)}</strong><label>Power</label></div><div class="metric"><strong>${num(p.m.k)}</strong><label>Kills</label></div><div class="metric"><strong>${p.m.hq ?? '—'}</strong><label>HQ</label></div></div><div class="art-actions">${artCell(p)}</div></article>`).join('') || '<div class="empty">No member matches this search.</div>'}</div>`;
 }
 function allianceSwitch() { return index.length > 1 ? `<div class="alliance-switch segmented" role="group" aria-label="Choose an alliance">${index.map(a => `<button data-alliance="${esc(a.key)}" aria-pressed="${state.alliance === a.key}">${esc(a.label)}</button>`).join('')}</div>` : ''; }
 function tabSwitch() { return `<div class="sub-tabs segmented" role="group" aria-label="Members sections">${Object.entries(tabNames).map(([k, t]) => `<button data-tab="${k}" aria-pressed="${state.tab === k}">${t}</button>`).join('')}</div>`; }
@@ -229,7 +231,7 @@ function rankingsTab(x) {
     const inner = `<span class="rank">#${r.rank}</span><span class="who-name" dir="auto">${esc(r.name)}<small>${sub}</small></span><b>${value(r)}</b>`;
     return `<li class="${mine(r) ? 'this' : ''}">${p ? `<button data-member="${esc(id(p))}">${inner}</button>` : `<div>${inner}</div>`}</li>`;
   }).join('');
-  return picker + `<section class="panel"><h3>Server ${esc(server)} · ${esc(label)}</h3><p>${summary}</p><p class="small muted">Top ${b.rows.length} ${kind === 'alliance' ? 'alliances' : 'players'} as the game lists them, read ${esc(when(b.at))}${b.failed ? ' (the latest read failed, so this is the one before)' : ''}. ${kind === 'player' ? 'Tap a member for their details.' : ''}</p></section><ol class="board">${rows}</ol>`;
+  return picker + `<section class="panel"><h3>Server ${esc(server)} · ${esc(label)}</h3><p>${summary}</p><p class="small muted">Top ${b.rows.length} ${kind === 'alliance' ? 'alliances' : 'players'} as the game lists them, read ${esc(readAt(b.at))}${b.failed ? ' (the latest read failed, so this is the one before)' : ''}. ${kind === 'player' ? 'Tap a member for their details.' : ''}</p></section><ol class="board">${rows}</ol>`;
 }
 // Growth: power over the saved days, and who gained or dropped most. Read from growth.json, which the
 // collector rebuilds from its daily snapshots. Nothing is guessed from a single reading.
@@ -299,7 +301,7 @@ function citiesTab(x) {
   territoryDoc.cities.forEach(c => { if (!c.allianceId) return; const h = holders[c.allianceId] || (holders[c.allianceId] = { tag: c.tag || '', name: c.allianceName || '', n: 0 }); h.n++; });
   const board = Object.entries(holders).sort((a, b) => b[1].n - a[1].n || a[1].tag.localeCompare(b[1].tag));
   const rank = board.findIndex(([k]) => k === x.roster.alliance.id) + 1;
-  return `<section class="panel"><h3>${esc(x.a.label)} holds ${ours.length} ${ours.length === 1 ? 'city' : 'cities'}</h3><p>${rank ? `#${rank} of ${board.length} alliances holding cities on server ${esc(territoryDoc.server)} · ` : ''}read ${esc(when(t.at))}</p><ul class="city-list">${ours.map(c => { const n = cityName(c); return `<li><span dir="auto">${esc(n.text)}</span>${n.note ? `<small>${esc(n.note)}</small>` : ''}</li>`; }).join('') || '<li>None reported.</li>'}</ul></section>`
+  return `<section class="panel"><h3>${esc(x.a.label)} holds ${ours.length} ${ours.length === 1 ? 'city' : 'cities'}</h3><p>${rank ? `#${rank} of ${board.length} alliances holding cities on server ${esc(territoryDoc.server)} · ` : ''}read ${esc(readAt(t.at))}</p><ul class="city-list">${ours.map(c => { const n = cityName(c); return `<li><span dir="auto">${esc(n.text)}</span>${n.note ? `<small>${esc(n.note)}</small>` : ''}</li>`; }).join('') || '<li>None reported.</li>'}</ul></section>`
     + `<section class="panel"><h3>City holders on server ${esc(territoryDoc.server)}</h3><p>${territoryDoc.cities.length} cities held in the latest read.</p><ol class="board">${board.slice(0, 15).map(([k, h], i) => `<li class="${k === x.roster.alliance.id ? 'this' : ''}"><div><span class="rank">#${i + 1}</span><span class="who-name" dir="auto">${esc(h.name || h.tag)}<small>${esc(h.tag)}</small></span><b>${h.n} ${h.n === 1 ? 'city' : 'cities'}</b></div></li>`).join('')}</ol></section>`;
 }
 function members() {
@@ -569,14 +571,14 @@ function playerStats(p) {
   const points = (x.growth.days || []).map(d => ({ date: d.collectedAt, m: d.members.find(m => m.uid === p.uid) })).filter(x => x.m && Number.isFinite(x.m.power));
   const current = points.at(-1), previous = points.at(-2), diff = v => v > 0 ? '+' + num(v) : num(v);
   const boards = POWTracker.playerBoards(rankingDoc, p.uid, x.a.server, heroNames);
-  let html = boards.length ? '<h3>State rankings</h3><div class="growth-history">' + boards.map(r => `<div><span>${esc(r.label)}<small>${r.at ? 'Read ' + esc(when(r.at)) : ''}${r.failed ? ' · latest read failed; previous result shown' : ''}</small></span><strong>${esc(r.text)}</strong></div>`).join('') + '</div><p class="small muted">Captured boards only, not every player. Strongest hero is one observed hero, not a squad or full roster.</p>' : '';
+  let html = boards.length ? '<h3>State rankings</h3><div class="growth-history">' + boards.map(r => `<div><span>${esc(r.label)}<small>${r.at ? 'Read ' + esc(readAt(r.at)) : ''}${r.failed ? ' · latest read failed; previous result shown' : ''}</small></span><strong>${esc(r.text)}</strong></div>`).join('') + '</div><p class="small muted">Captured boards only, not every player. Strongest hero is one observed hero, not a squad or full roster.</p>' : '';
   html += '<h3>Power growth</h3>';
   if (previous) {
     html += `<p><strong>${diff(current.m.power - previous.m.power)}</strong> since ${esc(new Date(previous.date).toLocaleDateString())}</p><div class="growth-history">${points.slice(-30).map(x => `<div><span>${esc(new Date(x.date).toLocaleDateString())}</span><strong>${num(x.m.power)}</strong></div>`).join('')}</div>`;
     if (Number.isFinite(current.m.kills) && Number.isFinite(previous.m.kills)) html += `<p class="small muted">Kills change: ${diff(current.m.kills - previous.m.kills)} over the same days.</p>`;
   } else html += '<p class="small muted">Baseline saved. Growth appears after a second daily snapshot; no change is guessed from a single reading.</p>';
   if (profile) {
-    html += `<h3>Power breakdown</h3><p class="small muted">Profile read ${esc(when(profile.collectedAt))}. Profiles rotate separately from daily roster updates.</p><div class="growth-history">${Object.entries(profile.powerBreakdown || {}).filter(([, v]) => Number.isFinite(v)).map(([k, v]) => `<div><span>${esc(k[0].toUpperCase() + k.slice(1))}</span><strong>${num(v)}</strong></div>`).join('')}</div>`;
+    html += `<h3>Power breakdown</h3><p class="small muted">Profile read ${esc(readAt(profile.collectedAt))}. Profiles rotate separately from daily roster updates.</p><div class="growth-history">${Object.entries(profile.powerBreakdown || {}).filter(([, v]) => Number.isFinite(v)).map(([k, v]) => `<div><span>${esc(k[0].toUpperCase() + k.slice(1))}</span><strong>${num(v)}</strong></div>`).join('')}</div>`;
     if (Number.isFinite(profile.maxPower)) html += `<p class="small muted">Recorded peak power: ${num(profile.maxPower)}</p>`;
     html += '<h3>Profile details</h3><div class="growth-history">' + POWTracker.profileFields(profile).map(([label, value]) => `<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('') + '</div>';
     const extra = profile.extra || {}, known = v => Number.isFinite(v) && v >= 0;
@@ -708,6 +710,15 @@ document.addEventListener('click', e => {
   if (b.closest('#menuSheet') && b.dataset.menuclose === undefined) { leaveMenu(() => act(b)); return; }
   act(b);
 });
+// Members: the whole list as a spreadsheet file (export-core.js), straight from the daily read.
+function downloadCsv(key) {
+  const x = CTX[key];
+  if (!x || !x.published || !window.POWExport) return;
+  const blob = new Blob([POWExport.rosterCsv(x.roster)], { type: 'text/csv;charset=utf-8' }), url = URL.createObjectURL(blob);
+  const link = Object.assign(document.createElement('a'), { href: url, download: POWExport.fileName(x.a.tag, x.roster) });
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
 function act(b) {
   const a = b.dataset;
   if (a.retry !== undefined) location.reload();
@@ -740,6 +751,7 @@ function act(b) {
   else if (a.menuclose !== undefined) sheet.close();
   else if (a.events) go('events', { eventsFocus: a.events });
   else if (a.me) meAct(b);
+  else if (a.csv) downloadCsv(a.csv);
   else if (a.membersearch !== undefined) go('members', { query: a.membersearch, tab: 'roster', alliance: MAIN.key, role: 'all' });
 }
 document.addEventListener('input', e => {
