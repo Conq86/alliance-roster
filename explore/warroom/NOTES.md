@@ -79,10 +79,10 @@ Map requests use one number per tile: `pointId = Y * 1000 + X + 1`. Example: 516
 Things to know before building on this:
 
 - **View level** is 0 when close up and rises as you zoom out: 1, 2, then 3 for the state overview. Levels 0 and 1 list single objects. Level 2 returned only 9 of the objects here, and level 3 returned 93 alliance records and no points.
-- **`points` cannot be decoded from this recording.** They are packed binary, and the collector replaces every byte above 127 with `?` (`agent/pow.lua`, the "Not valid UTF-8" branch), so numbers inside are lost. Sending those strings as base64 would fix it. Names, tags and uids are still readable, and `pointsIds` is complete.
-- **Shields:** the shielded city (418,698) shows a blue bubble on the map. Its popup and its `world.get.detail.new` reply have no shield field. If the shield is sent, it is probably in the packed `points` record, which needs the base64 fix to confirm.
+- **`points` cannot be decoded from this first recording**, because the collector replaced every byte above 127 with `?`. That is fixed on feat/war-kit (788bd01, `--map-bytes`). A second recording with whole bytes is decoded in [map-bytes](map-bytes/NOTES.md).
+- **Shields:** the popup and the `world.get.detail.new` reply have no shield field. The shield end time is in the packed `points` record, field `3.11`: see [map-bytes](map-bytes/NOTES.md).
 - Left out of `replies/` on purpose: `push.sig.token.refresh` (it carries a session token), chat, player lookups and general notices.
 
 ## 6. Screenshots
 
-01 whole zone, 02 capital, 03 to 06 popups with coordinates, 07 the six zone corners, 09 HQ footprint taps, 10 capital and turret footprint taps, 11 to 14 city popups (11 is shielded), 15 state overview, 16 coloured signature, 17 empty signature line. Cropped to leave out the spare account's details and chat. There is no 08.
+01 whole zone, 02 capital, 03 to 06 popups with coordinates, 07 the six zone corners, 09 HQ footprint taps, 10 capital and turret footprint taps, 11 to 14 city popups (11 is shielded), 15 state overview, 16 coloured signature, 17 empty signature line, 18 capital timer and three shielded cities. Cropped to leave out the spare account's details and chat. There is no 08.
