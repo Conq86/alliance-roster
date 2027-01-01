@@ -93,6 +93,15 @@ test('More tools has nine tiles, each page once, Rankings and Cities included', 
   assert.equal(home({ installed: true }).match(/<div class="cg-tools">[\s\S]*?<\/div>/)[0], home({ installed: false }).match(/<div class="cg-tools">[\s\S]*?<\/div>/)[0]);
 });
 
+test('the war room on HQ has the six new pages, each once, with a line on what it is for', () => {
+  const war = home().match(/<div class="cg-tools cg-war">([\s\S]*?)<\/div>/)[1];
+  assert.deepEqual(buttons(war).map(b => b.label), ['SvS plan Capital and turrets', 'Participation Who showed up', 'Duel planner Best day to spend',
+    'State 713 Map and shields', 'Join POW Apply or recruit', 'Coloured text For your signature']);
+  for (const v of ['svs', 'attendance', 'duelplan', 'state', 'recruit', 'text']) assert.match(war, new RegExp(`data-go="${v}"`));
+  assert.equal(H.WAR.length % 3, 0);
+  assert.match(read('headquarters.css'), /\.cg-tools\.cg-war\{grid-template-columns:repeat\(6/);
+});
+
 test('HQ without a member list still has the live parts, Canyon and every tool', () => {
   const html = H.homeHtml({ server: 713, rosterMissing: '<section class="panel load-error">The member list could not load</section>' });
   assert.match(html, /could not load/);

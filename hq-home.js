@@ -169,6 +169,10 @@
   // This week's rose and code lead for everyone. Linked, the player comes next and each part fills in with
   // them. Unlinked, it is the alliance's page, with the box to link, which can be hidden, where the player goes.
   const TOOLS = ['events', 'rankings', 'find', 'growth', 'warbook', 'artwork', 'videos', 'submit', 'cities'];
+  // The war room: the pages added for SvS and the state, on the HQ page itself so nobody has to find them in
+  // the menu. Each tile says in a few words what it is for.
+  const WAR = [['svs', 'Capital and turrets'], ['attendance', 'Who showed up'], ['duelplan', 'Best day to spend'],
+    ['state', 'Map and shields'], ['recruit', 'Apply or recruit'], ['text', 'For your signature']];
   function homeHtml(o = {}) {
     const me = o.me && o.me.uid ? o.me : null;
     const all = Object.fromEntries(places(o).map(p => [p.id, p]));
@@ -185,10 +189,12 @@
       + canyon
       + `<div class="cg-big"><button data-go="planner">${icon('planner')}<span><b>POW Planner</b><small>${esc(me ? planLine(o.plan) : 'Your upgrades')}</small></span></button>`
       + `<button data-hqtab="roster">${icon('members')}<span><b>Members</b><small>${memberLine}</small></span></button></div>`
+      + `<div class="cg-tools-head"><h2>War room</h2><small>SvS, the state and recruiting</small></div>`
+      + `<div class="cg-tools cg-war">${WAR.filter(([k]) => all[k]).map(([k, line]) => `<button ${act(all[k].act)}>${icon(all[k].icon)}<span>${esc(all[k].label)}</span><small>${esc(line)}</small></button>`).join('')}</div>`
       + `<div class="cg-tools-head"><h2>More tools</h2><small>One tap to any page</small></div>`
       + `<div class="cg-tools">${TOOLS.map(k => all[k]).map(p => `<button ${act(p.act)}>${icon(p.icon)}<span>${esc(p.id === 'warbook' ? 'Warbook' : p.label)}</span>${p.id === 'artwork' ? `<small>${esc(art)}</small>` : ''}</button>`).join('')}</div>`
       + `<p class="cg-change"><span>${c && c.since ? `Since ${esc(c.since)}: ${esc(c.joined)} joined · ${esc(c.left)} left` : 'Membership changes show after the next verified comparison.'}</span><button class="link-button" data-hqtab="history">Joined and left →</button></p>`;
   }
 
-  window.POWHome = { icon, places, menuHtml, searchHtml, topHtml, bottomHtml, homeHtml, meCanyonHtml, linkBoxHtml, planLine, TOOLS };
+  window.POWHome = { icon, places, menuHtml, searchHtml, topHtml, bottomHtml, homeHtml, meCanyonHtml, linkBoxHtml, planLine, TOOLS, WAR };
 })();

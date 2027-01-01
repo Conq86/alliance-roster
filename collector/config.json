@@ -227,7 +227,7 @@
     "timeout_s": 30
   },
   "worldscan": {
-    "enabled": false,
+    "enabled": true,
     "server": 713,
     "area": {
       "x0": 0,

@@ -310,7 +310,7 @@ def _collect(cfg: dict, args) -> int:
                            alliance_info=not args.no_alliance_reads, alliance_tech=not args.no_alliance_reads,
                            tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]},
                            intel=not args.no_alliance_reads and intel_due(cfg, read_json(intel_path(cfg))),
-                           worldscan=(read_json(map_path(cfg)) or {}) if not args.no_alliance_reads and worldscan.due(cfg) else None,
+                           worldscan=(read_json(map_path(cfg)) or {}) if not args.no_alliance_reads and not args.alliance and worldscan.due(cfg) else None,  # full runs only: a rerun of one alliance reads no map
                            applicants=recruit.pending(cfg) if not args.no_alliance_reads and recruit.enabled(cfg) else [])
             before = link.server_messages()
             got = run_collection(link, cfg, opts)
