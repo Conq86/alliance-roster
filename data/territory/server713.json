@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "server": 713,
- "collectedAt": "2026-12-31T12:45:33Z",
+ "collectedAt": "2027-01-01T12:06:02Z",
  "source": {
   "request": "world.get.alliance.city.info",
   "args": [
@@ -521,7 +521,7 @@
    "cityId": 64,
    "tag": "PNEM",
    "allianceId": "a07901c969b141ad841d9f05bb17b3a1",
-   "name": "Mayaritavill",
+   "name": "Tortuga",
    "state": 1,
    "allianceName": "Pirate Nemesis",
    "server": 713
@@ -666,6 +666,7 @@
    "cityId": 95,
    "tag": "LyNx",
    "allianceId": "820f89992a6c4728855b95b52c70db5c",
+   "name": "WOLFLAND",
    "state": 1,
    "allianceName": "LyNx Imperium",
    "server": 713
