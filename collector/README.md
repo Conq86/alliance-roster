@@ -100,7 +100,7 @@ Run from the repo root with `PYTHONPATH=collector` (the Windows scripts set this
 
 Extra `collect` flags: `--launch` (start the game first, needs `game.launch`), `--no-profiles`, `--all-profiles` (ask for every member's profile once, still spaced out; for the first fill, about 15 minutes for 98 members), `--no-rankings`, `--accept-drop`.
 
-Exit codes: `0` good, `1` setup or config error, `2` game not ready or wrong account logged in (nothing was sent to the game), `3` collection failed, `4` rejected by the checks, `5` another run is going. With several alliances, the worst result counts.
+Exit codes: `0` good, `1` setup or config error, `2` game not ready or wrong account logged in (nothing was sent to the game), `3` collection failed, `4` rejected by the checks, `5` another run is going, `6` the alliance's web app couldn't give what the part needs, e.g. the watchlist (nothing was sent to the game, so it doesn't use up a game attempt). With several alliances, the worst result counts.
 
 Every failure, at any stage (git pull, game closed and couldn't be started, attach, wrong account, a crash), is written to each alliance's `status.json` and pushed. The same failure repeated within 6 hours is not rewritten, so hourly retries don't fill the history.
 
@@ -162,7 +162,7 @@ Member profiles stay with the member lists because they are saved inside the sam
 
 ### The map sweep
 
-`world.get.new [x, y, 0, 2, 713, 0, "", 1, 600]`: zoom level 2 with the portrait flag returns every player HQ in a box about 71 by 141 tiles, with the player ID, name, alliance and HQ level. A 70 by 140 grid covers the state in 120 reads (15 columns by 8 rows), 30 per slot. Only building 400000 (field 3.3) is an HQ; a player's other buildings are kind 6 too and are left out, so a player has one spot. The capital zone is read at zoom 0 (where the turrets and their protection times show) once every 20 hours. Measured Jan 1 2027 (C:/POW713/explore/player-location-2027-01-01.md): zoom 1 and 2 returned the same 107 HQs around 360,70, and every one of the 42 HQs the zoom 0 crawl had in that area. No request gives a spot from a player ID, so the sweep is how the watchlist finds people.
+`world.get.new [x, y, 0, 2, 713, 0, "", 1, 600]`: zoom level 2 with the portrait flag returns every player HQ in a box about 71 by 141 tiles, with the player ID, name, alliance and HQ level. A 70 by 140 grid covers the state in 120 reads (15 columns by 8 rows), 30 per slot. Only building 400000 (field 3.3) is an HQ; a player's other buildings are kind 6 too and are left out, so a player has one spot. The capital zone is also read at zoom 0 once every 20 hours (the close view; both zooms show the turrets and their protection times). A cell read again drops the old cities inside the game's own view box (`reach_x`, `reach_y`: 35 x 70 at zoom 2) that didn't come back, and a player ID seen at two spots keeps only the newer one. Measured Jan 1 2027 (C:/POW713/explore/player-location-2027-01-01.md): zoom 1 and 2 returned the same 107 HQs around 360,70, and every one of the 42 HQs the zoom 0 crawl had in that area. No request gives a spot from a player ID, so the sweep is how the watchlist finds people.
 
 ### Player tracker and watchlist
 

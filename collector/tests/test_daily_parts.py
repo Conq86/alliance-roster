@@ -108,20 +108,48 @@ def test_the_capital_read_comes_once_a_day_on_top_of_the_sweep_slice():
     assert [a[:2] for a in sent3][0] == [12, 12]
 
 
-def test_a_sweep_read_drops_a_moved_hq_but_never_a_turret_only_the_capital_read_sees():
+def test_a_sweep_read_drops_a_city_that_left_but_never_a_turret_only_the_capital_read_saw():
     c = sweep_cfg()
     old = {"schema": 2, "tiles": {
-        str(pid(40, 60)): {"x": 40, "y": 60, "kind": 6, "uid": "1", "name": "Mover", "via": "sweep", "at": "x"},
+        str(pid(40, 60)): {"x": 40, "y": 60, "kind": 6, "uid": "1", "name": "Gone", "via": "sweep", "at": "x"},
         str(pid(50, 50)): {"x": 50, "y": 50, "kind": 11, "via": "focus", "at": "x"}}}
-    res = {"tiles": {str(pid(100, 100)): {"x": 100, "y": 100, "kind": 6, "uid": "1", "name": "Mover", "via": "sweep", "at": "y"}},
-           "read": [{"x": 35, "y": 70, "tiles": 0, "via": "sweep", "hx": 35, "hy": 70}], "cursor": 1, "errors": {},
-           "extent": 70, "extents": {"sweep": [35, 70]}}
+    res = {"tiles": {}, "read": [{"x": 35, "y": 70, "tiles": 0, "via": "sweep", "hx": 35, "hy": 70}], "cursor": 1,
+           "errors": {}, "extent": 70, "extents": {"sweep": [35, 70]}}
     doc = ws.merge(old, res, c, NOW)
-    assert sorted(doc["tiles"]) == sorted([str(pid(50, 50)), str(pid(100, 100))])
+    assert list(doc["tiles"]) == [str(pid(50, 50))]
     assert doc["schema"] == 2 and doc["stepX"] == 70 and doc["stepY"] == 140 and doc["onlyBuildings"] == {"6": [400000]}
-    # A reply that didn't reach the cell's edge drops nothing.
+    # Without a known reach, a reply that didn't reach the cell's edge drops nothing.
     res["extents"] = {"sweep": [10, 20]}
     assert str(pid(40, 60)) in ws.merge(old, res, c, NOW)["tiles"]
+
+
+def test_the_known_view_box_decides_the_drop_not_the_farthest_city_seen():
+    # Jan 1 2027 on the PC: the farthest HQ in a reply was 68 tiles from the centre of a box that reaches 70,
+    # so going by the farthest city seen, no moved city was ever dropped.
+    c = sweep_cfg(reach_x=35, reach_y=70)
+    old = {"schema": 2, "tiles": {str(pid(36, 138)): {"x": 36, "y": 138, "kind": 6, "uid": "7", "name": "Stale", "via": "sweep", "at": "x"}}}
+    out, _ = scan(c, {"cursor": 0, "focusAt": "2027-01-01T19:00:00Z"},
+                  [{"pointsIds": [pid(35, 2)], "points": [city("8000713", "Near", "ZRPX")]}])
+    assert out["read"][0]["rx"] == 35 and out["read"][0]["ry"] == 70 and out["extents"]["sweep"] == [0, 68]
+    doc = ws.merge(old, out, c, NOW)
+    assert str(pid(36, 138)) not in doc["tiles"] and str(pid(35, 2)) in doc["tiles"]
+    assert ws.short_reach(out) == []
+    assert ws.short_reach(dict(out, read=[dict(out["read"][0], rx=20)]))   # a box too small for the grid is reported
+
+
+def test_a_player_who_moved_shows_once_at_the_newer_spot():
+    # Burakköker was on the PC's test map at both 488,537 (new) and 487,557 (old, not yet re-read).
+    old = {"schema": 2, "tiles": {str(pid(487, 557)): {"x": 487, "y": 557, "kind": 6, "uid": "1633326362000713", "name": "Burakköker", "via": "sweep", "at": "2026-12-31T19:33:54Z"}}}
+    res = {"tiles": {str(pid(488, 537)): {"x": 488, "y": 537, "kind": 6, "uid": "1633326362000713", "name": "Burakköker", "via": "sweep", "at": "2027-01-01T19:20:00Z"}},
+           "read": [], "cursor": 1, "errors": {}, "extent": 0, "extents": {}}
+    assert list(ws.merge(old, res, sweep_cfg(), NOW)["tiles"]) == [str(pid(488, 537))]
+
+
+def test_the_real_config_knows_each_zooms_view_box():
+    w = ws.settings(real_cfg())
+    assert (ws.sweep_mode(w)["reach_x"], ws.sweep_mode(w)["reach_y"]) == (35, 70)
+    fm = ws.focus_mode(w, w["focus"][0])
+    assert (fm["reach_x"], fm["reach_y"]) == (24, 20) and fm["step_x"] // 2 <= 24 and fm["step_y"] // 2 <= 20
 
 
 def test_a_map_saved_before_the_hq_filter_keeps_only_its_named_cities():
@@ -284,7 +312,9 @@ def test_the_watch_part_reads_each_watched_profile_and_saves_public_fields(tmp_p
 
 def test_a_watchlist_that_cant_be_read_fails_the_watch_part_without_the_game(tmp_path, monkeypatch):
     code, launched = run_part(tmp_path, monkeypatch, game(), ["collect", "--part", "watch"], watch_list=None)
-    assert code == cli.EXIT_FAILED and launched == []
+    assert code == cli.EXIT_WEB and launched == []
+    # It never uses up one of the day's game attempts.
+    assert not list((tmp_path / "collector" / "runs").glob("attempts-*.json"))
     assert "watchlist could not be read" in read_json(tmp_path / "data" / "crawl-status.json")["parts"]["watch"]["reason"]
 
 

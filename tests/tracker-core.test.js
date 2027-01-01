@@ -23,6 +23,10 @@ test('search finds a player by ID, by current name, and by an old name', () => {
   const old = T.search(players, 'troub');
   assert.equal(old.length, 1); assert.equal(old[0].name, 'N3wName'); assert.equal(old[0].matchedOld, 'Trouble');
   assert.deepEqual(T.search(players, 't'), []);
+  // Ø, as in MØRAX, is found by a plain O (found on the PC test, Jan 1 2027).
+  const morax = T.list({ players: { '1188285064000713': { name: 'MØRAX', names: [{ name: 'MØRAX LIMBUS', first: 'a', last: 'a' }, { name: 'MØRAX', first: 'b', last: 'b' }] } } });
+  assert.deepEqual(T.search(morax, 'morax').map(p => p.uid), ['1188285064000713']);
+  assert.equal(T.search(morax, 'morax limbus')[0].matchedOld, 'MØRAX LIMBUS');
   assert.deepEqual(T.search(players, '123456789'), []);
 });
 
@@ -48,7 +52,8 @@ test('a watched player who changed name and alliance and moved is flagged', () =
 });
 
 test('the web app refuses a watchlist that is too long, has a bad ID or a repeat, and keeps only its fields', () => {
-  const gs = fs.readFileSync(path.join(root, 'apps-script', 'submissions', 'Code.gs'), 'utf8');
+  // A Windows checkout can have CRLF line endings; the file means the same either way.
+  const gs = fs.readFileSync(path.join(root, 'apps-script', 'submissions', 'Code.gs'), 'utf8').replace(/\r\n/g, '\n');
   const ctx = { fail_: m => { throw new Error(m); } };
   vm.createContext(ctx);
   vm.runInContext(gs.match(/function text_\([\s\S]*?\n}\n/)[0] + gs.match(/var WATCH_MAX[\s\S]*?\nfunction watchCheck_\([\s\S]*?\n}\n/)[0], ctx);

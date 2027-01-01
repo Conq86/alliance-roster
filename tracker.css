@@ -5,6 +5,7 @@
 .pow-tracker .tr-detail h2{margin:0;overflow-wrap:anywhere}
 .pow-tracker .tr-detail h3{margin:18px 0 6px;font-size:14px}
 .pow-tracker .tr-detail .detail-grid b{overflow-wrap:anywhere}
+.pow-tracker .tr-detail .detail-grid b.tr-id{font-size:min(1em,4.2vw);font-variant-numeric:tabular-nums;overflow-wrap:normal;white-space:nowrap}
 .pow-tracker .tr-hist{list-style:none;margin:0;padding:0}
 .pow-tracker .tr-hist li{padding:4px 0;border-bottom:1px solid #202a36;overflow-wrap:anywhere}
 .pow-tracker .tr-hist small{color:#9aa9ba}

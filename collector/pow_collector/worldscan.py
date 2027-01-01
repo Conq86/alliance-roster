@@ -23,7 +23,8 @@ player HQ in a box about 71 tiles wide and 141 tall, so a grid of 70 by 140 (`st
 whole 1000 x 1000 state in 120 reads. Kind 6 is any player building; only building 400000 (field 3.3) is
 an HQ, so `buildings` keeps just those ({"6": [400000]}) and a player shows in one place only. The
 capital zone (`focus`) can keep its own zoom and grid (zoom 0 shows the turrets) and, with
-`focus_every_hours`, is read once a day instead of every run.
+`focus_every_hours`, is read once a day instead of every run. Both zooms return the turrets (Jan 1 2027:
+4 at zoom 0 in the capital zone, 22 at zoom 2 across the state).
 """
 
 from __future__ import annotations
@@ -61,10 +62,19 @@ def settings(cfg: dict) -> dict:
     return w
 
 
+def _reach(v) -> Optional[int]:
+    try:
+        return int(v) if v is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
 def sweep_mode(w: dict) -> dict:
-    """How the sweep reads: zoom level, portrait flag and grid."""
+    """How the sweep reads: zoom level, portrait flag, grid, and how far one reply reaches from its centre
+    (`reach_x`, `reach_y`: the client's own view box for that zoom, ViewLevelRange, halved)."""
     return {"key": "sweep", "view_level": int(w["view_level"]), "portrait": int(w["portrait"]),
-            "step_x": max(4, int(w["step_x"])), "step_y": max(4, int(w["step_y"]))}
+            "step_x": max(4, int(w["step_x"])), "step_y": max(4, int(w["step_y"])),
+            "reach_x": _reach(w.get("reach_x")), "reach_y": _reach(w.get("reach_y"))}
 
 
 def focus_mode(w: dict, area: dict) -> dict:
@@ -72,7 +82,8 @@ def focus_mode(w: dict, area: dict) -> dict:
     m = sweep_mode(w)
     step = area.get("step")
     m.update(key="focus", view_level=int(area.get("view_level", m["view_level"])), portrait=int(area.get("portrait", m["portrait"])),
-             step_x=max(4, int(area.get("step_x", step or m["step_x"]))), step_y=max(4, int(area.get("step_y", step or m["step_y"]))))
+             step_x=max(4, int(area.get("step_x", step or m["step_x"]))), step_y=max(4, int(area.get("step_y", step or m["step_y"]))),
+             reach_x=_reach(area.get("reach_x")), reach_y=_reach(area.get("reach_y")))
     return m
 
 
@@ -232,8 +243,29 @@ def scan(link: BaseLink, cfg: dict, previous: Optional[dict], gap: Callable[[], 
             e[0], e[1] = max(e[0], abs(t["x"] - x)), max(e[1], abs(t["y"] - y))
             t["via"] = m["key"]
         tiles.update(got)
-        read.append({"x": x, "y": y, "tiles": len(got), "via": m["key"], "hx": m["step_x"] // 2, "hy": m["step_y"] // 2})
+        read.append({"x": x, "y": y, "tiles": len(got), "via": m["key"], "hx": m["step_x"] // 2, "hy": m["step_y"] // 2,
+                     "rx": m["reach_x"], "ry": m["reach_y"]})
     return finish()
+
+
+def short_reach(result: dict) -> List[str]:
+    """Warnings for a way of reading whose grid is wider than its replies reach: the known reach where
+    the config gives it, else the widest tile seen."""
+    out, seen = [], set()
+    for c in result.get("read") or []:
+        via = c.get("via", "sweep")
+        if via in seen:
+            continue
+        seen.add(via)
+        rx, ry = c.get("rx"), c.get("ry")
+        if rx is None or ry is None:
+            rx, ry = (result.get("extents") or {}).get(via) or [result.get("extent", 0)] * 2
+            if not c.get("tiles"):
+                continue
+        if rx < c["hx"] or ry < c["hy"]:
+            out.append(f"worldscan: {via} replies reach {rx} x {ry} tiles from a cell centre but the grid needs "
+                       f"{c['hx']} x {c['hy']}; narrow that grid")
+    return out
 
 
 SCHEMA = 2
@@ -243,9 +275,13 @@ def merge(previous: Optional[dict], result: dict, cfg: dict, now=None) -> dict:
     """The new saved document. Tiles seen now replace the old ones; an old tile inside a cell that was
     read again the same way and no longer came back is dropped (the city moved or went), but only when
     the replies reached at least the cell's edge, so a too-wide grid never drops tiles that were never
-    re-read. A sweep read never drops what only the capital-zone read can see (turrets), and the other
-    way round. A map saved before the HQ filter (schema 1) keeps only its named cities: every named
-    city record in the Dec 31 recording was an HQ, the unnamed ones were other buildings."""
+    re-read. How far a reply reaches is the client's own view box for that zoom where the config gives it
+    (`reach_x`, `reach_y`; the widest tile seen is a poor measure, since the farthest HQ is rarely on the
+    box edge: on Jan 1 2027 the farthest was 68 of 70), else the widest tile seen. A read only drops tiles
+    it saw the same way (sweep or capital zone), so the two never undo each other. A player has one HQ,
+    so when the same player ID shows at two spots the older one goes (they moved). A map saved before
+    the HQ filter (schema 1) keeps only its named cities: every named city record in the Dec 31 recording
+    was an HQ, the unnamed ones were other buildings."""
     w = settings(cfg)
     sweep = sweep_mode(w)
     tiles = dict((previous or {}).get("tiles") or {})
@@ -256,7 +292,10 @@ def merge(previous: Optional[dict], result: dict, cfg: dict, now=None) -> dict:
     for c in result["read"]:
         via = c.get("via", "sweep")
         hx, hy = c.get("hx", sweep["step_x"] // 2), c.get("hy", sweep["step_y"] // 2)
-        ex, ey = extents.get(via) or [result.get("extent", 0)] * 2
+        if c.get("rx") is not None and c.get("ry") is not None:
+            ex, ey = c["rx"], c["ry"]
+        else:
+            ex, ey = extents.get(via) or [result.get("extent", 0)] * 2
         if ex < hx or ey < hy:
             continue
         for pid in [p for p, t in tiles.items() if abs(t["x"] - c["x"]) <= hx and abs(t["y"] - c["y"]) <= hy
@@ -264,6 +303,14 @@ def merge(previous: Optional[dict], result: dict, cfg: dict, now=None) -> dict:
             if pid not in result["tiles"]:
                 del tiles[pid]
     tiles.update(result["tiles"])
+    newest: Dict[str, str] = {}
+    for pid, t in tiles.items():
+        uid = t.get("uid")
+        if t.get("kind") == 6 and uid:
+            keep = newest.get(uid)
+            if keep is None or (t.get("at") or "", pid in result["tiles"]) > (tiles[keep].get("at") or "", keep in result["tiles"]):
+                newest[uid] = pid
+    tiles = {pid: t for pid, t in tiles.items() if not (t.get("kind") == 6 and t.get("uid") and newest.get(t["uid"]) != pid)}
     doc = {"schema": SCHEMA, "server": int(w["server"]), "collectedAt": iso(now or utc_now()), "cursor": result["cursor"],
            "cells": len(cells(w, None, sweep)), "step": int(w["step"]), "stepX": sweep["step_x"], "stepY": sweep["step_y"],
            "viewLevel": sweep["view_level"], "portrait": sweep["portrait"],

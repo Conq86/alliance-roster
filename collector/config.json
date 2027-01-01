@@ -280,6 +280,8 @@
     "step": 24,
     "step_x": 70,
     "step_y": 140,
+    "reach_x": 35,
+    "reach_y": 70,
     "view_level": 2,
     "portrait": 1,
     "max_requests": 30,
@@ -308,7 +310,9 @@
         "y1": 535,
         "view_level": 0,
         "portrait": 0,
-        "step": 24
+        "step": 24,
+        "reach_x": 24,
+        "reach_y": 20
       }
     ],
     "focus_every_hours": 20,
@@ -316,6 +320,6 @@
       6,
       11
     ],
-    "_note": "fields and kinds from the Dec 31 2026 map-bytes recording (explore/warroom/map-bytes/NOTES.md): city = kind 6, turret = kind 11. shieldEnd matched the 3 cities seen shielded; protectEnd matched Turret 1's on-screen timer. Unset fields are not published. Sweep from the Jan 1 2027 reads (C:/POW713/explore/player-location-2027-01-01.md): zoom 2 with the portrait flag returns every HQ in a 71 x 141 box, so a 70 x 140 grid is 120 reads for the whole state; building 3.3 = 400000 is an HQ, other kind 6 buildings are left out. focus: the capital zone at zoom 0 (where the turrets show), read once every focus_every_hours."
+    "_note": "fields and kinds from the Dec 31 2026 map-bytes recording (explore/warroom/map-bytes/NOTES.md): city = kind 6, turret = kind 11. shieldEnd matched the 3 cities seen shielded; protectEnd matched Turret 1's on-screen timer. Unset fields are not published. Sweep from the Jan 1 2027 reads (C:/POW713/explore/player-location-2027-01-01.md): zoom 2 with the portrait flag returns every HQ in a 71 x 141 box, so a 70 x 140 grid is 120 reads for the whole state; building 3.3 = 400000 is an HQ, other kind 6 buildings are left out. focus: the capital zone at zoom 0 (where the turrets show), read once every focus_every_hours. reach_x/reach_y: how far one reply reaches from its centre, the client's ViewLevelRange box halved (zoom 1-2 portrait 70 x 140, zoom 0 48 x 40); a cell read again drops the old cities inside it that didn't come back."
   }
 }

@@ -37,7 +37,7 @@
       const onList = open && wb.players.find(w => w.uid === open);
       el.innerHTML = `<div class="eyebrow">War room · player tracker</div><h1 class="heading">Follow a player by ID.</h1>`
         + `<p class="subhead">The game ID never changes, so a new name can't hide anyone. Spots come from the daily map sweep of 713${map && map.collectedAt ? `, last read ${esc(age(map.collectedAt))}` : ''}.</p>`
-        + (board.source === 'offline' ? '<p class="notice small">The watchlist service could not be reached, so the list may be out of date.</p>' : '')
+        + (board.source === 'offline' ? '<p class="notice small">The watchlist couldn’t be read from the alliance’s web app (it may not be switched on there yet), so this list may be out of date or empty.</p>' : '')
         + (p ? detail(p, onList) : '')
         + `<div class="section-head"><h2>Watchlist (${rows.length} of ${Core.MAX})</h2></div>`
         + (rows.length ? `<ol class="board norank tr-watch">${rows.map(r => `<li class="${r.flags.length ? 'tr-alert' : ''}"><button data-tr-open="${esc(r.entry.uid)}"><span class="who-name" dir="auto">${esc(r.name || 'Player ' + r.entry.uid)}${r.player && r.player.tag ? ' [' + esc(r.player.tag) + ']' : ''}${flagHtml(r.flags)}<small>${spotLine(r.player)}${r.entry.note ? ' · ' + esc(r.entry.note) : ''}</small></span><b>${r.player && r.player.hq ? 'HQ ' + esc(r.player.hq) : ''}</b></button></li>`).join('')}</ol>`
@@ -59,7 +59,7 @@
         ? `<h3>Watchlist</h3><p class="small">${onList.note ? esc(onList.note) + ' · ' : ''}added by ${esc(onList.by || 'a leader')} ${esc(day(onList.at))}</p>${keyFields()}<div class="row"><button class="btn" data-tr-remove="${esc(p.uid)}">Take off the watchlist</button></div>`
         : `<h3>Add to the watchlist (leaders)</h3><label class="field">Why (members see this)<input id="trNote" maxlength="120" placeholder="e.g. hitting farms, changes name"></label>${keyFields()}<div class="row"><button class="btn primary" data-tr-add="${esc(p.uid)}">Add to watchlist</button></div>`;
       return `<section class="panel tr-detail"><div class="row spread"><h2 dir="auto">${esc(p.name || 'Player ' + p.uid)}${p.tag ? ' [' + esc(p.tag) + ']' : ''}</h2><button class="btn quiet" data-tr-close>Close</button></div>`
-        + `<div class="detail-grid"><div><b>${esc(p.uid)}</b><span>Player ID <button class="link-button" data-tr-copy="${esc(p.uid)}">Copy</button></span></div>`
+        + `<div class="detail-grid"><div><b class="tr-id">${esc(p.uid)}</b><span>Player ID <button class="link-button" data-tr-copy="${esc(p.uid)}">Copy</button></span></div>`
         + `<div><b>${p.spot ? esc(Core.spotText(p.spot)) : '—'}</b><span>${p.spot ? 'Seen ' + esc(age(p.spot.at)) + (p.onMap === false ? ' · not on the map now' : '') + ` <button class="link-button" data-tr-copy="${esc(Core.spotText(p.spot))}">Copy</button>` : 'No spot seen yet'}</span></div>`
         + `<div><b>${p.hq ? 'HQ ' + esc(p.hq) : '—'}</b><span>${num(p.power)} power</span></div></div>`
         + (p.prevSpot ? `<p class="small muted">Before that: ${esc(Core.spotText(p.prevSpot))}, seen ${esc(day(p.prevSpot.at))}.</p>` : '')

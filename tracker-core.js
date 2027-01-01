@@ -6,7 +6,12 @@
   // watchlist board (war-room board kind "watch", slot "main": { players: [{ uid, note, by, at }] }).
   var MAX = 10, UID = /^\d{6,24}$/;
 
-  function norm(s) { return String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  // Letters that carry no accent mark to strip, so NFKD leaves them whole: Ø is read as O (MØRAX), and the like.
+  var PLAIN = { 'ø': 'o', 'đ': 'd', 'ð': 'd', 'ł': 'l', 'ħ': 'h', 'ı': 'i', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'þ': 'th' };
+  function norm(s) {
+    return String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[øđðłħıßæœþ]/g, function (c) { return PLAIN[c]; }).replace(/\s+/g, ' ').trim();
+  }
 
   // The index as a list: [{ uid, name, tag, hq, power, spot, prevSpot, onMap, names, tags, seen }].
   function list(doc) {

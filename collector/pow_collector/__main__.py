@@ -206,6 +206,9 @@ def write_site_index(cfg: dict) -> List[Path]:
 
 # Exit codes (also in collector/README.md). 2 means nothing was sent to the game server.
 EXIT_OK, EXIT_SETUP, EXIT_NOT_READY, EXIT_FAILED, EXIT_REJECTED, EXIT_BUSY = 0, 1, 2, 3, 4, 5
+# 6: the alliance's web app (Apps Script) couldn't give what a part needs, e.g. the watchlist. Nothing was
+# sent to the game, so it never uses up the day's game attempts, but it is one of the slot's tries.
+EXIT_WEB = 6
 
 
 def attempts_path(cfg: dict, day: str) -> Path:
@@ -261,7 +264,7 @@ def cmd_collect(cfg: dict, args) -> int:
         lock.__exit__(None, None, None)
     record_attempt(cfg, code)
     if slot is not None:
-        parts.record(cfg, slot[0], slot[1], ok=code == EXIT_OK, reached_game=code in (EXIT_OK, EXIT_FAILED, EXIT_REJECTED),
+        parts.record(cfg, slot[0], slot[1], ok=code == EXIT_OK, reached_game=code in (EXIT_OK, EXIT_FAILED, EXIT_REJECTED, EXIT_WEB),
                      reason=None if code == EXIT_OK else f"exit {code}")
     return code
 
@@ -306,7 +309,7 @@ def _collect(cfg: dict, args) -> int:
     if part in (None, "watch") and watch.enabled(cfg) and not args.no_alliance_reads and not args.alliance:
         got = watch.fetch_list(cfg)
         if got is None and part == "watch":
-            return fail("the watchlist could not be read from the alliance's web app (is the 'watch' board in the deployed Apps Script?)", EXIT_FAILED)
+            return fail("the watchlist could not be read from the alliance's web app (is the 'watch' board in the deployed Apps Script?)", EXIT_WEB)
         watch_list_read = got is not None
         watched = [p["uid"] for p in got or []]
     if part in (None, "watch") and recruit.enabled(cfg) and not args.no_alliance_reads:
@@ -467,11 +470,11 @@ def _collect(cfg: dict, args) -> int:
         write_json(run_dir / 'intel.json', {'document': intel_doc, 'errors': collection.intel_errors})
     if collection.worldscan is not None:
         scan = collection.worldscan
-        write_json(run_dir / 'worldscan.json', {k: scan[k] for k in ('read', 'cursor', 'errors', 'extent')})
+        write_json(run_dir / 'worldscan.json', {k: scan.get(k) for k in ('read', 'cursor', 'errors', 'extent', 'extents', 'focusAt')})
         if scan["read"]:
             changed += Store(repo_path(cfg, "data_dir")).save_map(worldscan.merge(read_json(map_path(cfg)), scan, cfg))
-        if scan["read"] and scan["extent"] < max(4, int(worldscan.settings(cfg)["step"])) // 2:
-            log.warning("worldscan: replies reached only %d tiles from a cell centre; lower worldscan.step", scan["extent"])
+        for warning in worldscan.short_reach(scan):
+            log.warning("%s", warning)
     if collection.territories or collection.territory_errors:
         write_json(run_dir / 'territory.json', {'documents': collection.territories,
                                               'errors': collection.territory_errors})
