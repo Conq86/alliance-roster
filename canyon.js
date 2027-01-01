@@ -170,6 +170,75 @@
   const LEGEND = [['hq', 'Alliance Beacon', ' color="#2f7bff"'], ['core', 'Energy Station'], ['hosp', 'Field Hospital'], ['base', 'Military Base'], ['drop', 'Water Refinery'], ['skull', 'Canyon Captain']];
   const legendHtml = () => `<ul class="cc-legend" aria-label="Map key">${LEGEND.map(([s, t, c]) => `<li><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><use href="#ccs-${s}" width="10" height="10"${c || ''}/></svg>${t}</li>`).join('')}</ul>`;
 
+  // ---------- export image ----------
+  // The phase on screen as a PNG for Discord or the leaders' chat: the map as drawn (its colours copied
+  // from the page so it looks the same), the name pins where they sit, and the phase's timers, squad
+  // orders and who goes where beside it.
+  function exportImage(el, plan, phase, team, b) {
+    const fig = el.querySelector('.cc-map'), svg = fig && fig.querySelector('svg');
+    if (!svg) return;
+    const box = fig.getBoundingClientRect(), S = 900 / box.width, side = 420, W = 900 + side, H = Math.max(900 + 90, 0);
+    const clone = svg.cloneNode(true), live = svg.querySelectorAll('*'), copy = clone.querySelectorAll('*');
+    // Copy the page's computed look onto the copy, except inside <defs>: symbols there take their colour from
+    // the <use> that draws them (the blue and red Beacons), and a computed colour would freeze it.
+    live.forEach((n, i) => { if (n.closest('defs')) return; const cs = getComputedStyle(n); ['color', 'fill', 'stroke', 'opacity', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'font-size', 'font-weight', 'font-family', 'text-anchor', 'dominant-baseline', 'paint-order', 'letter-spacing', 'display', 'visibility'].forEach(k => { const v = cs.getPropertyValue(k); if (v) copy[i].style.setProperty(k, v); }); });
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); clone.setAttribute('width', '900'); clone.setAttribute('height', String(Math.round(box.height * S)));
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas'), mapH = Math.round(box.height * S), top = 90;
+      cv.width = W; cv.height = Math.max(H, mapH + top + 10);
+      const g = cv.getContext('2d'), p = plan.phases[phase], placeName = id => (b.byId[id] || {}).label || id;
+      g.fillStyle = '#1a0d05'; g.fillRect(0, 0, cv.width, cv.height);
+      g.fillStyle = '#fff4dc'; g.font = 'bold 26px system-ui, sans-serif'; g.textBaseline = 'middle';
+      g.fillText(`Canyon Clash · Team ${team} · Phase ${phase + 1}: ${p.title || ''}`.slice(0, 70), 16, 32);
+      g.font = '15px system-ui, sans-serif'; g.fillStyle = '#d8b98f';
+      g.fillText((plan.updatedBy ? 'Posted by ' + plan.updatedBy : 'POW 713') + (plan.updatedAt ? ' · ' + when(plan.updatedAt) : ''), 16, 64);
+      g.drawImage(img, 0, top, 900, mapH);
+      // name pins, from where the page drew them
+      // Name pins, part by part where the page drew them: each squad letter as its coloured chip, then the
+      // place label, then "You", all scaled with the page so nothing runs together at any width.
+      const at = el2 => { const r = el2.getBoundingClientRect(); return { x: (r.left - box.left) * S, y: top + (r.top - box.top) * S, w: r.width * S, h: r.height * S }; };
+      const round = (x, y, w, h, rad) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, rad); else g.rect(x, y, w, h); };
+      fig.querySelectorAll('.cc-pin').forEach(pin => {
+        const p0 = at(pin);
+        g.fillStyle = 'rgba(36,16,6,.92)'; g.strokeStyle = pin.classList.contains('you') ? '#ffc83d' : '#8a5a2e'; g.lineWidth = 2;
+        round(p0.x, p0.y, p0.w, p0.h, Math.min(8, p0.h / 2)); g.fill(); g.stroke();
+        g.textBaseline = 'middle';
+        pin.querySelectorAll('.sq').forEach(chip => {
+          const c = at(chip), cs = getComputedStyle(chip);
+          g.fillStyle = cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : SQ_COLOR[chip.textContent.trim()] || '#ffd86a';
+          round(c.x, c.y, c.w, c.h, Math.min(4, c.h / 3)); g.fill();
+          g.fillStyle = cs.color || '#1a0d05'; g.font = `bold ${Math.max(9, parseFloat(cs.fontSize) * S)}px system-ui, sans-serif`; g.textAlign = 'center';
+          g.fillText(chip.textContent.trim(), c.x + c.w / 2, c.y + c.h / 2); g.textAlign = 'start';
+        });
+        pin.querySelectorAll('b, em').forEach(t => {
+          const r = at(t), cs = getComputedStyle(t);
+          g.fillStyle = t.tagName === 'EM' ? '#ffc83d' : '#fff4dc'; g.font = `${t.tagName === 'EM' ? 'italic ' : ''}bold ${Math.max(9, parseFloat(cs.fontSize) * S)}px system-ui, sans-serif`;
+          g.fillText(t.textContent.trim().slice(0, 40), r.x, r.y + r.h / 2, Math.max(8, p0.x + p0.w - r.x - 4));
+        });
+      });
+      // the phase beside the map
+      // Long lines wrap inside the side panel instead of being cut off.
+      let y = top + 10; const x0 = 920, room = W - x0 - 16, line = (t, f, c) => {
+        g.font = f || '15px system-ui, sans-serif'; g.fillStyle = c || '#fff4dc';
+        const lead = (t.match(/^\s*/) || [''])[0]; let cur = '';
+        for (const word of t.trim().split(/\s+/)) { const next = cur ? cur + ' ' + word : word;
+          if (cur && g.measureText(lead + next).width > room) { g.fillText(lead + cur, x0, y); y += 22; cur = '  ' + word; } else cur = next; }
+        g.fillText(lead + cur, x0, y); y += 24; };
+      if (p.timers.length) { line('Timers', 'bold 17px system-ui, sans-serif'); p.timers.forEach(t => line(`${t.at}  ${t.title}${t.squads.length ? ' (' + t.squads.join(' ') + ')' : ''}`)); y += 8; }
+      if (p.orders.length) { line('Squad orders', 'bold 17px system-ui, sans-serif'); p.orders.forEach(o => line(`${o.squad}: ${o.text || o.places.map(placeName).join(' and ')}`, null, { A: '#ffd86a', B: '#7fb8ff', C: '#6be08f', D: '#c49bff' }[o.squad])); y += 8; }
+      if (p.assign.length) { line('Who goes where', 'bold 17px system-ui, sans-serif'); p.assign.forEach(a => { line(placeName(a.place), 'bold 15px system-ui, sans-serif'); if (a.names.length) line('  ' + a.names.join(', '), '14px system-ui, sans-serif', '#d8b98f'); }); }
+      cv.toBlob(blob => {
+        if (!blob) return;
+        const name = `canyon-team${team}-phase${phase + 1}.png`, file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
+        if (file && navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) { navigator.share({ files: [file] }).catch(() => {}); return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      }, 'image/png');
+    };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(clone));
+  }
+
   // ---------- the member view ----------
   function view(el, ctx) {
     const { b, team, plan, source, onRoute } = ctx;
@@ -195,7 +264,7 @@
       const missing = empty && source === 'offline';
       let html = `<div class="eyebrow">Canyon Clash · Team ${team}</div><h1 class="heading">${missing ? 'Couldn’t load the plan.' : empty ? 'No plan posted yet.' : 'This week’s plan.'}</h1>`
         + `<p class="subhead">${empty ? 'The team leader posts the plan here each week.' : (source === 'live' || source === 'seed') && src ? esc(src) : 'Find your name, then check your phase on the map.'}</p>`
-        + `<div class="row spread cc-top"><div class="segmented" role="group" aria-label="Team">${Core.TEAMS.map(t => `<button data-cc-team="${t}" aria-pressed="${t === team}">Team ${t}</button>`).join('')}</div><button class="btn quiet" data-cc-edit>Edit plan</button></div>`;
+        + `<div class="row spread cc-top"><div class="segmented" role="group" aria-label="Team">${Core.TEAMS.map(t => `<button data-cc-team="${t}" aria-pressed="${t === team}">Team ${t}</button>`).join('')}</div><span class="row"><button class="btn quiet" data-cc-export>Export image</button><button class="btn quiet" data-cc-edit>Edit plan</button></span></div>`;
       if (source === 'device' || source === 'offline') html += `<div class="notice cc-stale" role="status">${esc(src)}</div>`;
       if (empty) { el.innerHTML = html + (missing ? '' : `<section class="panel empty"><strong>Nothing here yet.</strong>Team ${team}'s leader can post this week's plan with Edit plan.</section>`); return; }
       const spots = found.length ? found.map(f => `Phase ${f.phase + 1}: <b>${esc(placeName(f.place))}</b>${f.note ? ' (' + esc(f.note) + ')' : ''}`).join(' · ') : '';
@@ -218,6 +287,7 @@
       const t = e.target.closest('button'); if (!t || !el.contains(t)) return;
       if (t.dataset.ccTeam) onRoute({ canyonTeam: Number(t.dataset.ccTeam), canyonEdit: false });
       else if ('ccEdit' in t.dataset) onRoute({ canyonTeam: team, canyonEdit: true });
+      else if ('ccExport' in t.dataset) exportImage(el, plan, phase, team, b);
       else if (t.dataset.ccPhase) { phase = Number(t.dataset.ccPhase); draw(); el.querySelector(`[data-cc-phase="${phase}"]`)?.focus(); }
       else if ('ccMe' in t.dataset) { typed = ''; open(); }
     };

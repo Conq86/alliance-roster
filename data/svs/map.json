@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "confirmed": true,
+  "source": "Measured on the state 713 map in the Last Z PC client on Dec 31 2026 (explore/warroom on branch explore/warroom-capture): centre tiles from each building's popup, footprints by tapping tiles outward. Pointy-top hex grid, odd rows shifted right. Turrets 2 and 3 were not tapped around; they look the same as Turret 1.",
+  "bounds": { "x0": 460, "y0": 460, "x1": 540, "y1": 540 },
+  "hqRadius": 1,
+  "minHqDistance": 3,
+  "zone": { "x": 500, "y": 500, "radius": 35 },
+  "landmarks": [
+    { "id": "capital", "label": "Capital", "kind": "capital", "x": 500, "y": 500, "radius": 4 },
+    { "id": "turret-1", "label": "Turret 1", "kind": "turret", "x": 492, "y": 516, "radius": 2 },
+    { "id": "turret-2", "label": "Turret 2", "kind": "turret", "x": 492, "y": 484, "radius": 2 },
+    { "id": "turret-3", "label": "Turret 3", "kind": "turret", "x": 515, "y": 499, "radius": 2 }
+  ]
+}

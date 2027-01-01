@@ -13,6 +13,18 @@
   const zone = () => { try { return new Intl.DateTimeFormat([], { timeZoneName: 'short' }).formatToParts(new Date()).find(p => p.type === 'timeZoneName')?.value || 'your time'; } catch (e) { return 'your time'; } };
   const offsetLabel = h => 'UTC' + (h < 0 ? '−' : '+') + Math.abs(h);
 
+  // Copies text to the clipboard. Resolves false when the browser refuses (some in-app browsers do).
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(() => true, () => fallbackCopy(text));
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    try {
+      const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return !!ok;
+    } catch (e) { return false; }
+  }
+
   let loading = null;
   // The schedule, loaded once. A broken file gives { error } so the page can say what is wrong.
   function load() {
@@ -98,6 +110,7 @@
         el.innerHTML = `<div class="eyebrow">Server ${esc(s.server)} · ${esc(s.serverTime.name)}</div><h1 class="heading">What’s on today.</h1><p class="subhead">The duel, the daily reset and alliance events, in your own time.</p>`
           + `<section class="ev-clock panel"><div><span class="ev-label">Server time (${esc(offsetLabel(off))})</span><strong data-clock>${serverClock(s, now)}</strong><span class="muted">${esc(Core.WEEKDAYS[p.weekday])}</span></div>`
           + `<div><span class="ev-label">Daily reset</span><strong>${until(reset)}</strong><span class="muted">${esc(localTime(reset))} ${esc(zone())}</span></div></section>`
+          + `<div class="ev-chat row"><button class="btn" type="button" data-ev-chat>Copy for game chat</button><span class="small muted" data-ev-chat-note role="status">Today, the reset and the next events in server time, ready to paste.</span></div>`
           + `<div class="ev-grid">${duelCard(s, now, w)}${prepCard(s, now)}</div>`
           + '<div class="gf-slot" data-gifts></div>'
           + `<div class="section-head"><h2>This week’s duel</h2></div>${weekList(s, w)}`
@@ -107,6 +120,11 @@
           + `<p class="small muted ev-source">Duel days run Monday to Saturday, server midnight to midnight. Times update by themselves.</p>`;
         // Gift codes and the Lucky Rose (gifts.js), redrawn with the page so the rose follows the server week.
         if (window.POWGifts) window.POWGifts.fill(el.querySelector('[data-gifts]'));
+        const chat = el.querySelector('[data-ev-chat]'), note = el.querySelector('[data-ev-chat-note]');
+        if (chat && note) chat.onclick = () => copyText(Core.chatText(s, Date.now())).then(ok => {
+          note.textContent = ok ? 'Copied. Paste it into the alliance chat in game.' : 'Your browser blocked copying. Press and hold the text below to copy it.';
+          if (!ok) note.insertAdjacentHTML('afterend', `<pre class="ev-chat-text">${esc(Core.chatText(s, Date.now()))}</pre>`);
+        });
       } };
     v.draw(Date.now());
     track(v);
@@ -143,5 +161,5 @@
     track(v);
   }
 
-  window.POWEvents = { mount, mountToday, load };
+  window.POWEvents = { mount, mountToday, load, copyText };
 })();

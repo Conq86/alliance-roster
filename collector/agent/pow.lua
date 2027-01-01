@@ -15,12 +15,13 @@ if type(P) ~= "table" then
   rawset(_G, "__pow", P)
 end
 
-P.version = 1
+P.version = 2
 P.watch = P.watch or {}          -- reply command name -> true: replies worth forwarding
 P.watchAll = P.watchAll or false -- discovery: forward every reply
 P.outLog = P.outLog or {}
 P.outLogLimit = 500
 P.maxDepth = 14
+P.bytes = P.bytes or {}          -- reply command name -> true: send its byte strings whole, as base64
 
 local unpack = table.unpack or unpack
 local mtype = math.type
@@ -47,6 +48,29 @@ local function encodeString(s)
     return escapes[c] or sformat("\\u%04x", c:byte())
   end)
   return '"' .. out .. '"'
+end
+
+-- Base64, for byte strings (the map's packed point records). Arithmetic only, so it runs on any Lua.
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local function base64(s)
+  local out, n = {}, #s
+  for i = 1, n, 3 do
+    local a, b, c = s:byte(i, i + 2)
+    local v = a * 65536 + (b or 0) * 256 + (c or 0)
+    local k1, k2, k3, k4 = floor(v / 262144), floor(v / 4096) % 64, floor(v / 64) % 64, v % 64
+    out[#out + 1] = B64:sub(k1 + 1, k1 + 1) .. B64:sub(k2 + 1, k2 + 1)
+      .. (b and B64:sub(k3 + 1, k3 + 1) or "=") .. (c and B64:sub(k4 + 1, k4 + 1) or "=")
+  end
+  return concat(out)
+end
+P.base64 = base64
+
+-- While a reply in P.bytes is encoded, a string that is not valid UTF-8 goes whole as {"$b64": "..."}
+-- instead of having its high bytes replaced with "?". Other replies are encoded as before.
+local bytesMode = false
+local function isBytes(s)
+  if utf8len then return not utf8len(s) end
+  return s:find("[\128-\255]") ~= nil
 end
 
 local function encodeNumber(n)
@@ -97,7 +121,10 @@ end
 
 encodeValue = function(v, depth, seen)
   local vt = type(v)
-  if vt == "string" then return encodeString(v) end
+  if vt == "string" then
+    if bytesMode and isBytes(v) then return '{"$b64":"' .. base64(v) .. '"}' end
+    return encodeString(v)
+  end
   if vt == "number" then return encodeNumber(v) end
   if vt == "boolean" then return v and "true" or "false" end
   if vt == "table" then return encodeTable(v, depth, seen) end
@@ -158,6 +185,17 @@ function P.status()
   }
 end
 
+-- Every request name the client knows (MsgDefines: name -> command string), for learning which
+-- requests a screen uses. Reads the client's own table; sends nothing to the server.
+function P.allDefines()
+  local md, out = rawget(_G, "MsgDefines"), {}
+  if type(md) ~= "table" then return out end
+  for k, v in pairs(md) do
+    if type(k) == "string" and (type(v) == "string" or type(v) == "number") then out[k] = v end
+  end
+  return out
+end
+
 function P.defines(names)
   local out = {}
   for _, name in ipairs(names) do out[name] = define(name) end
@@ -173,10 +211,21 @@ function P.request(spec)
   if cmd == nil then return { ok = false, error = rerr } end
   P.watch[cmd] = true
   for _, extra in ipairs(spec.replies or {}) do P.watch[extra] = true end
+  if spec.bytes then
+    P.bytes[cmd] = true
+    for _, extra in ipairs(spec.replies or {}) do P.bytes[extra] = true end
+  end
   local args = spec.args or {}
   local ok, err = pcall(send, cmd, unpack(args, 1, #args))
   if not ok then return { ok = false, cmd = cmd, error = tostring(err) } end
   return { ok = true, cmd = cmd }
+end
+
+-- Replies whose byte strings should go whole, as base64 (see bytesMode). Sends nothing.
+function P.setBytes(names)
+  P.bytes = {}
+  for _, name in ipairs(names or {}) do P.bytes[name] = true end
+  return { ok = true }
 end
 
 function P.setWatch(names, all)
@@ -191,7 +240,9 @@ end
 function P.capture(cmd, data)
   if type(cmd) ~= "string" then return nil end
   if not (P.watchAll or P.watch[cmd]) then return nil end
+  bytesMode = P.bytes[cmd] == true
   local ok, body = pcall(encodeValue, data, 0, {})
+  bytesMode = false
   if not ok then
     return '{"cmd":' .. encodeString(cmd) .. ',"error":' .. encodeString(tostring(body)) .. '}'
   end

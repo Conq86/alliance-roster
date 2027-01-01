@@ -160,3 +160,28 @@ def test_own_account_reads_the_player_id_and_sends_nothing(lua):
     assert call(lua, "__pow.ownAccount()") == {"ok": True, "uid": "1234567890000864"}
     lua.execute('LuaEntry = { Player = { } }')
     assert call(lua, "__pow.ownAccount()") == {"ok": True, "uid": ""}
+
+
+def test_base64_matches_python(lua):
+    import base64
+    for raw in (b"", b"a", b"ab", b"abc", b"\x00\x80\xff\x10", bytes(range(256))):
+        lit = "".join("\\%d" % b for b in raw)
+        assert lua.execute(f'return __pow.base64("{lit}")') == base64.b64encode(raw).decode()
+
+
+def test_bytes_replies_keep_every_byte(lua):
+    import base64
+    lua.execute('__pow.setWatch({"world.get.new", "other"}, false)')
+    lua.execute('__pow.setBytes({"world.get.new"})')
+    body = json.loads(lua.execute('return __pow.capture("world.get.new", {points = {"\\8\\200\\255ab", "plain"}})'))
+    assert body["data"]["points"][0] == {"$b64": base64.b64encode(b"\x08\xc8\xffab").decode()}
+    assert body["data"]["points"][1] == "plain"
+    other = json.loads(lua.execute('return __pow.capture("other", {s = "\\200x"})'))
+    assert other["data"]["s"] == "?x"
+
+
+def test_request_with_bytes_marks_its_replies(lua):
+    import base64
+    lua.execute('__pow.request({cmd = "world.get.new", args = {1, 2}, bytes = true})')
+    body = json.loads(lua.execute('return __pow.capture("world.get.new", {p = "\\255"})'))
+    assert body["data"]["p"] == {"$b64": base64.b64encode(b"\xff").decode()}

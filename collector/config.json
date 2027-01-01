@@ -211,5 +211,56 @@
   },
   "territory": {
     "enabled": true
+  },
+  "intel": {
+    "enabled": false,
+    "server": 713,
+    "top_alliances": 15,
+    "every_hours": 20,
+    "timeout_s": 20
+  },
+  "recruit": {
+    "enabled": false,
+    "endpoint": "https://script.google.com/macros/s/AKfycby-JgLxCeCKyb6YGkafYtWShhsfaH7LqrfZDt-Nr6o3cyb8XbeIhUBV3gitihr-8N29gg/exec",
+    "key": null,
+    "max_per_run": 5,
+    "timeout_s": 30
+  },
+  "worldscan": {
+    "enabled": false,
+    "server": 713,
+    "area": {
+      "x0": 0,
+      "y0": 0,
+      "x1": 999,
+      "y1": 999
+    },
+    "step": 24,
+    "view_level": 0,
+    "max_requests": 30,
+    "timeout_s": 20,
+    "fields": {
+      "kind": "2",
+      "uid": "3.1",
+      "level": "3.4",
+      "allianceId": "3.7",
+      "shieldEnd": "3.11",
+      "name": "3.14",
+      "tag": "3.15",
+      "protectEnd": "101.2"
+    },
+    "focus": [
+      {
+        "x0": 465,
+        "y0": 465,
+        "x1": 535,
+        "y1": 535
+      }
+    ],
+    "kinds": [
+      6,
+      11
+    ],
+    "_note": "fields and kinds from the Dec 31 2026 map-bytes recording (explore/warroom/map-bytes/NOTES.md): city = kind 6, turret = kind 11. shieldEnd matched the 3 cities seen shielded; protectEnd matched Turret 1's on-screen timer. Unset fields are not published. focus: areas read first in every run (the capital zone)."
   }
 }

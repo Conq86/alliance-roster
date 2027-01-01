@@ -26,6 +26,9 @@ import time
 from pathlib import Path
 from typing import List, Optional
 
+from .intel import build_intel, due as intel_due
+from . import worldscan
+from . import recruit
 from . import __version__
 from . import artlinks
 from . import game
@@ -33,6 +36,7 @@ from .alliance_reads import build_info, build_tech, tech_catalog
 from .collect import CollectError, Options, heard_nothing, run_collection, wait_until_ready
 from .config import REPO_ROOT, ConfigError, alliance_dir, alliances, load_config, main_alliance, repo_path
 from .link import GameLink, LinkError
+from .luaval import lua_literal
 from .normalize import build_snapshot
 from .publish import PublishError, publish, sync
 from .store import Store, read_json, site_index, write_json
@@ -135,6 +139,14 @@ def cmd_check(cfg: dict, args) -> int:
 
 def _board(reply) -> dict:
     return {"cmd": reply.cmd, "receivedAt": iso(reply.received_at), "data": reply.data}
+
+
+def map_path(cfg: dict) -> Path:
+    return repo_path(cfg, "data_dir") / "intel" / f"map{int(worldscan.settings(cfg)['server'])}.json"
+
+
+def intel_path(cfg: dict) -> Path:
+    return repo_path(cfg, "data_dir") / "intel" / f"server{int((cfg.get('intel') or {}).get('server', 713))}.json"
 
 
 def tech_path(cfg: dict, alliance: dict) -> Path:
@@ -296,7 +308,10 @@ def _collect(cfg: dict, args) -> int:
                            extended_wait_s=ready_timeout if launched else 0,
                            all_profiles=args.all_profiles, previous=previous, only=[a["key"] for a in targets],
                            alliance_info=not args.no_alliance_reads, alliance_tech=not args.no_alliance_reads,
-                           tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]})
+                           tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]},
+                           intel=not args.no_alliance_reads and intel_due(cfg, read_json(intel_path(cfg))),
+                           worldscan=(read_json(map_path(cfg)) or {}) if not args.no_alliance_reads and worldscan.due(cfg) else None,
+                           applicants=recruit.pending(cfg) if not args.no_alliance_reads and recruit.enabled(cfg) else [])
             before = link.server_messages()
             got = run_collection(link, cfg, opts)
             after = link.server_messages()
@@ -384,6 +399,20 @@ def _collect(cfg: dict, args) -> int:
         write_json(run_dir / "rankings.json", {"boards": boards, "errors": collection.ranking_errors})
     changed += Store(repo_path(cfg, "data_dir")).save_rankings(boards, collection.ranking_errors)
     changed += Store(repo_path(cfg, "data_dir")).save_territories(collection.territories)
+    if collection.applicant_profiles:
+        saved = recruit.send(cfg, collection.applicant_profiles)
+        log.info("recruiting: %d applicant profile(s) read, %s saved to the private Sheet", len(collection.applicant_profiles), saved)
+    intel_doc = build_intel(collection, cfg)
+    changed += Store(repo_path(cfg, "data_dir")).save_intel(intel_doc)
+    if intel_doc or collection.intel_errors:
+        write_json(run_dir / 'intel.json', {'document': intel_doc, 'errors': collection.intel_errors})
+    if collection.worldscan is not None:
+        scan = collection.worldscan
+        write_json(run_dir / 'worldscan.json', {k: scan[k] for k in ('read', 'cursor', 'errors', 'extent')})
+        if scan["read"]:
+            changed += Store(repo_path(cfg, "data_dir")).save_map(worldscan.merge(read_json(map_path(cfg)), scan, cfg))
+        if scan["read"] and scan["extent"] < max(4, int(worldscan.settings(cfg)["step"])) // 2:
+            log.warning("worldscan: replies reached only %d tiles from a cell centre; lower worldscan.step", scan["extent"])
     if collection.territories or collection.territory_errors:
         write_json(run_dir / 'territory.json', {'documents': collection.territories,
                                               'errors': collection.territory_errors})
@@ -566,6 +595,9 @@ def cmd_discover(cfg: dict, args) -> int:
     try:
         wait_until_ready(link, 120)
         link.set_watch([], watch_all=True)
+        if args.bytes:
+            # Map replies carry packed byte records; keep them whole (base64) so they can be decoded.
+            link.eval(f"__pow.setBytes({lua_literal(list(args.bytes))})")
         link.eval("__pow.logOutbound(true)")
         if args.roster:
             link.request({**cfg["roster"]["request"], "args": [main_alliance(cfg)["id"]]})
@@ -602,6 +634,68 @@ def cmd_discover(cfg: dict, args) -> int:
         print("Leaderboard requests to review for the \"rankings\" list in config.json:")
         print(json.dumps(suggestions, indent=1, ensure_ascii=False))
     return 0
+
+
+MAP_BYTES = ("world.get.new", "world.get.detail.new", "push.world.march.world.get.new", "push.world.march.new",
+             "world.get.alliance.city.detail")
+
+
+def cmd_decode_points(cfg: dict, args) -> int:
+    """Decode the packed map records in a discover run's inbound.jsonl into points.json (one entry per
+    tile: X, Y and the decoded fields). Reads a file only; touches neither the game nor the server."""
+    from . import protowire as pw
+    src = Path(args.file)
+    points, bad, damaged = {}, 0, 0
+    for line in src.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        if item.get("cmd") not in ("world.get.new", "push.world.march.world.get.new"):
+            continue
+        data = item.get("data") or {}
+        ids, recs = data.get("pointsIds") or [], data.get("points") or []
+        for pid, rec in zip(ids, recs):
+            if isinstance(rec, str) and "?" in rec:
+                damaged += 1
+            try:
+                tree = pw.decode(pw.raw(rec))
+            except pw.WireError:
+                bad += 1
+                continue
+            x, y = pw.point_xy(pid)
+            points[str(pid)] = {"x": x, "y": y, "at": item.get("at"), "fields": pw.plain(tree)}
+    out = Path(args.out) if args.out else src.with_name("points.json")
+    write_json(out, {"source": src.name, "points": points})
+    print(f"{len(points)} tiles decoded, {bad} records did not parse, saved to {out}.")
+    if damaged:
+        print(f"{damaged} records were recorded without --map-bytes (high bytes lost); record again with it.")
+    return 0 if points else 2
+
+
+DEFAULT_MATCH = r"world|map|tile|block|march|shield|protect|city|point|svs|king|throne|capital|turret|war|teleport|burn"
+
+
+def matching_defines(defines: dict, pattern: str) -> dict:
+    """The client's request names whose name or command matches pattern (case-insensitive), sorted."""
+    import re
+    rx = re.compile(pattern, re.I)
+    return {k: defines[k] for k in sorted(defines) if rx.search(k) or rx.search(str(defines[k]))}
+
+
+def cmd_protocols(cfg: dict, args) -> int:
+    """List the client's request names (MsgDefines). Reads the client only; sends nothing to the server."""
+    run_dir = new_run_dir(cfg)
+    link = connect(cfg, timeout=60)
+    try:
+        wait_until_ready(link, 120)
+        defines = link.eval("__pow.allDefines()") or {}
+    finally:
+        link.close()
+    write_json(run_dir / "defines.json", defines)
+    hits = matching_defines(defines, args.match)
+    print(json.dumps(hits, indent=1, ensure_ascii=False))
+    print(f"{len(hits)} of {len(defines)} request names match. All saved to {run_dir / 'defines.json'}.")
+    return 0 if defines else 2
 
 
 def cmd_validate(cfg: dict, args) -> int:
@@ -652,6 +746,15 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("discover", parents=common, help="record the game's own requests and replies")
     p.add_argument("--minutes", type=float, default=5)
     p.add_argument("--roster", action="store_true", help="also send one roster request at the start")
+    p.add_argument("--bytes", action="append", metavar="REPLY", default=None,
+                   help="keep this reply's byte strings whole as base64 (repeat; --map-bytes sets the map ones)")
+    p.add_argument("--map-bytes", action="store_const", dest="bytes", const=list(MAP_BYTES),
+                   help="keep the map replies' packed records whole: " + ", ".join(MAP_BYTES))
+    p = sub.add_parser("protocols", parents=common, help="list the client's request names; sends nothing to the server")
+    p.add_argument("--match", default=DEFAULT_MATCH, help="regular expression for the names to print (all are saved)")
+    p = sub.add_parser("decode-points", parents=common, help="decode a discover run's map records; reads a file only")
+    p.add_argument("file", help="inbound.jsonl from a discover run made with --map-bytes")
+    p.add_argument("--out")
     p = sub.add_parser("validate", parents=common, help="check a saved snapshot")
     p.add_argument("file")
     p.add_argument("--previous")
@@ -684,7 +787,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"config problem: {exc}")
         return 1
     setup_logging(cfg, args.verbose)
-    handlers = {"check": cmd_check, "collect": cmd_collect, "discover": cmd_discover, "validate": cmd_validate,
+    handlers = {"check": cmd_check, "collect": cmd_collect, "discover": cmd_discover, "protocols": cmd_protocols, "decode-points": cmd_decode_points, "validate": cmd_validate,
                 "link-art": cmd_link_art, "site-index": cmd_site_index,
                 "rebuild": cmd_rebuild, "due": cmd_due, "health": cmd_health}
     try:

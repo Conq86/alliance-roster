@@ -646,3 +646,5 @@ audio,video{max-width:100%}
   :root .cg-big button[data-go=planner]{border:1px solid ButtonText}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+/* Members: the spreadsheet download sits at the end of the count line */
+.info-line .small-btn { margin-left: 8px; padding: 4px 10px; font-size: 12px; min-height: 0; }

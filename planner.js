@@ -977,6 +977,8 @@
     const w=await ocrWorker();await w.setParameters({tessedit_char_whitelist:chars});
     try{return await ocrText(img,psm);}finally{await w.setParameters({tessedit_char_whitelist:''});}
   }
+  // The same reader, shared with other pages that read screenshots (participation.js), so the site loads it one way.
+  window.POWOcr={worker:ocrWorker,lines:ocrLines,fileImage:file=>fileImage(file)};
   async function fileImage(file){
     let src;
     try{src=await createImageBitmap(file);}catch(_){src=await new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(u);ok(im);};im.onerror=()=>{URL.revokeObjectURL(u);no(Error('image'));};im.src=u;});}

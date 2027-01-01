@@ -120,7 +120,28 @@
     return m + 'm ' + two(sec) + 's';
   }
 
-  var api = { serverParts: serverParts, nextReset: nextReset, weekStart: weekStart, duelDay: duelDay, week: week,
+  // A short plain-text list to paste into the game's alliance chat: the server clock, the reset, today's
+  // duel and the next alliance events, all in Apocalypse Time (the game's own clock, the same for every
+  // member wherever they live). Plain text only, one fact a line, so it reads well in the chat box.
+  function serverHm(ms, off) { var p = serverParts(ms, off), two = function (n) { return (n < 10 ? '0' : '') + n; }; return two(p.hour) + ':' + two(p.minute); }
+  function chatText(schedule, now, opts) {
+    opts = opts || {};
+    var off = schedule.serverTime.utcOffsetHours, p = serverParts(now, off), d = duelDay(schedule, p.weekday);
+    var lines = [(opts.title || 'POW ' + schedule.server) + ' | ' + WEEKDAYS[p.weekday] + ' ' + serverHm(now, off) + ' server time'];
+    lines.push('Reset in ' + countdown(nextReset(now, off) - now));
+    lines.push(d ? 'Duel today: ' + d.theme : 'Rest day, no duel');
+    var r = prepRound(schedule, now);
+    if (r) lines.push('Full Preparedness round ' + r.number + '/' + r.of + ' ends in ' + countdown(r.end - now));
+    var list = upcoming(schedule, now, typeof opts.events === 'number' ? opts.events : 5);
+    list.forEach(function (e) {
+      var sp = serverParts(e.start, off);
+      lines.push(e.live ? '- ' + e.title + ': ON NOW, ends in ' + countdown(e.end - now)
+        : '- ' + e.title + ': ' + WEEKDAYS[sp.weekday].slice(0, 3) + ' ' + serverHm(e.start, off) + ' (in ' + countdown(e.start - now) + ')');
+    });
+    return lines.join('\n');
+  }
+
+  var api = { chatText: chatText, serverParts: serverParts, nextReset: nextReset, weekStart: weekStart, duelDay: duelDay, week: week,
     prepRound: prepRound, upcoming: upcoming, check: check, countdown: countdown, WEEKDAYS: WEEKDAYS, HOUR: HOUR, DAY: DAY };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.POWEventsCore = api;
