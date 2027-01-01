@@ -76,9 +76,13 @@
       for (let y = G.b.y0; y <= G.b.y1; y++) for (let x = G.b.x0; x <= G.b.x1; x++) hexPath(g, G.cx(x, y), G.cy(y), G.hexH / 2);
       g.stroke(); }
     g.fillStyle = 'rgba(255,255,255,.5)'; g.font = `${Math.max(9, px * .9)}px system-ui, sans-serif`; g.textBaseline = 'top';
-    for (let x = Math.ceil(G.b.x0 / 10) * 10; x <= G.b.x1; x += 10) { const lx = G.cx(x, G.b.y0) - px / 2; if (lx > 28) g.fillText(String(x), lx, 1); }  // the corner belongs to the row numbers
+    // Axis numbers every 10 tiles, only where the whole number fits: the top-left corner belongs to the row
+    // numbers, and a number that would run off the right or bottom edge is left out.
+    const fontH = Math.max(9, px * .9);
+    for (let x = Math.ceil(G.b.x0 / 10) * 10; x <= G.b.x1; x += 10) { const lx = G.cx(x, G.b.y0) - px / 2, tw = g.measureText(String(x)).width;
+      if (lx > 28 && lx + tw <= w - 2) g.fillText(String(x), lx, 1); }
     g.textBaseline = 'middle';
-    for (let y = Math.ceil(G.b.y0 / 10) * 10; y <= G.b.y1; y += 10) g.fillText(String(y), 1, G.cy(y));
+    for (let y = Math.ceil(G.b.y0 / 10) * 10; y <= G.b.y1; y += 10) { const ly = G.cy(y); if (ly - fontH / 2 >= fontH + 2 && ly + fontH / 2 <= h - 1) g.fillText(String(y), 1, ly); }
     // missile zones
     for (const s of plan.strikes) {
       g.fillStyle = 'rgba(255,70,70,.28)'; fillArea(g, G, s.x, s.y, s.r);

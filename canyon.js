@@ -179,7 +179,9 @@
     if (!svg) return;
     const box = fig.getBoundingClientRect(), S = 900 / box.width, side = 420, W = 900 + side, H = Math.max(900 + 90, 0);
     const clone = svg.cloneNode(true), live = svg.querySelectorAll('*'), copy = clone.querySelectorAll('*');
-    live.forEach((n, i) => { const cs = getComputedStyle(n); ['fill', 'stroke', 'opacity', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'font-size', 'font-weight', 'font-family', 'text-anchor', 'dominant-baseline', 'paint-order', 'letter-spacing', 'display', 'visibility'].forEach(k => { const v = cs.getPropertyValue(k); if (v) copy[i].style.setProperty(k, v); }); });
+    // Copy the page's computed look onto the copy, except inside <defs>: symbols there take their colour from
+    // the <use> that draws them (the blue and red Beacons), and a computed colour would freeze it.
+    live.forEach((n, i) => { if (n.closest('defs')) return; const cs = getComputedStyle(n); ['color', 'fill', 'stroke', 'opacity', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'font-size', 'font-weight', 'font-family', 'text-anchor', 'dominant-baseline', 'paint-order', 'letter-spacing', 'display', 'visibility'].forEach(k => { const v = cs.getPropertyValue(k); if (v) copy[i].style.setProperty(k, v); }); });
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); clone.setAttribute('width', '900'); clone.setAttribute('height', String(Math.round(box.height * S)));
     const img = new Image();
     img.onload = () => {
@@ -193,12 +195,27 @@
       g.fillText((plan.updatedBy ? 'Posted by ' + plan.updatedBy : 'POW 713') + (plan.updatedAt ? ' · ' + when(plan.updatedAt) : ''), 16, 64);
       g.drawImage(img, 0, top, 900, mapH);
       // name pins, from where the page drew them
-      g.font = 'bold 13px system-ui, sans-serif';
+      // Name pins, part by part where the page drew them: each squad letter as its coloured chip, then the
+      // place label, then "You", all scaled with the page so nothing runs together at any width.
+      const at = el2 => { const r = el2.getBoundingClientRect(); return { x: (r.left - box.left) * S, y: top + (r.top - box.top) * S, w: r.width * S, h: r.height * S }; };
+      const round = (x, y, w, h, rad) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, rad); else g.rect(x, y, w, h); };
       fig.querySelectorAll('.cc-pin').forEach(pin => {
-        const r = pin.getBoundingClientRect(), x = (r.left - box.left) * S, y = top + (r.top - box.top) * S, w = r.width * S, h = r.height * S;
+        const p0 = at(pin);
         g.fillStyle = 'rgba(36,16,6,.92)'; g.strokeStyle = pin.classList.contains('you') ? '#ffc83d' : '#8a5a2e'; g.lineWidth = 2;
-        g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, 8); else g.rect(x, y, w, h); g.fill(); g.stroke();
-        g.fillStyle = '#fff4dc'; g.fillText(pin.textContent.trim().slice(0, 40), x + 6, y + h / 2);
+        round(p0.x, p0.y, p0.w, p0.h, Math.min(8, p0.h / 2)); g.fill(); g.stroke();
+        g.textBaseline = 'middle';
+        pin.querySelectorAll('.sq').forEach(chip => {
+          const c = at(chip), cs = getComputedStyle(chip);
+          g.fillStyle = cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : SQ_COLOR[chip.textContent.trim()] || '#ffd86a';
+          round(c.x, c.y, c.w, c.h, Math.min(4, c.h / 3)); g.fill();
+          g.fillStyle = cs.color || '#1a0d05'; g.font = `bold ${Math.max(9, parseFloat(cs.fontSize) * S)}px system-ui, sans-serif`; g.textAlign = 'center';
+          g.fillText(chip.textContent.trim(), c.x + c.w / 2, c.y + c.h / 2); g.textAlign = 'start';
+        });
+        pin.querySelectorAll('b, em').forEach(t => {
+          const r = at(t), cs = getComputedStyle(t);
+          g.fillStyle = t.tagName === 'EM' ? '#ffc83d' : '#fff4dc'; g.font = `${t.tagName === 'EM' ? 'italic ' : ''}bold ${Math.max(9, parseFloat(cs.fontSize) * S)}px system-ui, sans-serif`;
+          g.fillText(t.textContent.trim().slice(0, 40), r.x, r.y + r.h / 2, Math.max(8, p0.x + p0.w - r.x - 4));
+        });
       });
       // the phase beside the map
       // Long lines wrap inside the side panel instead of being cut off.
