@@ -9,10 +9,14 @@
 
   function centre(x, y) { return { cx: x + .5 + (y & 1 ? .5 : 0), cy: (y + .5) * ROW }; }
 
+  // Only real cities: a player's other buildings are map records of the same kind (6), but only an HQ
+  // (building 400000) carries the player's name. The collector keeps HQs only from the Jan 2027 sweep on
+  // (doc.onlyBuildings); an older map still holds the other buildings, all of them nameless, so those are
+  // left out here too.
   function tiles(doc) {
     var t = (doc && doc.tiles) || {};
     return Object.keys(t).map(function (id) { var v = t[id]; return Object.assign({ id: Number(id) }, v); })
-      .filter(function (v) { return Number.isInteger(v.x) && Number.isInteger(v.y); });
+      .filter(function (v) { return Number.isInteger(v.x) && Number.isInteger(v.y) && !(v.kind === CITY && !v.name); });
   }
 
   // Colours: our two alliances keep theirs; the others by how many tiles they hold, most first.
@@ -54,6 +58,7 @@
   }
 
   var TURRET = 11;   // map record kind of a turret (kind 6 is a city), from the Dec 31 2026 recording
+  var CITY = 6;
 
   // How a tile reads in the list: owner, alliance, coordinates.
   function label(t) {
@@ -68,7 +73,7 @@
       .sort(function (a, b) { return a.left - b.left; });
   }
 
-  var api = { ROW: ROW, OURS: OURS, centre: centre, tiles: tiles, colours: colours, bounds: bounds, leftText: leftText, shields: shields, protections: protections, nearest: nearest, label: label, TURRET: TURRET };
+  var api = { ROW: ROW, OURS: OURS, centre: centre, tiles: tiles, colours: colours, bounds: bounds, leftText: leftText, shields: shields, protections: protections, nearest: nearest, label: label, TURRET: TURRET, CITY: CITY };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.POWStateMapCore = api;
 })(typeof window !== 'undefined' ? window : this);

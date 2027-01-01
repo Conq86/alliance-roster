@@ -77,14 +77,14 @@ const day = v => v ? new Date(v).toLocaleDateString(undefined, { month: 'short',
 const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v));
 
 // ---------- state and the address bar ----------
-const names = { hq: 'Headquarters', me: 'My Player', events: 'Events', svs: 'SvS plan', attendance: 'Participation', recruit: 'Join POW', state: 'State 713', text: 'Coloured text', duelplan: 'Duel planner', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
+const names = { hq: 'Headquarters', me: 'My Player', events: 'Events', svs: 'SvS plan', attendance: 'Participation', recruit: 'Join POW', state: 'State 713', tracker: 'Player tracker', text: 'Coloured text', duelplan: 'Duel planner', members: 'Members', artwork: 'Artwork', resources: 'Resources', community: 'Community' };
 const Home = window.POWHome;
 const tabNames = { roster: 'Members', rankings: 'Rankings', growth: 'Growth', history: 'History', cities: 'Cities' };
 const slugOf = a => a.label.toLowerCase().replace(/[^a-z0-9]/g, '');
 const routeOpts = { main: MAIN.key, alliances: Object.fromEntries(index.map(a => [a.key, true])),
   shortNames: Object.fromEntries(index.filter(a => a.key !== MAIN.key).flatMap(a => [[a.key, a.key], [slugOf(a), a.key]])) };
 const state = { view: 'hq', alliance: MAIN.key, tab: 'roster', query: '', sort: 'power', role: 'all', art: 'ch', filter: 'completed',
-  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '', board: 'power', canyonTeam: null, canyonEdit: false, svsEdit: false, ptEvent: '', ptEdit: false,
+  artQuery: '', display: 'grid', showIndex: 0, community: 'videos', creator: '', board: 'power', canyonTeam: null, canyonEdit: false, svsEdit: false, ptEvent: '', ptEdit: false, trackerId: null,
   meQuery: '', mePick: null, meChanging: false, meCopied: false };
 // The pop-up on screen: { kind: 'member', key } | { kind: 'compare', key, other } | { kind: 'art', key, t } | { kind: 'page', season, i }
 let open = null;
@@ -93,7 +93,8 @@ const cur = () => CTX[state.alliance] || M;
 
 function routeNow() {
   const r = { view: state.view, alliance: state.alliance, tab: state.tab, board: state.board, community: state.community, art: state.art,
-    team: state.canyonTeam, edit: state.view === 'svs' ? state.svsEdit : state.view === 'attendance' ? state.ptEdit : state.canyonEdit, event: state.ptEvent };
+    team: state.canyonTeam, edit: state.view === 'svs' ? state.svsEdit : state.view === 'attendance' ? state.ptEdit : state.canyonEdit, event: state.ptEvent,
+    find: state.view === 'tracker' ? state.trackerId : null };
   if (open?.kind === 'compare') { r.player = open.key; r.compare = open.other; return r; }
   const p = open && (open.kind === 'member' || open.kind === 'art') ? person(open.key) : null;
   if (open?.kind === 'member' && p) { if (p.uid) r.player = p.uid; else if (p.slug) { r.artwork = p.slug; r.art = p.ch ? 'ch' : 'bd'; } }
@@ -542,6 +543,13 @@ function render() {
     window.POWIntel.mount(document.getElementById('powIntel'), { own, board: boardOf(MAIN.server, 'power') });
     document.title = title(); return;
   }
+  if (state.view === 'tracker') {
+    page.innerHTML = '<div id="powTracker"></div>';
+    // Opening a player changes the address (so Back closes it and a link opens them) without reloading the page.
+    window.POWPlayerTracker.mount(document.getElementById('powTracker'), { id: state.trackerId,
+      onRoute: c => { state.trackerId = c.id || null; writeUrl('push'); } });
+    document.title = title(); return;
+  }
   if (state.view === 'recruit') {
     page.innerHTML = '<div id="powRecruit"><p>Loading…</p></div>';
     Promise.all(index.map(a => soft(a.dir + '/info.json', null).then(info => ({ key: a.key, label: a.label, info })))).then(alliances => {
@@ -699,10 +707,12 @@ function submit() { go('community'); page.hidden = true; AllianceSubmit.show(); 
 function applyRoute(r, first) {
   const alliance = CTX[r.alliance] ? r.alliance : MAIN.key;
   const pageChanged = first || r.view !== state.view || (r.view === 'members' && (alliance !== state.alliance || r.tab !== state.tab || (r.tab === 'rankings' && r.board !== state.board))) || (r.view === 'community' && r.community !== state.community)
-    || (r.view === 'canyon' && (r.team !== state.canyonTeam || r.edit !== state.canyonEdit)) || (r.view === 'svs' && r.edit !== state.svsEdit) || (r.view === 'attendance' && (r.event !== state.ptEvent || r.edit !== state.ptEdit));
+    || (r.view === 'canyon' && (r.team !== state.canyonTeam || r.edit !== state.canyonEdit)) || (r.view === 'svs' && r.edit !== state.svsEdit) || (r.view === 'attendance' && (r.event !== state.ptEvent || r.edit !== state.ptEdit))
+    || (r.view === 'tracker' && (r.find || null) !== state.trackerId);
   if (alliance !== state.alliance) { state.query = ''; state.role = 'all'; }
   Object.assign(state, { view: r.view, alliance, tab: r.tab, board: r.board || 'power', community: communityTabs().some(([k]) => k === r.community) ? r.community : 'videos',
-    canyonTeam: r.team === 1 || r.team === 2 ? r.team : null, canyonEdit: r.view === 'canyon' && !!r.edit, svsEdit: r.view === 'svs' && !!r.edit, ptEvent: r.view === 'attendance' ? r.event || '' : state.ptEvent, ptEdit: r.view === 'attendance' && !!r.edit });
+    canyonTeam: r.team === 1 || r.team === 2 ? r.team : null, canyonEdit: r.view === 'canyon' && !!r.edit, svsEdit: r.view === 'svs' && !!r.edit, ptEvent: r.view === 'attendance' ? r.event || '' : state.ptEvent, ptEdit: r.view === 'attendance' && !!r.edit,
+    trackerId: r.view === 'tracker' ? r.find || null : null });
   if (first) { state.art = r.art; if (r.filter) state.filter = r.filter; }
   if (pageChanged) { AllianceSubmit.hide(); page.hidden = false; nav(); render(); }
   const want = Route.dialogOf(r);
@@ -760,7 +770,7 @@ function downloadCsv(key) {
 function act(b) {
   const a = b.dataset;
   if (a.retry !== undefined) location.reload();
-  else if (a.go) go(a.go, a.go === 'svs' ? { svsEdit: false } : a.go === 'attendance' ? { ptEvent: '', ptEdit: false } : {});
+  else if (a.go) go(a.go, a.go === 'svs' ? { svsEdit: false } : a.go === 'attendance' ? { ptEvent: '', ptEdit: false } : a.go === 'tracker' ? { trackerId: null } : {});
   else if (a.canyon) go('canyon', { canyonTeam: a.canyon === '2' ? 2 : a.canyon === '1' ? 1 : null, canyonEdit: false });
   else if (a.alliance || a.alliancego) { const k = a.alliance || a.alliancego; if (CTX[k]) go('members', { alliance: k, query: '', role: 'all', tab: a.alliancego ? 'roster' : state.tab }); }
   else if (a.tab) go('members', { tab: a.tab });

@@ -17,7 +17,7 @@
  *                     (any long random text; give each to that team's leader only). Without a
  *                     key, that team's plan can't be saved, but members can still read it.
  *   WARROOM_KEY — the leaders' key (R4/R5) for the war-room boards (SvS plan, participation
- *                     records) and the recruiting list. Without it those can't be saved or read
+ *                     records, the Player tracker's watchlist) and the recruiting list. Without it those can't be saved or read
  *                     by leaders, but members can still read the boards.
  *
  * Security notes:
@@ -348,8 +348,30 @@ function canyonSave_(p, nonce) {
 // showing it, so this only checks size, shape and the key.
 var BOARD_KINDS = {
   svs: { tab: 'SvS', keyProp: 'WARROOM_KEY', slot: /^(main|next)$/ },
-  participation: { tab: 'Participation', keyProp: 'WARROOM_KEY', slot: /^[a-z0-9-]{1,40}$/ }
+  participation: { tab: 'Participation', keyProp: 'WARROOM_KEY', slot: /^[a-z0-9-]{1,40}$/ },
+  // The Player tracker's watchlist: up to 10 problem players by player ID, public so every member can
+  // hunt them (Shawn, Jan 1 2027). The daily game read on the owner's PC reads it with ?action=board.
+  watch: { tab: 'Watch', keyProp: 'WARROOM_KEY', slot: /^main$/, check: watchCheck_ }
 };
+var WATCH_MAX = 10;
+
+// A watchlist is { players: [{ uid, note, by, at, name, tag }] }: at most WATCH_MAX, each a digits-only
+// player ID once, with a short reason, who added them and when, and their name and tag when added.
+// Anything else is refused, so the public board only ever holds that.
+function watchCheck_(data) {
+  var list = data.players;
+  if (!Array.isArray(list) || list.length > WATCH_MAX) fail_('The watchlist holds at most ' + WATCH_MAX + ' players.');
+  var seen = {};
+  data.players = list.map(function (p) {
+    if (!p || typeof p !== 'object') fail_('Bad request.');
+    var uid = text_(p.uid, 24);
+    if (!/^\d{6,24}$/.test(uid)) fail_('Each player needs their player ID (digits only).');
+    if (seen[uid]) fail_('That player is on the list twice.');
+    seen[uid] = true;
+    return { uid: uid, note: text_(p.note, 120), by: text_(p.by, 24), at: text_(p.at, 30), name: text_(p.name, 40), tag: text_(p.tag, 12) };
+  });
+  Object.keys(data).forEach(function (k) { if (k !== 'players') delete data[k]; });
+}
 var BOARD_HEADERS = ['savedAt', 'slot', 'editor', 'data'];
 var BOARD_MAX_CHARS = 48000;    // a Sheet cell holds 50,000
 var BOARD_MAX_TRIES = 10;       // wrong keys per kind per 15 minutes before saving pauses
@@ -400,6 +422,7 @@ function boardSave_(p, nonce) {
   var data;
   try { data = JSON.parse(raw); } catch (e) { fail_('It did not arrive intact. Please try again.'); }
   if (!data || typeof data !== 'object' || Array.isArray(data)) fail_('Bad request.');
+  if (k.check) k.check(data);
   var now = new Date();
   data.updatedAt = now.toISOString();
   data.updatedBy = editor;

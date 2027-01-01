@@ -58,6 +58,8 @@ class Collection:
     intel_errors: Dict[str, str] = field(default_factory=dict)
     worldscan: Optional[dict] = None  # worldscan.py: this run's map reads (tiles, cells read, cursor)
     applicant_profiles: List[dict] = field(default_factory=list)  # recruit.py, sent to the private Sheet, never saved here
+    watch_profiles: List[dict] = field(default_factory=list)  # watch.py: the watchlist's public profile fields
+    watch_requested: int = 0
     tech_table: Optional[List[dict]] = None  # the client's alliance tech table, read only when tech was read
     warnings: List[str] = field(default_factory=list)  # run-wide, shown on every alliance's snapshot
 
@@ -76,6 +78,9 @@ class Options:
     intel: bool = False  # other big alliances' member lists on our server this run (intel.py; set when due)
     applicants: List[str] = field(default_factory=list)  # applicants' player IDs to read (recruit.py)
     worldscan: Optional[dict] = None  # the last saved map document when the map scan is on (worldscan.py), else None
+    rosters: bool = True  # member lists, member count, profiles, alliance info and tech; False for the day's other parts (parts.py)
+    territory: bool = True  # the alliance cities read (cfg territory.enabled)
+    watch: List[str] = field(default_factory=list)  # watched players' IDs to read (watch.py)
 
 
 def pause(cfg: dict, rng: random.Random) -> float:
@@ -397,9 +402,11 @@ def _member_uids(reply: Reply) -> List[str]:
     return uids
 
 
-def fetch_territories(link: BaseLink, cfg: dict, collection: Collection, gap: Callable[[], None]) -> None:
-    """One read per distinct target server, shared between alliances; no retry after failure."""
-    servers = sorted({ac.alliance['server'] for ac in collection.alliances.values() if ac.roster is not None})
+def fetch_territories(link: BaseLink, cfg: dict, collection: Collection, gap: Callable[[], None],
+                      rosters_read: bool = True) -> None:
+    """One read per distinct target server, shared between alliances; no retry after failure. In a run
+    that reads member lists, only the servers of the alliances read; otherwise every configured one."""
+    servers = sorted({ac.alliance['server'] for ac in collection.alliances.values() if ac.roster is not None or not rosters_read})
     for server in servers:
         gap()
         try:
@@ -413,12 +420,20 @@ def fetch_territories(link: BaseLink, cfg: dict, collection: Collection, gap: Ca
             break
 
 
-def heard_nothing(collection: "Collection") -> bool:
+def heard_nothing(collection: "Collection", rosters: bool = True) -> bool:
     """True when not one request of the run got a reply: no member list, no server alliance list,
     no leaderboard, and every alliance failed. A logged-in client whose server connection has
     dropped looks exactly like this (seen 2026-12-28: kicked by the server, the client still showed
-    its player, and every request went unanswered for two days)."""
-    if collection.server_lists or collection.rankings or not collection.alliances:
+    its player, and every request went unanswered for two days). For a part of the day without member
+    lists (rosters=False): nothing at all came back (no board, city list, map cell or profile)."""
+    if collection.server_lists or collection.rankings:
+        return False
+    if not rosters:
+        scan = collection.worldscan or {}
+        asked = bool(scan.get("read") or scan.get("errors") or collection.ranking_errors or collection.territory_errors
+                     or collection.watch_requested)
+        return asked and not (scan.get("read") or collection.territories or collection.watch_profiles)
+    if not collection.alliances:
         return False
     return all(ac.roster is None and ac.error for ac in collection.alliances.values())
 
@@ -459,6 +474,11 @@ def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[fl
         except CollectError as exc:
             ac.error = str(exc)
             log.error("%s: %s", ac.alliance["tag"], exc)
+
+    if not opts.rosters:
+        _other_parts(link, cfg, collection, opts, gap, sleep, rng)
+        collection.finished_at = utc_now()
+        return collection
 
     for ac in collection.alliances.values():
         if ac.alliance.get("id"):
@@ -510,7 +530,7 @@ def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[fl
         fetch_alliance_tech(link, cfg, collection, opts, gap)
     if opts.rankings:
         fetch_rankings(link, cfg, collection, sleep, rng)
-    if opts.alliance_info and cfg.get('territory', {}).get('enabled') and not collection.ranking_errors:
+    if opts.territory and opts.alliance_info and cfg.get('territory', {}).get('enabled') and not collection.ranking_errors:
         fetch_territories(link, cfg, collection, gap)
     if opts.intel and not collection.ranking_errors:
         from .intel import fetch_intel
@@ -518,8 +538,37 @@ def run_collection(link: BaseLink, cfg: dict, opts: Options, sleep: Callable[[fl
     if opts.worldscan is not None and not collection.ranking_errors:
         from .worldscan import scan
         collection.worldscan = scan(link, cfg, opts.worldscan, gap, _request_and_wait)
-    if opts.applicants and not collection.ranking_errors:
-        from .recruit import read_profiles
-        collection.applicant_profiles = read_profiles(link, cfg, opts.applicants, gap, _request_and_wait)
+    _profile_reads(link, cfg, collection, opts, gap)
     collection.finished_at = utc_now()
     return collection
+
+
+def _profile_reads(link: BaseLink, cfg: dict, collection: Collection, opts: Options, gap: Callable[[], None]) -> None:
+    """Applicants' (recruit.py) and watched players' (watch.py) profiles, public fields only."""
+    if collection.ranking_errors:
+        return
+    from .recruit import read_profiles
+    if opts.applicants:
+        collection.applicant_profiles = read_profiles(link, cfg, opts.applicants, gap, _request_and_wait)
+    if opts.watch:
+        collection.watch_requested = len(opts.watch)
+        collection.watch_profiles = read_profiles(link, cfg, opts.watch, gap, _request_and_wait, label="watchlist")
+
+
+def _other_parts(link: BaseLink, cfg: dict, collection: Collection, opts: Options, gap: Callable[[], None],
+                 sleep: Callable[[float], None], rng: random.Random) -> None:
+    """A part of the day without member lists (parts.py): leaderboards and alliance cities, the map
+    sweep, or the watchlist, whichever opts asks for. The alliance-power board is built from the
+    server alliance list, so a run with leaderboards reads that list too (one request)."""
+    if opts.rankings and any(b.get("from") == "server-alliance-list" for b in cfg.get("rankings") or []):
+        for server in sorted({int(b["server"]) for b in cfg["rankings"] if b.get("from") == "server-alliance-list"}):
+            gap()
+            fetch_server_list(link, cfg, server, collection)
+    if opts.rankings:
+        fetch_rankings(link, cfg, collection, sleep, rng)
+    if opts.territory and cfg.get('territory', {}).get('enabled') and not collection.ranking_errors:
+        fetch_territories(link, cfg, collection, gap, rosters_read=False)
+    if opts.worldscan is not None and not collection.ranking_errors:
+        from .worldscan import scan
+        collection.worldscan = scan(link, cfg, opts.worldscan, gap, _request_and_wait)
+    _profile_reads(link, cfg, collection, opts, gap)

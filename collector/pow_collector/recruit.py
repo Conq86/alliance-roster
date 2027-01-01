@@ -58,8 +58,10 @@ def public(uid: str, raw: dict, received_at) -> dict:
             "allianceTag": extra.get("abbr") if isinstance(extra.get("abbr"), str) else None}
 
 
-def read_profiles(link: BaseLink, cfg: dict, uids: List[str], gap: Callable[[], None], request) -> List[dict]:
-    """Paced profile reads, the member-profile request. Stops at the first error code (it may be a refusal)."""
+def read_profiles(link: BaseLink, cfg: dict, uids: List[str], gap: Callable[[], None], request,
+                  label: str = "recruiting") -> List[dict]:
+    """Paced profile reads, the member-profile request, as public fields (public()). Stops at the first
+    error code (it may be a refusal). Also used for the watchlist (watch.py), with its own log label."""
     pcfg, out = cfg["profiles"], []
     for uid in uids:
         gap()
@@ -67,13 +69,13 @@ def read_profiles(link: BaseLink, cfg: dict, uids: List[str], gap: Callable[[], 
             reply = request(link, dict(pcfg["request"], args=[uid]), list(pcfg["reply_cmds"]),
                             lambda r, uid=uid: isinstance(r.data, dict) and as_uid(r.data.get("uid")) == uid, float(pcfg["timeout_s"]))
         except ReplyTimeout:
-            log.info("recruiting: no profile reply for %s", uid)
+            log.info("%s: no profile reply for %s", label, uid)
             continue
         except LinkError as exc:
-            log.warning("recruiting: profile reads stopped: %s", exc)
+            log.warning("%s: profile reads stopped: %s", label, exc)
             break
         if reply.error or reply.data.get("errorCode") not in (None, 0, "0", ""):
-            log.warning("recruiting: profile %s gave an error, so the rest wait", uid)
+            log.warning("%s: profile %s gave an error, so the rest wait", label, uid)
             break
         if as_int(reply.data.get("power")) is None:
             continue

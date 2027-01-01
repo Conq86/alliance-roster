@@ -1,0 +1,11 @@
+/* Player tracker (tracker.js): the watchlist's warning marks and the name history. */
+.pow-tracker .tr-flags{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:8px;vertical-align:middle}
+.pow-tracker .tr-flags em{font-style:normal;font-size:11px;line-height:1;padding:3px 6px;border-radius:9px;background:#5a2a12;color:#ffd7b8;white-space:nowrap}
+.pow-tracker .tr-watch li.tr-alert>button{box-shadow:inset 3px 0 0 #ff8c42}
+.pow-tracker .tr-detail h2{margin:0;overflow-wrap:anywhere}
+.pow-tracker .tr-detail h3{margin:18px 0 6px;font-size:14px}
+.pow-tracker .tr-detail .detail-grid b{overflow-wrap:anywhere}
+.pow-tracker .tr-hist{list-style:none;margin:0;padding:0}
+.pow-tracker .tr-hist li{padding:4px 0;border-bottom:1px solid #202a36;overflow-wrap:anywhere}
+.pow-tracker .tr-hist small{color:#9aa9ba}
+.pow-tracker .tr-said:empty{display:none}

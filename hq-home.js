@@ -40,6 +40,7 @@
       { id: 'cities', label: 'Cities', icon: 'city', act: ['hqtab', 'cities'], group: 'alliance', words: 'territory towns buildings map' },
       ...sister,
       { id: 'state', label: 'State 713', icon: 'trophy', act: ['go', 'state'], group: 'alliance', words: 'state 713 live data intel search any player rival alliance enemy who is who export' },
+      { id: 'tracker', label: 'Player tracker', icon: 'find', act: ['go', 'tracker'], group: 'war', words: 'player tracker watchlist watch list wanted problem player troublemaker hunt target name change old name id location where find spot coordinates' },
       { id: 'recruit', label: 'Join POW', icon: 'members', act: ['go', 'recruit'], group: 'alliance', words: 'join apply recruit recruiting migration migrate transfer invite code application' },
       { id: 'me', label: 'My player', icon: 'me', act: ['go', 'me'], group: 'tools', words: 'me my profile player id uid link dashboard my numbers' },
       { id: 'planner', label: 'POW Planner', icon: 'planner', act: ['go', 'planner'], group: 'tools', words: 'upgrades research buildings heroes resources' },
@@ -170,9 +171,10 @@
   // them. Unlinked, it is the alliance's page, with the box to link, which can be hidden, where the player goes.
   const TOOLS = ['events', 'rankings', 'find', 'growth', 'warbook', 'artwork', 'videos', 'submit', 'cities'];
   // The war room: the pages added for SvS and the state, on the HQ page itself so nobody has to find them in
-  // the menu. Each tile says in a few words what it is for.
+  // the menu. Each tile says in a few words what it is for. Join POW stays in the menu: 713 needs no
+  // recruiting (Shawn, Jan 1 2027), so its tile gave way to the Player tracker.
   const WAR = [['svs', 'Capital and turrets'], ['attendance', 'Who showed up'], ['duelplan', 'Best day to spend'],
-    ['state', 'Map and shields'], ['recruit', 'Apply or recruit'], ['text', 'For your signature']];
+    ['state', 'Map and shields'], ['tracker', 'Hunt the watchlist'], ['text', 'For your signature']];
   function homeHtml(o = {}) {
     const me = o.me && o.me.uid ? o.me : null;
     const all = Object.fromEntries(places(o).map(p => [p.id, p]));

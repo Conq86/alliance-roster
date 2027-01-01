@@ -33,7 +33,7 @@
     "restart_if_logged_out": true,
     "close_if_launched": true,
     "observer_uid": null,
-    "max_game_attempts_per_day": 3
+    "max_game_attempts_per_day": 5
   },
   "health": {
     "max_good_age_hours": 30,
@@ -69,6 +69,40 @@
   "pacing": {
     "gap_min_s": 4,
     "gap_max_s": 12
+  },
+  "schedule": {
+    "_note": "The day's crawl spread out (parts.py), Shawn Jan 1 2027: each hourly try of the PC's task runs the first slot whose time (PC clock) has come and that isn't done. Member profiles stay with the member lists, which they are saved with.",
+    "tries_per_slot": 2,
+    "slots": [
+      {
+        "part": "rosters",
+        "at": "06:00"
+      },
+      {
+        "part": "map",
+        "at": "08:00"
+      },
+      {
+        "part": "boards",
+        "at": "10:00"
+      },
+      {
+        "part": "map",
+        "at": "12:00"
+      },
+      {
+        "part": "watch",
+        "at": "14:00"
+      },
+      {
+        "part": "map",
+        "at": "16:00"
+      },
+      {
+        "part": "map",
+        "at": "19:00"
+      }
+    ]
   },
   "profiles": {
     "enabled": true,
@@ -226,6 +260,14 @@
     "max_per_run": 5,
     "timeout_s": 30
   },
+  "watch": {
+    "enabled": true,
+    "endpoint": null,
+    "max_players": 10,
+    "server": 713,
+    "timeout_s": 30,
+    "_note": "The leaders' watchlist (watch.py): read from the 'watch' war-room board of the same Apps Script as recruiting (endpoint null = recruit.endpoint). Public, no key needed to read."
+  },
   "worldscan": {
     "enabled": true,
     "server": 713,
@@ -236,7 +278,10 @@
       "y1": 999
     },
     "step": 24,
-    "view_level": 0,
+    "step_x": 70,
+    "step_y": 140,
+    "view_level": 2,
+    "portrait": 1,
     "max_requests": 30,
     "timeout_s": 20,
     "fields": {
@@ -247,20 +292,30 @@
       "shieldEnd": "3.11",
       "name": "3.14",
       "tag": "3.15",
-      "protectEnd": "101.2"
+      "protectEnd": "101.2",
+      "building": "3.3"
+    },
+    "buildings": {
+      "6": [
+        400000
+      ]
     },
     "focus": [
       {
         "x0": 465,
         "y0": 465,
         "x1": 535,
-        "y1": 535
+        "y1": 535,
+        "view_level": 0,
+        "portrait": 0,
+        "step": 24
       }
     ],
+    "focus_every_hours": 20,
     "kinds": [
       6,
       11
     ],
-    "_note": "fields and kinds from the Dec 31 2026 map-bytes recording (explore/warroom/map-bytes/NOTES.md): city = kind 6, turret = kind 11. shieldEnd matched the 3 cities seen shielded; protectEnd matched Turret 1's on-screen timer. Unset fields are not published. focus: areas read first in every run (the capital zone)."
+    "_note": "fields and kinds from the Dec 31 2026 map-bytes recording (explore/warroom/map-bytes/NOTES.md): city = kind 6, turret = kind 11. shieldEnd matched the 3 cities seen shielded; protectEnd matched Turret 1's on-screen timer. Unset fields are not published. Sweep from the Jan 1 2027 reads (C:/POW713/explore/player-location-2027-01-01.md): zoom 2 with the portrait flag returns every HQ in a 71 x 141 box, so a 70 x 140 grid is 120 reads for the whole state; building 3.3 = 400000 is an HQ, other kind 6 buildings are left out. focus: the capital zone at zoom 0 (where the turrets show), read once every focus_every_hours."
   }
 }

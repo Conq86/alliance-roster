@@ -87,7 +87,8 @@ Run from the repo root with `PYTHONPATH=collector` (the Windows scripts set this
 | `python -m pow_collector collect --alliance p0wx` | Only the alliances named (repeat the flag for more). |
 | `python -m pow_collector collect --publish` | Same, then commits and pushes the data files to `main`. |
 | `python -m pow_collector validate FILE [--alliance KEY]` | Runs the checks on a saved snapshot. |
-| `python -m pow_collector due` | For the hourly task: exit `0` if today's read is still needed, `10` if every alliance was read today or today's game attempts are used up. Sends nothing. |
+| `python -m pow_collector due` | For the hourly task: exit `0` if a part of today's crawl is due now (see "The day's crawl, spread out"), `10` if none is, or today's game attempts are used up. Sends nothing. |
+| `python -m pow_collector collect --part map` | Run one part of the day only: `rosters`, `boards` (leaderboards and cities), `watch` (the watchlist's profiles) or `map` (one slice of the map sweep). `--scheduled` runs whichever slot is due now; the hourly task uses that. |
 | `python -m pow_collector health` | Exit `1` if the published roster is out of date. The cloud health check runs it. Sends nothing. |
 | `python -m pow_collector site-index` | Writes `data/alliances.json` from `config.json`. |
 | `python -m pow_collector rebuild` | Rebuilds each alliance's `growth.json` and `membership.json` from its saved days. Sends nothing to the game; `collect` does the same after every good read. |
@@ -142,6 +143,30 @@ The collector only reads with the spare observer account. Before sending anythin
    powershell -ExecutionPolicy Bypass -File C:\POW713\alliance-roster\collector\windows\install-task.ps1 -Time 06:00
    ```
    The installer refuses to run when `\PersonalAI\pow713-roster` exists, so the PC never gets two crawl tasks. Either way the schedule is the same: the first try is at 06:00 plus up to 40 minutes. The task then fires every hour for 16 hours and 10 minutes after sign-in, and wakes the PC from sleep where wake timers are allowed; each try asks `due` first, so once the day's read works the rest exit at once. Runs that reached the game and failed are capped at 3 a day (`game.max_game_attempts_per_day`). The task runs only while the Windows user is signed in (a locked screen is fine), because the game needs a desktop.
+
+## The day's crawl, spread out (January 1 2027)
+
+Shawn: "we need to space all the crawls out not put them all in the am we need to spread it all over the day". The hourly task still fires from 06:00 for 16 hours, but each try now runs one part, the first slot in `schedule.slots` whose time (PC clock) has come and that isn't done today:
+
+| Slot | From | Part | Game reads |
+|---|---|---|---|
+| 1 | 06:00 | rosters: both member lists, member count, up to 20 member profiles, alliance info and tech | about 26 |
+| 2 | 08:00 | map: sweep slice 1 of 4, plus the capital zone once a day | 30 + 9 |
+| 3 | 10:00 | boards: the 6 state leaderboards, the alliance list and the alliance cities | 8 |
+| 4 | 12:00 | map: sweep slice 2 of 4 | 30 |
+| 5 | 14:00 | watch: each watched player's profile (none, and no game at all, when the list is empty) | up to 10 |
+| 6 | 16:00 | map: sweep slice 3 of 4 | 30 |
+| 7 | 19:00 | map: sweep slice 4 of 4 | 30 |
+
+Member profiles stay with the member lists because they are saved inside the same snapshot. A slot is done when it works, or after `schedule.tries_per_slot` (2) tries that reached the game; tries where the game couldn't even start don't count. A late PC catches up in order, one slot per hourly try. Slot results are in `collector/runs/slots-<day>.json` on the PC. Each part other than rosters publishes its result to `data/crawl-status.json` (the same failure only every 6 hours), and the health check reports a part with no good run in 30 hours. Runs that reached the game and failed are capped at `game.max_game_attempts_per_day` (5). Without `schedule.slots`, the old single daily run comes back.
+
+### The map sweep
+
+`world.get.new [x, y, 0, 2, 713, 0, "", 1, 600]`: zoom level 2 with the portrait flag returns every player HQ in a box about 71 by 141 tiles, with the player ID, name, alliance and HQ level. A 70 by 140 grid covers the state in 120 reads (15 columns by 8 rows), 30 per slot. Only building 400000 (field 3.3) is an HQ; a player's other buildings are kind 6 too and are left out, so a player has one spot. The capital zone is read at zoom 0 (where the turrets and their protection times show) once every 20 hours. Measured Jan 1 2027 (C:/POW713/explore/player-location-2027-01-01.md): zoom 1 and 2 returned the same 107 HQs around 360,70, and every one of the 42 HQs the zoom 0 crawl had in that area. No request gives a spot from a player ID, so the sweep is how the watchlist finds people.
+
+### Player tracker and watchlist
+
+`data/intel/players713.json` (players.py) is every player seen on 713 by player ID: names and alliance tags over time, HQ level, power, last spot and the spot before it. Built from the saved map, rosters, name-change logs, leaderboards and watchlist profiles, with no request of its own. The watchlist is the war-room board `watch`/`main` in the submissions Apps Script (public to read, saved with the leaders' key `WARROOM_KEY`, at most 10 players). The watch part reads it by web, then reads those players' profiles into `data/intel/watch713.json`.
 
 ## Health check
 

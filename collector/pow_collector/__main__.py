@@ -7,7 +7,9 @@
   discover  record which requests the game's own screens send and every reply they get, for a
             set number of minutes, into collector/runs/. Used to confirm field and request names.
   validate  run the checks on a saved snapshot file.
-  due       for the hourly scheduled task: exit 0 if today's read is still needed, 10 if not.
+  due       for the hourly scheduled task: exit 0 if a part of today's crawl is due now, 10 if not.
+            With schedule.slots in config.json the day is spread out (parts.py): each hourly try
+            runs one part (collect --scheduled); without it, one full run a day as before.
   health    exit 1 if the published roster is out of date (run by the cloud health check).
   site-index  write data/alliances.json (the website's list of alliances) from the config.
   link-art  save new artwork links (exact unique names only), one hand-checked link with
@@ -29,6 +31,9 @@ from typing import List, Optional
 from .intel import build_intel, due as intel_due
 from . import worldscan
 from . import recruit
+from . import parts
+from . import players
+from . import watch
 from . import __version__
 from . import artlinks
 from . import game
@@ -223,17 +228,41 @@ def record_attempt(cfg: dict, code: int) -> None:
     write_json(path, doc)
 
 
+def rosters_done_today(cfg: dict) -> bool:
+    """Every alliance's member list was read today (by the scheduled run or by hand)."""
+    today = local_day()
+    for a in cfg["alliances"]:
+        st = status_of(cfg, a)
+        try:
+            if not (st.get("result") == "ok" and local_day(parse_iso(st["lastAttemptAt"])) == today):
+                return False
+        except (KeyError, TypeError, ValueError):
+            return False
+    return True
+
+
 def cmd_collect(cfg: dict, args) -> int:
     try:
         lock = RunLock(repo_path(cfg, "runs_dir") / "collector.lock").__enter__()
     except AnotherRun as exc:
         log.warning("%s; this run stops here and the next scheduled try picks it up", exc)
         return EXIT_BUSY
+    slot = None
     try:
+        if getattr(args, "scheduled", False) and parts.slots(cfg):
+            slot = parts.due_slot(cfg, rosters_done=rosters_done_today(cfg))
+            if slot is None:
+                log.info("scheduled: no part of today's crawl is due now")
+                return EXIT_OK
+            args.part = slot[1]["part"]
+            log.info("scheduled: slot %d of today, the %s part (from %s)", slot[0] + 1, slot[1]["part"], slot[1]["at"])
         code = _collect(cfg, args)
     finally:
         lock.__exit__(None, None, None)
     record_attempt(cfg, code)
+    if slot is not None:
+        parts.record(cfg, slot[0], slot[1], ok=code == EXIT_OK, reached_game=code in (EXIT_OK, EXIT_FAILED, EXIT_REJECTED),
+                     reason=None if code == EXIT_OK else f"exit {code}")
     return code
 
 
@@ -243,13 +272,19 @@ def _collect(cfg: dict, args) -> int:
     targets = alliances(cfg, args.alliance)
     stores = {a["key"]: store_for(cfg, a) for a in cfg["alliances"]}
     run_dir = new_run_dir(cfg)
+    part = getattr(args, "part", None)          # None: everything in one run (by hand, or no schedule.slots)
+    with_rosters = part in (None, "rosters")
 
     def fail(reason: str, code: int) -> int:
-        """Every failure, whatever stage it happens in, is written to each alliance's status.json and
-        published, so the site and the health check see it. Publishing is best effort: if git itself
-        is what failed, the cloud health check still notices the missing run."""
-        log.error("collection failed: %s", reason)
-        changed = [p for a in targets for p in stores[a["key"]].save_failed(reason)]
+        """Every failure, whatever stage it happens in, is written to each alliance's status.json (or,
+        for a part of the day without member lists, to data/crawl-status.json) and published, so the
+        site and the health check see it. Publishing is best effort: if git itself is what failed, the
+        cloud health check still notices the missing run."""
+        log.error("collection failed%s: %s", f" ({part} part)" if part else "", reason)
+        if with_rosters:
+            changed = [p for a in targets for p in stores[a["key"]].save_failed(reason)]
+        else:
+            changed = parts.save_status(cfg, part, ok=False, reason=reason)
         if args.publish and changed:
             try:
                 publish(repo, changed, f"Roster: collection failed ({utc_now():%Y-%m-%d})",
@@ -263,6 +298,27 @@ def _collect(cfg: dict, args) -> int:
             sync(repo, pub["remote"], pub["branch"])
         except PublishError as exc:
             return fail(f"could not update the PC's copy of the site before collecting: {exc}", EXIT_SETUP)
+    # The watchlist and the applicants come from the Apps Script (a web read, no game request), so a
+    # watch part with nobody to read finishes here without opening the game.
+    watched: List[str] = []
+    applicants: List[str] = []
+    watch_list_read = False
+    if part in (None, "watch") and watch.enabled(cfg) and not args.no_alliance_reads and not args.alliance:
+        got = watch.fetch_list(cfg)
+        if got is None and part == "watch":
+            return fail("the watchlist could not be read from the alliance's web app (is the 'watch' board in the deployed Apps Script?)", EXIT_FAILED)
+        watch_list_read = got is not None
+        watched = [p["uid"] for p in got or []]
+    if part in (None, "watch") and recruit.enabled(cfg) and not args.no_alliance_reads:
+        applicants = recruit.pending(cfg)
+    if part == "watch" and not watched and not applicants:
+        changed = watch.save(cfg, watch.build(read_json(watch.path(cfg)), [], [], cfg))
+        changed += update_players(cfg, [])
+        changed += parts.save_status(cfg, "watch", ok=True)
+        log.info("watch part: nobody on the watchlist and no applicants; nothing to ask the game")
+        if args.publish and changed:
+            publish(repo, changed, f"Watchlist: empty ({utc_now():%Y-%m-%d})", pub["remote"], pub["branch"], pub["attempts"])
+        return EXIT_OK
     try:
         launched = game.ensure_running(cfg["game"], allow_launch=args.launch)
     except game.GameNotReady as exc:
@@ -304,14 +360,15 @@ def _collect(cfg: dict, args) -> int:
         previous = {key: st.previous() for key, st in stores.items()}
 
         def collect_once():
-            opts = Options(profiles=not args.no_profiles, rankings=not args.no_rankings,
+            in_part = lambda *names: part is None or part in names
+            opts = Options(profiles=not args.no_profiles, rankings=not args.no_rankings and in_part("boards"),
                            extended_wait_s=ready_timeout if launched else 0,
                            all_profiles=args.all_profiles, previous=previous, only=[a["key"] for a in targets],
                            alliance_info=not args.no_alliance_reads, alliance_tech=not args.no_alliance_reads,
                            tech_previous={a["key"]: read_json(tech_path(cfg, a)) for a in cfg["alliances"]},
-                           intel=not args.no_alliance_reads and intel_due(cfg, read_json(intel_path(cfg))),
-                           worldscan=(read_json(map_path(cfg)) or {}) if not args.no_alliance_reads and not args.alliance and worldscan.due(cfg) else None,  # full runs only: a rerun of one alliance reads no map
-                           applicants=recruit.pending(cfg) if not args.no_alliance_reads and recruit.enabled(cfg) else [])
+                           intel=with_rosters and not args.no_alliance_reads and intel_due(cfg, read_json(intel_path(cfg))),
+                           worldscan=(read_json(map_path(cfg)) or {}) if in_part("map") and not args.no_alliance_reads and not args.alliance and worldscan.due(cfg) else None,  # full runs only: a rerun of one alliance reads no map
+                           applicants=applicants, rosters=with_rosters, territory=in_part("boards"), watch=watched)
             before = link.server_messages()
             got = run_collection(link, cfg, opts)
             after = link.server_messages()
@@ -319,7 +376,7 @@ def _collect(cfg: dict, args) -> int:
             # the server meanwhile: a slow or refusing server still sends something. An unknown
             # count never counts as dead, so the game is only restarted on proof.
             silent = before is not None and after is not None and after == before
-            return got, heard_nothing(got) and silent
+            return got, heard_nothing(got, with_rosters) and silent
 
         collection, dead = collect_once()
         if dead:
@@ -337,6 +394,8 @@ def _collect(cfg: dict, args) -> int:
                            "spare account's login")
                 for ac in collection.alliances.values():
                     ac.error = f"{reason}; {ac.error}"
+                if not with_rosters:
+                    return fail(reason, EXIT_FAILED)
     except (game.WrongAccount, game.GameNotReady) as exc:
         return fail(str(exc), EXIT_NOT_READY)
     except LinkError as exc:
@@ -357,7 +416,7 @@ def _collect(cfg: dict, args) -> int:
     changed: List[Path] = []
     codes: List[int] = []
     summary: List[str] = []
-    for a in targets:
+    for a in (targets if with_rosters else []):
         key, store = a["key"], stores[a["key"]]
         ac = collection.alliances[key]
         if ac.error:
@@ -416,11 +475,60 @@ def _collect(cfg: dict, args) -> int:
     if collection.territories or collection.territory_errors:
         write_json(run_dir / 'territory.json', {'documents': collection.territories,
                                               'errors': collection.territory_errors})
+    if watched or collection.watch_profiles:
+        write_json(run_dir / 'watch.json', {'asked': watched, 'profiles': collection.watch_profiles})
+    if watch_list_read:
+        changed += watch.save(cfg, watch.build(read_json(watch.path(cfg)), watched, collection.watch_profiles, cfg))
+    changed += update_players(cfg, watched)
     changed += write_site_index(cfg)
+    if not with_rosters:
+        reason = part_problem(part, collection, watched)
+        changed += parts.save_status(cfg, part, ok=reason is None, reason=reason)
+        codes.append(EXIT_OK if reason is None else EXIT_FAILED)
+        summary.append(f"{part} {'ok' if reason is None else 'failed'}")
+        if reason:
+            log.error("%s part failed: %s", part, reason)
     if args.publish:
-        publish(repo, changed, f"Roster: {', '.join(summary)}, {iso(collection.started_at)}",
+        title = "Roster" if with_rosters else {"boards": "Boards", "map": "Map sweep", "watch": "Watchlist"}[part]
+        publish(repo, changed, f"{title}: {', '.join(summary)}, {iso(collection.started_at)}",
                 pub["remote"], pub["branch"], pub["attempts"])
     return max(codes) if codes else 0
+
+
+def part_problem(part: str, collection, watched: List[str]) -> Optional[str]:
+    """Why a part of the day (parts.py) failed, or None when it worked. A part that read some of
+    what it asked for still worked: what it missed keeps its last good copy."""
+    if part == "boards":
+        if collection.ranking_errors and not collection.rankings:
+            return "no leaderboard could be read: " + "; ".join(f"{k}: {v}" for k, v in collection.ranking_errors.items())
+        return None
+    if part == "map":
+        scan = collection.worldscan or {}
+        if not scan.get("read"):
+            return "no map cell could be read" + (": " + "; ".join(list(scan.get("errors", {}).values())[:3]) if scan.get("errors") else "")
+        return None
+    if part == "watch":
+        if collection.watch_requested and not collection.watch_profiles:
+            return f"none of the {collection.watch_requested} watched players' profiles could be read"
+        return None
+    return None
+
+
+def update_players(cfg: dict, watched: List[str]) -> List[Path]:
+    """Rebuild the Player tracker's index (players.py) from the files on disk. Never stops a run."""
+    try:
+        server = int(worldscan.settings(cfg)["server"])
+        data = repo_path(cfg, "data_dir")
+        map_doc = read_json(map_path(cfg))
+        rosters = [read_json(alliance_dir(cfg, a) / "latest.json") for a in cfg["alliances"]]
+        logs = [read_json(alliance_dir(cfg, a) / "membership.json") for a in cfg["alliances"]]
+        watch_doc = read_json(watch.path(cfg))
+        keep = list(watched) or list((watch_doc or {}).get("watched") or [])
+        seen = players.sightings(server, map_doc, rosters, logs, read_json(data / "rankings" / "latest.json"), watch_doc)
+        return players.save(cfg, players.build(read_json(players.path(cfg, server)), seen, server, map_doc, keep), server)
+    except Exception as exc:  # the index is rebuilt from files every run; a problem here waits for the next
+        log.warning("player index not updated: %s: %s", type(exc).__name__, exc)
+        return []
 
 
 def status_of(cfg: dict, alliance: dict) -> dict:
@@ -437,6 +545,13 @@ def cmd_due(cfg: dict, args) -> int:
         print(f"NOT DUE: {attempts} runs today already reached the game and failed (limit {cap}); "
               "the failure is on the site and the health check, and tomorrow's run tries again")
         return 10
+    if parts.slots(cfg):
+        slot = parts.due_slot(cfg, rosters_done=rosters_done_today(cfg))
+        if slot is None:
+            print(f"NOT DUE: no part of today's crawl is due now ({today})")
+            return 10
+        print(f"DUE: slot {slot[0] + 1} of today, the {slot[1]['part']} part (from {slot[1]['at']})")
+        return 0
     pending = []
     for a in cfg["alliances"]:
         st = status_of(cfg, a)
@@ -486,6 +601,9 @@ def cmd_health(cfg: dict, args) -> int:
         else:
             lines.append(f"- {a['tag']}: ok, last good read {st.get('lastGoodCollectedAt')}"
                          + (f"; last attempt failed: {st.get('reason')}" if st.get("result") == "failed" else ""))
+    part_lines, part_problems = parts.health_lines(cfg, now)
+    lines += part_lines
+    problems += part_problems
     head = ("Roster data is out of date" if problems else "Roster data is current") + f" ({iso(now)})"
     text = head + "\n\n" + "\n".join(lines)
     print(text)
@@ -743,6 +861,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--accept-drop", action="store_true", help="accept a large member drop this once")
     p.add_argument("--alliance", action="append", metavar="KEY",
                    help="collect only this alliance (a key from config.json, e.g. p0wx); repeat for more")
+    p.add_argument("--part", choices=parts.PARTS, default=None,
+                   help="run one part of the day only: rosters, boards (leaderboards and cities), watch, or map (one sweep slice)")
+    p.add_argument("--scheduled", action="store_true",
+                   help="for the hourly task: run the part whose slot is due now (schedule.slots), or nothing")
     p = sub.add_parser("discover", parents=common, help="record the game's own requests and replies")
     p.add_argument("--minutes", type=float, default=5)
     p.add_argument("--roster", action="store_true", help="also send one roster request at the start")

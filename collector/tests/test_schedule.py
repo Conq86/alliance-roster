@@ -220,8 +220,14 @@ def test_same_failure_is_rewritten_only_every_six_hours(tmp_path, monkeypatch):
 
 # -- the hourly task's "is a run due?" ---------------------------------------------------------
 
+def one_run_a_day(c):
+    """The config without schedule.slots: the old single daily run."""
+    c.pop("schedule", None)
+    return c
+
+
 def test_due_until_every_alliance_is_read_today(tmp_path, monkeypatch):
-    c = cfg_at(tmp_path, monkeypatch)
+    c = one_run_a_day(cfg_at(tmp_path, monkeypatch))
     now = iso(utc_now())
     assert cli.cmd_due(c, None) == 0
     seed_status(tmp_path, dict(GOOD, lastAttemptAt=now))
@@ -233,7 +239,7 @@ def test_due_until_every_alliance_is_read_today(tmp_path, monkeypatch):
 
 
 def test_yesterdays_good_run_does_not_count_for_today(tmp_path, monkeypatch):
-    c = cfg_at(tmp_path, monkeypatch)
+    c = one_run_a_day(cfg_at(tmp_path, monkeypatch))
     old = iso(utc_now() - timedelta(days=1, hours=1))
     for key in ("p0w", "p0wx"):
         seed_status(tmp_path, dict(GOOD, lastAttemptAt=old), key)
@@ -241,7 +247,8 @@ def test_yesterdays_good_run_does_not_count_for_today(tmp_path, monkeypatch):
 
 
 def test_runs_that_reached_the_game_are_capped_per_day(tmp_path, monkeypatch):
-    c = cfg_at(tmp_path, monkeypatch)
+    c = one_run_a_day(cfg_at(tmp_path, monkeypatch))
+    c["game"]["max_game_attempts_per_day"] = 3
     for code in (cli.EXIT_NOT_READY, cli.EXIT_BUSY, cli.EXIT_FAILED, cli.EXIT_REJECTED):
         cli.record_attempt(c, code)
     assert cli.cmd_due(c, None) == 0  # only 2 of those reached the game

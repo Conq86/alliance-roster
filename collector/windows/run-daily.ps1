@@ -1,6 +1,8 @@
-# run-daily.ps1: one try of the scheduled roster run. The task calls it hourly through the day.
-# Pulls the newest site repo, asks `pow_collector due` whether today's read is still needed (this
-# sends nothing to the game), and if so collects every alliance in collector\config.json, starting
+# run-daily.ps1: one try of the scheduled crawl. The task calls it hourly through the day.
+# Pulls the newest site repo, asks `pow_collector due` whether a part of today's crawl is due now
+# (this sends nothing to the game), and if so runs that one part (collect --scheduled): the member
+# lists in the morning, then the map sweep, the leaderboards and the watchlist in their own slots
+# through the day (schedule.slots in collector\config.json, parts.py), starting
 # Last Z first when it isn't open (game.launch in collector\config.local.json). Every failure,
 # whatever the stage, is written to each alliance's status.json and pushed, so the site and the
 # cloud health check (.github/workflows/roster-health.yml) see it.
@@ -36,7 +38,7 @@ try {
   $due = $LASTEXITCODE
   if ($due -eq 10) { exit 0 }
   if ($due -ne 0) { Write-Output "due check exit $due; trying the run anyway" }
-  & $Python -m pow_collector collect --publish --launch
+  & $Python -m pow_collector collect --publish --launch --scheduled
   $code = $LASTEXITCODE
   Write-Output "pow_collector finished with exit code $code"
   exit $code
