@@ -90,3 +90,4 @@
 .pow-participation .row + .panel, .pow-participation .row + section { margin-top: 16px; }
 .pow-statemap .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .pow-svs .row { gap: 8px; flex-wrap: wrap; }
+.pow-svs .row + .row { margin-top: 8px; }
