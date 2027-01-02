@@ -1,8 +1,8 @@
 {
- "lastAttemptAt": "2027-01-01T12:10:04Z",
+ "lastAttemptAt": "2027-01-02T12:12:16Z",
  "result": "ok",
  "reason": null,
- "lastGoodCollectedAt": "2027-01-01T12:01:27Z",
+ "lastGoodCollectedAt": "2027-01-02T12:03:43Z",
  "completeness": "verified",
  "members": 100
 }

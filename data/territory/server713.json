@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "server": 713,
- "collectedAt": "2027-01-01T12:06:02Z",
+ "collectedAt": "2027-01-02T12:08:07Z",
  "source": {
   "request": "world.get.alliance.city.info",
   "args": [
@@ -12,10 +12,10 @@
  "cities": [
   {
    "cityId": 1,
-   "tag": "ZRPX",
-   "allianceId": "d3d38c9b0f2543579c30fd7c9d9b697e",
+   "tag": "P0W",
+   "allianceId": "6e999ab705b6409b81d480b0b27c7718",
    "state": 1,
-   "allianceName": "ZeroPhux",
+   "allianceName": "iCe",
    "server": 713
   },
   {
@@ -562,6 +562,7 @@
    "cityId": 71,
    "tag": "ObH",
    "allianceId": "da479517b37a4daa9bc10b04a2c38845",
+   "name": "Origin",
    "state": 1,
    "allianceName": "OutbreakHunters",
    "server": 713
